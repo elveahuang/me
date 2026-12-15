@@ -90,11 +90,11 @@ location / {
 
 ## 6. 常见问题
 
-| 现象                                                      | 排查方向                                                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 容器反复重启，日志含 `Insecure environment configuration` | 检查 `BETTER_AUTH_SECRET`（不能是 `.env.example` 中的值或少于 32 字符）、`BETTER_AUTH_URL`、`POSTGRES_URL` |
-| 登录后立刻掉线                                            | `BETTER_AUTH_URL` 必须与实际访问地址一致（含协议/域名/端口）                                               |
-| `/api/health` 中 `redis` 降级                             | 未配置 `REDIS_URL` 或连接失败；此时限流降级为单进程内存，多实例下不全局一致                                |
+| 现象                                                      | 排查方向                                                                                                                                            |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 容器反复重启，日志含 `Insecure environment configuration` | 检查 `BETTER_AUTH_SECRET`（不能是 `.env.example` 中的值或少于 32 字符）、`BETTER_AUTH_URL`、`POSTGRES_URL`                                          |
+| 登录后立刻掉线                                            | `BETTER_AUTH_URL` 必须与实际访问地址一致（含协议/域名/端口）                                                                                        |
+| `/api/health` 中 `redis` 降级                             | 未配置 `REDIS_URL` 或连接失败；此时限流降级为单进程内存，多实例下不全局一致                                                                         |
 | 新接口 404                                                | 检查是否已在 `packages/webapp/src/server/routes/` 注册处理器，并在 `src/server/api-registry.ts` 汇总及 `src/routes/api/` 建立对应 Server Route 文件 |
-| 附件上传报缺少访问密钥                                    | 管理后台存储配置中补齐 Access Key / Secret Key，Endpoint 填容器可达的 S3 服务地址                          |
-| 页面可打开但模型不可用                                    | 未配置模型供应商：到管理后台「模型供应商」配置，或设置 `NUXT_DEEPSEEK_API_KEY`（兼容 `DEEPSEEK_API_KEY`）  |
+| 附件上传报缺少访问密钥                                    | 管理后台存储配置中补齐 Access Key / Secret Key，Endpoint 填容器可达的 S3 服务地址                                                                   |
+| 页面可打开但模型不可用                                    | 未配置模型供应商：到管理后台「模型供应商」配置，或设置 `NUXT_DEEPSEEK_API_KEY`（兼容 `DEEPSEEK_API_KEY`）                                           |

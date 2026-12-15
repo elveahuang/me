@@ -1,5 +1,5 @@
-import type { ApiContext } from './api-context';
 import { getCurrentRequest } from '../request-context';
+import type { ApiContext } from './api-context';
 
 export const REMOTE_ADDRESS_SYMBOL = Symbol.for('me.remoteAddress');
 

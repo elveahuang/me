@@ -1,7 +1,7 @@
 import { apiRouteMap } from './api-registry';
-import { auth } from './utils/auth';
 import type { ApiMethod, ApiRouteHandler } from './utils/api-context';
 import { apiNotFoundResponse, executeApiHandler } from './utils/api-route';
+import { auth } from './utils/auth';
 import { preflightResponse } from './utils/cors';
 
 interface CompiledRoute {

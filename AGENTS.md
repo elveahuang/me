@@ -19,15 +19,15 @@
 
 ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全栈服务端 API，不是两个独立后端。
 
-| 目录                       | 包名 / 职责与入口                                                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 目录                       | 包名 / 职责与入口                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/webapp`          | `@repo/webapp`：TanStack Start (Vue 3) 全栈应用；`src/routes/` 是文件路由页面与 `api/**` Server Routes，`src/server/` 是 API 处理器与数据层 |
-| `packages/mobile`          | `@repo/mobile`：Ionic 9 + Vue 3 + Vite 前端、Capacitor 9 壳；调用 `@repo/webapp` 后端                                      |
-| `packages/commons`         | `@repo/commons`：精简共享包，仅保留 `contract/`、`markdown-export.ts` 与 `styles/theme.css`                                |
-| `packages/console`         | `@repo/console`：基于 `@x18n/cli` 的多语言文案工具 + 运维 CLI 种子（纯 Node，无框架依赖）                                  |
-| `packages/config`          | `@repo/config`：ESLint、Prettier、Stylelint、Commitlint、TypeScript 共享配置（自带插件解析）                               |
-| `scripts`、`tools`         | 根构建/依赖脚本（`scripts/build.mjs`、`scripts/update.mjs` 等）与数据库/部署脚本（`tools/db/`、`tools/deploy/dockerfile`） |
-| `.github/workflows/ci.yml` | CI 工作流（Lint / Icons check / Webapp & Mobile & Console Typecheck / Smoke test / Build / Console i18n check / 镜像推送） |
+| `packages/mobile`          | `@repo/mobile`：Ionic 9 + Vue 3 + Vite 前端、Capacitor 9 壳；调用 `@repo/webapp` 后端                                                       |
+| `packages/commons`         | `@repo/commons`：精简共享包，仅保留 `contract/`、`markdown-export.ts` 与 `styles/theme.css`                                                 |
+| `packages/console`         | `@repo/console`：基于 `@x18n/cli` 的多语言文案工具 + 运维 CLI 种子（纯 Node，无框架依赖）                                                   |
+| `packages/config`          | `@repo/config`：ESLint、Prettier、Stylelint、Commitlint、TypeScript 共享配置（自带插件解析）                                                |
+| `scripts`、`tools`         | 根构建/依赖脚本（`scripts/build.mjs`、`scripts/update.mjs` 等）与数据库/部署脚本（`tools/db/`、`tools/deploy/dockerfile`）                  |
+| `.github/workflows/ci.yml` | CI 工作流（Lint / Icons check / Webapp & Mobile & Console Typecheck / Smoke test / Build / Console i18n check / 镜像推送）                  |
 
 当前核心栈：Vue 3、TanStack Start (`@tanstack/vue-start`) + TanStack Router (`@tanstack/vue-router`) + TanStack Start Server Routes、Vite 8、Tailwind CSS 4、Nuxt UI 4（Vue 模式：`@nuxt/ui/vite` + `@nuxt/ui/vue-plugin`）、Ionic 9 / Capacitor 9、AI SDK 7（`ai` + `@ai-sdk/vue` + `@ai-sdk/openai` + `@ai-sdk/deepseek` + `@ai-sdk/mcp`）、Better Auth 1.7、Drizzle ORM 0.45、PostgreSQL + `pgvector` (`postgres`)、Redis (`redis`)。附件模块使用 `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` + `@aws-sdk/s3-presigned-post`（S3 协议，兼容 RustFS / MinIO）。已移除 `hono` 依赖。
 
@@ -45,27 +45,27 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 以下命令从仓库根目录执行。根 `package.json` 的 `packageManager` 为 `pnpm@12.29.0`。
 
-| 命令                                            | 实际作用 / 前提                                                                                    |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                  | 安装 workspace 依赖；可能修改锁文件                                                                |
-| `pnpm webapp:start`                             | 启动 TanStack Start 开发服务（`vite dev --port=3000`），默认端口 3000                              |
-| `pnpm webapp:build`                             | 生产构建（`vite build && vue-tsc --noEmit` → `packages/webapp/dist`；会更新 `routeTree.gen.ts`）   |
-| `pnpm --filter @repo/webapp start`              | 生产运行 `node scripts/serve.mjs`（服务已构建的 `dist/`，不自动读取 `.env`）                       |
-| `pnpm mobile:start` / `pnpm mobile:build`       | 启动移动端 Vite dev / 执行 `vue-tsc && vite build`                                                 |
-| `pnpm typecheck`                                | 依次执行 `@repo/webapp` → `@repo/mobile` → `@repo/console` 类型检查                                |
-| `pnpm lint`                                     | ESLint（覆盖 `packages/webapp/src`、`packages/mobile/src`、`packages/commons/src`）                |
+| 命令                                            | 实际作用 / 前提                                                                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                                  | 安装 workspace 依赖；可能修改锁文件                                                                         |
+| `pnpm webapp:start`                             | 启动 TanStack Start 开发服务（`vite dev --port=3000`），默认端口 3000                                       |
+| `pnpm webapp:build`                             | 生产构建（`vite build && vue-tsc --noEmit` → `packages/webapp/dist`；会更新 `routeTree.gen.ts`）            |
+| `pnpm --filter @repo/webapp start`              | 生产运行 `node scripts/serve.mjs`（服务已构建的 `dist/`，不自动读取 `.env`）                                |
+| `pnpm mobile:start` / `pnpm mobile:build`       | 启动移动端 Vite dev / 执行 `vue-tsc && vite build`                                                          |
+| `pnpm typecheck`                                | 依次执行 `@repo/webapp` → `@repo/mobile` → `@repo/console` 类型检查                                         |
+| `pnpm lint`                                     | ESLint（覆盖 `packages/webapp/src`、`packages/mobile/src`、`packages/commons/src`）                         |
 | `pnpm test`                                     | 执行 `smoke-test.ts`（45 项）+ `integration-test.ts`（API 路由/鉴权/计费退款/pgvector 等，需本地 PG/Redis） |
-| `pnpm --filter @repo/webapp smoke-test`         | 仅运行冒烟测试（DB 不可用时自动跳过库查询段，适合无 DB CI 环境）                                   |
-| `pnpm --filter @repo/webapp test:integration`   | 仅运行 API 路由/鉴权/计费退款/pgvector SQL 集成测试（需要 PostgreSQL 含 pgvector）                  |
-| `pnpm --filter @repo/webapp icons`              | 重新生成 `src/utils/app-icons.ts` 内联图标表                                                       |
-| `pnpm --filter @repo/webapp icons:check`        | 检查 `app-icons.ts` 与生成脚本是否一致                                                             |
-| `pnpm webapp:db:generate`                       | 根据 `src/server/db/schema.ts` 生成 Drizzle 迁移文件，会写文件                                     |
-| `pnpm webapp:db:migrate`                        | 向目标数据库应用迁移，会修改数据结构                                                               |
-| `pnpm webapp:db:seed`                           | 执行 `src/server/db/seed.ts`，会写入数据库；未配或占位口令时自动生成随机密码并打印一次             |
-| `pnpm webapp:init`                              | 依次执行 `webapp:db:migrate` + `webapp:db:seed`（非只读检查）                                      |
-| `pnpm webapp:auth:secret`                       | 运行 `better-auth secret` 生成会话密钥                                                             |
-| `pnpm console:start`                            | 运行 Console CLI（`tsx src/cli.ts`，支持 `--locale=zh-CN` 或 `CONSOLE_LOCALE`）                    |
-| `pnpm console:i18n` / `pnpm console:i18n:check` | x18n 文案状态 / 校验                                                                               |
+| `pnpm --filter @repo/webapp smoke-test`         | 仅运行冒烟测试（DB 不可用时自动跳过库查询段，适合无 DB CI 环境）                                            |
+| `pnpm --filter @repo/webapp test:integration`   | 仅运行 API 路由/鉴权/计费退款/pgvector SQL 集成测试（需要 PostgreSQL 含 pgvector）                          |
+| `pnpm --filter @repo/webapp icons`              | 重新生成 `src/utils/app-icons.ts` 内联图标表                                                                |
+| `pnpm --filter @repo/webapp icons:check`        | 检查 `app-icons.ts` 与生成脚本是否一致                                                                      |
+| `pnpm webapp:db:generate`                       | 根据 `src/server/db/schema.ts` 生成 Drizzle 迁移文件，会写文件                                              |
+| `pnpm webapp:db:migrate`                        | 向目标数据库应用迁移，会修改数据结构                                                                        |
+| `pnpm webapp:db:seed`                           | 执行 `src/server/db/seed.ts`，会写入数据库；未配或占位口令时自动生成随机密码并打印一次                      |
+| `pnpm webapp:init`                              | 依次执行 `webapp:db:migrate` + `webapp:db:seed`（非只读检查）                                               |
+| `pnpm webapp:auth:secret`                       | 运行 `better-auth secret` 生成会话密钥                                                                      |
+| `pnpm console:start`                            | 运行 Console CLI（`tsx src/cli.ts`，支持 `--locale=zh-CN` 或 `CONSOLE_LOCALE`）                             |
+| `pnpm console:i18n` / `pnpm console:i18n:check` | x18n 文案状态 / 校验                                                                                        |
 
 - `pnpm format` 是全仓库 `prettier --write`，`pnpm stylelint` 带 `--fix`；优先用 `pnpm exec prettier --check <文件>` 校验单文件。
 
@@ -120,14 +120,14 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 以下路径均相对于 `packages/webapp/`：
 
-| 域 / 任务              | 首选入口文件                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 域 / 任务              | 首选入口文件                                                                                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API 分发与模块化路由   | `src/routes/api/**`、`src/server/api-{registry,dispatcher,runtime}.ts`、`src/server/routes/{auth,public,chat,conversations,attachments,billing}.ts`、`src/server/utils/{api-context,api-route,cors}.ts` |
-| 管理端模块化路由与归一 | `src/server/routes/admin/{index,agents,knowledge-bases,storage,content}.ts`、`src/server/utils/admin-*.ts`                |
-| 数据库 Schema 与迁移   | `src/server/db/schema.ts`、`src/server/db/migrations/`（含 `0002_first_blockbuster.sql`）、`src/server/db/seed.ts`        |
-| RAG 向量检索与文档解析 | `src/server/utils/embedding.ts`、`src/server/utils/document-parser.ts`                                                    |
-| 计费、支付与退款闭环   | `src/server/utils/billing.ts`、`src/server/utils/payments/{index,types,wechat,mock}.ts`                                   |
-| 存储、安全与运行时防线 | `src/server/utils/{storage,raw-attachment,outbound,tools,mcp,providers,guard,request-body,client-ip,errors,env-guard}.ts` |
+| 管理端模块化路由与归一 | `src/server/routes/admin/{index,agents,knowledge-bases,storage,content}.ts`、`src/server/utils/admin-*.ts`                                                                                              |
+| 数据库 Schema 与迁移   | `src/server/db/schema.ts`、`src/server/db/migrations/`（含 `0002_first_blockbuster.sql`）、`src/server/db/seed.ts`                                                                                      |
+| RAG 向量检索与文档解析 | `src/server/utils/embedding.ts`、`src/server/utils/document-parser.ts`                                                                                                                                  |
+| 计费、支付与退款闭环   | `src/server/utils/billing.ts`、`src/server/utils/payments/{index,types,wechat,mock}.ts`                                                                                                                 |
+| 存储、安全与运行时防线 | `src/server/utils/{storage,raw-attachment,outbound,tools,mcp,providers,guard,request-body,client-ip,errors,env-guard}.ts`                                                                               |
 
 ### 关键业务不变量
 

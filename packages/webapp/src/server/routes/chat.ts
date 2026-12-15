@@ -1,5 +1,4 @@
 import { createDeepSeek } from '@ai-sdk/deepseek';
-import type { ApiRouteMap } from '../utils/api-context';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, type UIMessage } from 'ai';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
@@ -14,6 +13,7 @@ import {
     skills,
     tools as toolsTable,
 } from '../db/schema';
+import type { ApiRouteMap } from '../utils/api-context';
 import { consumeChatQuota } from '../utils/billing';
 import { db } from '../utils/db';
 import { retrieveContext } from '../utils/embedding';

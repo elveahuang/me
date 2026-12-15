@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { routeHandlers } from '~/server/utils/api-route';
 import { adminCoreRoutes } from '~/server/routes/admin/index';
+import { routeHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/admin/stats')({
     server: {
