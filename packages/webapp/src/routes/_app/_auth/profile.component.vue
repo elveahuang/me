@@ -1,0 +1,136 @@
+<script setup lang="ts">
+import { extractApiError } from '@commons/contract';
+import { useI18n } from 'vue-i18n';
+import { getRouteApi, Outlet, useNavigate } from '@tanstack/vue-router';
+import { $fetch } from '~/lib/http';
+import { provideProfileData, type ProfilePageData } from '~/lib/profile-data';
+import { useTransientError } from '~/composables/useTransientError';
+
+const { t } = useI18n();
+const routeApi = getRouteApi('/_app/_auth/profile');
+const route = useRoute();
+const navigate = useNavigate();
+const { session, signOut } = useSession();
+
+const loaderData = routeApi.useLoaderData();
+const meData = ref(loaderData.value?.me ?? null);
+const ordersData = ref(loaderData.value?.orders ?? null);
+const meFailed = ref<boolean>(loaderData.value?.meFailed ?? false);
+const ordersFailed = ref<boolean>(loaderData.value?.ordersFailed ?? false);
+
+provideProfileData({ me: meData, orders: ordersData });
+
+async function retryProfile() {
+    const [meRes, ordersRes] = await Promise.allSettled([$fetch('/api/me'), $fetch('/api/billing/orders')]);
+    if (meRes.status === 'fulfilled') {
+        meData.value = meRes.value as ProfilePageData['me'];
+        meFailed.value = false;
+    } else {
+        meFailed.value = true;
+    }
+    if (ordersRes.status === 'fulfilled') {
+        ordersData.value = ordersRes.value as ProfilePageData['orders'];
+        ordersFailed.value = false;
+    } else {
+        ordersFailed.value = true;
+    }
+}
+
+const profileError = computed(() => (meFailed.value || ordersFailed.value ? t('common.loadFailed') : ''));
+const membership = computed(() => meData.value?.membership ?? null);
+const unreadCount = useState('shell-unread', () => 0);
+
+const menuItems = computed(() => [
+    { to: '/profile', label: t('profile.tabOverview'), icon: 'view-dashboard-outline', exact: true, showUnread: false },
+    { to: '/profile/preferences', label: t('profile.tabPreferences'), icon: 'cog-outline', exact: false, showUnread: false },
+    { to: '/profile/orders', label: t('profile.tabOrders'), icon: 'receipt-text-outline', exact: false, showUnread: false },
+    { to: '/profile/notifications', label: t('notifications.title'), icon: 'bell-outline', exact: false, showUnread: true },
+]);
+
+function isActive(item: { to: string; exact: boolean }) {
+    return item.exact ? route.path === item.to : route.path.startsWith(item.to);
+}
+
+watch(
+    () => route.query.section,
+    (section) => {
+        const legacySection = String(section ?? '');
+        if (!legacySection) return;
+        const target = ['preferences', 'orders', 'notifications'].includes(legacySection) ? `/profile/${legacySection}` : '/profile';
+        void navigate({ href: target, replace: true });
+    },
+    { immediate: true },
+);
+
+const { error: logoutError, show: showLogoutError } = useTransientError();
+
+async function logout() {
+    if (!confirm(t('profile.logoutConfirm'))) return;
+    try {
+        await signOut();
+    } catch (e) {
+        showLogoutError(extractApiError(e, t('common.error')));
+        return;
+    }
+    void navigate({ href: '/login' });
+}
+</script>
+
+<template>
+    <div class="mx-auto max-w-5xl space-y-7">
+        <div v-if="profileError" class="app-alert app-alert-danger flex items-center justify-between gap-3">
+            <span>{{ profileError }}</span>
+            <button type="button" class="app-btn app-btn-outline shrink-0 !py-1" @click="retryProfile">{{ t('common.retry') }}</button>
+        </div>
+        <div v-if="logoutError" class="app-alert app-alert-danger">{{ logoutError }}</div>
+
+        <div class="app-card flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div class="flex items-center gap-5">
+                <div class="app-avatar h-16 w-16 text-2xl">
+                    {{ session?.user.name?.[0]?.toUpperCase() || 'U' }}
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="truncate text-xl font-black">{{ session?.user.name }}</h1>
+                        <span v-if="session?.user.role === 'admin'" class="app-badge app-badge-danger uppercase">Admin</span>
+                        <span v-if="membership?.plan" class="app-badge app-chip-brand">{{ membership.plan.name }}</span>
+                    </div>
+                    <p class="text-faint mt-1 truncate text-xs">{{ session?.user.email }}</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <NuxtLink v-if="session?.user.role === 'admin'" to="/admin" class="app-btn app-btn-outline">{{ t('nav.admin') }}</NuxtLink>
+                <ProfileChangePassword />
+                <button class="app-btn app-btn-danger" @click="logout">{{ t('nav.logout') }}</button>
+            </div>
+        </div>
+
+        <div class="md:flex md:items-start md:gap-6">
+            <aside class="shrink-0 max-md:mb-4 md:sticky md:top-20 md:w-52">
+                <nav class="app-panel p-1.5 md:p-2" :aria-label="t('profile.title')">
+                    <div class="max-md:flex max-md:gap-1 max-md:overflow-x-auto md:space-y-1">
+                        <NuxtLink
+                            v-for="item in menuItems"
+                            :key="item.to"
+                            :to="item.to"
+                            class="app-sidebar-link max-md:whitespace-nowrap"
+                            :class="{ 'app-sidebar-link-active': isActive(item) }"
+                            :aria-current="isActive(item) ? 'true' : undefined"
+                        >
+                            <AppIcon :name="item.icon" :size="17" />
+                            <span>{{ item.label }}</span>
+                            <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger ml-auto !px-1.5 !text-[10px] max-md:ml-1">
+                                {{ unreadCount > 99 ? '99+' : unreadCount }}
+                            </span>
+                        </NuxtLink>
+                    </div>
+                </nav>
+            </aside>
+
+            <div class="min-w-0 flex-1">
+                <Outlet />
+            </div>
+        </div>
+    </div>
+</template>

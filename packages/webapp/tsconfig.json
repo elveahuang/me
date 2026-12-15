@@ -1,0 +1,29 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "lib": ["ESNext", "DOM", "DOM.Iterable"],
+        "strict": true,
+        "jsx": "preserve",
+        "jsxImportSource": "vue",
+        "moduleResolution": "bundler",
+        "skipLibCheck": true,
+        "noEmit": true,
+        "resolveJsonModule": true,
+        "allowSyntheticDefaultImports": true,
+        "esModuleInterop": true,
+        "types": ["vite/client", "node"],
+        "ignoreDeprecations": "6.0",
+        "baseUrl": ".",
+        "paths": {
+            "~/*": ["./src/*"],
+            "@/*": ["./src/*"],
+            "@commons": ["../commons/src/contract/index.ts"],
+            "@commons/contract": ["../commons/src/contract/index.ts"],
+            "@commons/markdown-export": ["../commons/src/markdown-export.ts"],
+            "@commons/*": ["../commons/src/*"]
+        }
+    },
+    "include": ["src/**/*.ts", "src/**/*.vue", "scripts/**/*.ts", "tests"],
+    "exclude": ["node_modules", "dist", ".output", ".tanstack"]
+}

@@ -1,0 +1,143 @@
+import type { SessionUser } from '@commons/contract';
+import { computed, inject, provide, ref, type InjectionKey, type Ref } from 'vue';
+import { authClient } from '~/utils/auth-client';
+import { $fetch } from './http';
+import { DEFAULT_SITE_SETTINGS, isAppLocale, type AppLocale, type AppSiteSettings } from './i18n';
+
+export interface AppBootstrapData {
+    session: { user: SessionUser } | null;
+    settings: AppSiteSettings;
+    locale: AppLocale;
+    brand: string | null;
+    colorMode: string | null;
+}
+
+export interface AppState {
+    unread: Ref<number>;
+    session: Ref<{ user: SessionUser } | null>;
+    sessionPending: Ref<boolean>;
+    sessionLoaded: boolean;
+    siteSettings: AppSiteSettings;
+    initialLocale: AppLocale;
+    initialBrand: string | null;
+}
+
+const APP_STATE_KEY: InjectionKey<AppState> = Symbol('me.app-state');
+
+const fallbackState: AppState = {
+    unread: ref(0),
+    session: ref(null),
+    sessionPending: ref(false),
+    sessionLoaded: false,
+    siteSettings: { ...DEFAULT_SITE_SETTINGS },
+    initialLocale: 'zh-CN',
+    initialBrand: null,
+};
+
+export function createAppState(boot: Partial<AppBootstrapData> = {}): AppState {
+    const settings = { ...DEFAULT_SITE_SETTINGS, ...(boot.settings ?? {}) };
+    const locale: AppLocale = isAppLocale(boot.locale) ? boot.locale : settings.defaultLocale === 'en-US' ? 'en-US' : 'zh-CN';
+    return {
+        unread: ref(0),
+        session: ref(boot.session ?? null),
+        sessionPending: ref(false),
+        sessionLoaded: true,
+        siteSettings: settings,
+        initialLocale: locale,
+        initialBrand: boot.brand ?? null,
+    };
+}
+
+export function provideAppState(state: AppState) {
+    provide(APP_STATE_KEY, state);
+}
+
+export function useAppState(): AppState {
+    return inject(APP_STATE_KEY, fallbackState);
+}
+
+function isRejectedByAuth(error: unknown): boolean {
+    const e = error as { statusCode?: number; status?: number; response?: { status?: number } };
+    const status = e?.statusCode ?? e?.status ?? e?.response?.status;
+    return status === 401 || status === 403;
+}
+
+/**
+ * 会话探测：只有 401/403 判定为匿名；网络抖动/5xx 保留上一次会话，不误判登出。
+ */
+export async function resolveClientSession(): Promise<{ status: 'signed-in'; session: { user: SessionUser } } | { status: 'anonymous' } | { status: 'error' }> {
+    try {
+        const res = await $fetch<{ user?: SessionUser } | null>('/api/auth/get-session');
+        return res?.user ? { status: 'signed-in', session: res as { user: SessionUser } } : { status: 'anonymous' };
+    } catch (error) {
+        return isRejectedByAuth(error) ? { status: 'anonymous' } : { status: 'error' };
+    }
+}
+
+/** Nuxt `useState(key, init)` 的兼容实现：同一应用状态实例内按 key 复用 ref。 */
+const stateKeys = new WeakMap<AppState, Map<string, Ref<unknown>>>();
+
+export function useState<T>(key: string, init: () => T): Ref<T> {
+    const appState = useAppState();
+    let map = stateKeys.get(appState);
+    if (!map) {
+        map = new Map();
+        stateKeys.set(appState, map);
+    }
+    let refValue = map.get(key) as Ref<T> | undefined;
+    if (!refValue) {
+        refValue = ref(init()) as Ref<T>;
+        map.set(key, refValue);
+    }
+    return refValue;
+}
+
+export function useSiteSettings(): AppSiteSettings {
+    return useAppState().siteSettings;
+}
+
+export function useInitialLocale(): AppLocale {
+    return useAppState().initialLocale;
+}
+
+export function useInitialBrand(): string | null {
+    return useAppState().initialBrand;
+}
+
+export function useSession() {
+    const state = useAppState();
+
+    async function load(force = false) {
+        if (!force && state.sessionLoaded) return state.session.value;
+        if (state.sessionPending.value) return state.session.value;
+        state.sessionPending.value = true;
+        try {
+            const outcome = await resolveClientSession();
+            if (outcome.status === 'error') return state.session.value;
+            state.session.value = outcome.status === 'signed-in' ? outcome.session : null;
+            state.sessionLoaded = true;
+        } finally {
+            state.sessionPending.value = false;
+        }
+        return state.session.value;
+    }
+
+    async function signOut() {
+        const { error } = await authClient.signOut();
+        if (error) throw error;
+        state.session.value = null;
+        state.sessionLoaded = true;
+    }
+
+    return {
+        session: state.session,
+        pending: state.sessionPending,
+        load,
+        signOut,
+        isAdmin: computed(() => state.session.value?.user?.role === 'admin'),
+    };
+}
+
+export function isValidLocale(value: unknown) {
+    return isAppLocale(value);
+}

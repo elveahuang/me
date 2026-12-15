@@ -1,0 +1,19 @@
+minimumReleaseAge: 0
+
+packages:
+    - packages/*
+
+overrides:
+    h3: 1.15.11
+
+allowBuilds:
+    '@parcel/watcher': true
+    '@prisma/client': true
+    better-sqlite3: true
+    core-js: true
+    core-js-pure: true
+    es5-ext: true
+    esbuild: true
+    sharp: true
+    vue-demi: true
+    workerd: true

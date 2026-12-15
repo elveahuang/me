@@ -1,0 +1,4 @@
+@import './ionic.css';
+@import 'tailwindcss';
+@import '@repo/commons/styles/theme.css';
+@import './base.css';
