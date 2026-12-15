@@ -1,4 +1,4 @@
-import type { Context } from 'hono';
+import type { ApiContext } from './api-context';
 import { getCurrentRequest } from '../request-context';
 
 export const REMOTE_ADDRESS_SYMBOL = Symbol.for('me.remoteAddress');
@@ -19,7 +19,7 @@ export function normalizeClientIp(raw: unknown): string | undefined {
  * 1. 反向代理透传头：`x-forwarded-for`、`x-real-ip`、`cf-connecting-ip`
  * 2. Node `scripts/serve.mjs` 写入的 `req.socket.remoteAddress`（经 Web Request 非枚举 Symbol 透传）
  */
-export function getClientIp(input?: Context | Request | Headers): string | undefined {
+export function getClientIp(input?: ApiContext | Request | Headers): string | undefined {
     let headers: Headers | undefined;
     let request: Request | undefined;
 

@@ -1,9 +1,9 @@
-import type { Context } from 'hono';
+import type { ApiContext } from './api-context';
 import { auth } from './auth';
 import { createApiError } from './errors';
 import { ADMIN_BODY_LIMIT_BYTES, readCappedBodyBytes } from './request-body';
 
-export async function requireUser(c: Context) {
+export async function requireUser(c: ApiContext) {
     const session = await auth.api.getSession({ headers: c.req.raw.headers });
     if (!session) {
         throw createApiError({ statusCode: 401, statusMessage: '请先登录' });
@@ -19,7 +19,7 @@ export async function requireUser(c: Context) {
     return session;
 }
 
-export async function requireAdmin(c: Context, options: { bodyLimitBytes?: number } = {}) {
+export async function requireAdmin(c: ApiContext, options: { bodyLimitBytes?: number } = {}) {
     const session = await requireUser(c);
     if (session.user.role !== 'admin') {
         throw createApiError({ statusCode: 403, statusMessage: '没有权限执行该操作' });

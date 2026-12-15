@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
+import type { ApiRouteMap } from '../../utils/api-context';
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
 import { z } from 'zod';
 import { agentKnowledgeBases, agentMcpServers, agentSkills, agentTools, agents, knowledgeBases, mcpServers, providers, skills, tools } from '../../db/schema';
 import {
@@ -65,9 +65,8 @@ async function loadAutoConfigOptions() {
     };
 }
 
-export const adminAgentsRouter = new Hono()
-    /** 管理端智能体列表（含全部能力绑定） */
-    .get('/agents', async (c) => {
+export const adminAgentRoutes: ApiRouteMap = {
+    'GET /api/admin/agents': async (c) => {
         await requireAdmin(c);
         const [rows, allSkills, allTools, bindings, toolBindings, kbBindings, allKbs, mcpBindings, allMcp, providerRows] = await Promise.all([
             db.select().from(agents).orderBy(desc(agents.createdAt)),
@@ -123,9 +122,8 @@ export const adminAgentsRouter = new Hono()
                 };
             }),
         );
-    })
-    /** AI 自动配置智能体（静态路径先于 :id 注册） */
-    .post('/agents/auto-config', async (c) => {
+    },
+    'POST /api/admin/agents/auto-config': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const parsed = AutoConfigSchema.safeParse(body);
@@ -224,9 +222,8 @@ export const adminAgentsRouter = new Hono()
             mcpIds: checked.data.mcpIds.filter((id) => options.mcpServers.some((m) => m.id === id)),
             kbIds: checked.data.kbIds.filter((id) => options.knowledgeBases.some((k) => k.id === id)),
         });
-    })
-    /** 新建智能体 */
-    .post('/agents', async (c) => {
+    },
+    'POST /api/admin/agents': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const name = normalizeAgentName(body.name);
@@ -257,9 +254,8 @@ export const adminAgentsRouter = new Hono()
 
         const [row] = await db.select().from(agents).where(eq(agents.id, id));
         return c.json(row);
-    })
-    /** 更新智能体 */
-    .patch('/agents/:id', async (c) => {
+    },
+    'PATCH /api/admin/agents/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -291,21 +287,19 @@ export const adminAgentsRouter = new Hono()
         const [row] = await db.select().from(agents).where(eq(agents.id, id));
         if (!row) throw createApiError({ statusCode: 404, statusMessage: '智能体不存在' });
         return c.json(row);
-    })
-    /** 删除智能体 */
-    .delete('/agents/:id', async (c) => {
+    },
+    'DELETE /api/admin/agents/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(agents).where(eq(agents.id, id)).returning({ id: agents.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '智能体不存在' });
         return c.json({ ok: true });
-    })
-    /** Skills */
-    .get('/skills', async (c) => {
+    },
+    'GET /api/admin/skills': async (c) => {
         await requireAdmin(c);
         return c.json(await db.select().from(skills).orderBy(desc(skills.createdAt)));
-    })
-    .post('/skills', async (c) => {
+    },
+    'POST /api/admin/skills': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const name = normalizeSkillName(body.name);
@@ -319,8 +313,8 @@ export const adminAgentsRouter = new Hono()
         });
         const [row] = await db.select().from(skills).where(eq(skills.id, id));
         return c.json(row);
-    })
-    .patch('/skills/:id', async (c) => {
+    },
+    'PATCH /api/admin/skills/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -334,20 +328,19 @@ export const adminAgentsRouter = new Hono()
         const [row] = await db.select().from(skills).where(eq(skills.id, id));
         if (!row) throw createApiError({ statusCode: 404, statusMessage: '技能不存在' });
         return c.json(row);
-    })
-    .delete('/skills/:id', async (c) => {
+    },
+    'DELETE /api/admin/skills/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(skills).where(eq(skills.id, id)).returning({ id: skills.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '技能不存在' });
         return c.json({ ok: true });
-    })
-    /** Tools */
-    .get('/tools', async (c) => {
+    },
+    'GET /api/admin/tools': async (c) => {
         await requireAdmin(c);
         return c.json(await db.select().from(tools).orderBy(desc(tools.createdAt)));
-    })
-    .post('/tools', async (c) => {
+    },
+    'POST /api/admin/tools': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const name = normalizeToolName(body.name);
@@ -367,8 +360,8 @@ export const adminAgentsRouter = new Hono()
         });
         const [row] = await db.select().from(tools).where(eq(tools.id, id));
         return c.json(row);
-    })
-    .patch('/tools/:id', async (c) => {
+    },
+    'PATCH /api/admin/tools/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -383,22 +376,21 @@ export const adminAgentsRouter = new Hono()
         const [row] = await db.select().from(tools).where(eq(tools.id, id));
         if (!row) throw createApiError({ statusCode: 404, statusMessage: '工具不存在' });
         return c.json(row);
-    })
-    .delete('/tools/:id', async (c) => {
+    },
+    'DELETE /api/admin/tools/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(tools).where(eq(tools.id, id)).returning({ id: tools.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '工具不存在' });
         return c.json({ ok: true });
-    })
-    /** Providers */
-    .get('/providers', async (c) => {
+    },
+    'GET /api/admin/providers': async (c) => {
         await requireAdmin(c);
         await ensureDefaultProvider();
         const rows = await db.select().from(providers).orderBy(asc(providers.createdAt));
         return c.json(rows.map((p) => ({ ...p, apiKey: maskKey(p.apiKey) })));
-    })
-    .post('/providers', async (c) => {
+    },
+    'POST /api/admin/providers': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -431,8 +423,8 @@ export const adminAgentsRouter = new Hono()
         });
         const [row] = await db.select().from(providers).where(eq(providers.id, id));
         return c.json({ ...row!, apiKey: maskKey(row!.apiKey) });
-    })
-    .patch('/providers/:id', async (c) => {
+    },
+    'PATCH /api/admin/providers/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -467,15 +459,15 @@ export const adminAgentsRouter = new Hono()
         const [row] = await db.select().from(providers).where(eq(providers.id, id));
         if (!row) throw createApiError({ statusCode: 404, statusMessage: '供应商不存在' });
         return c.json({ ...row, apiKey: maskKey(row.apiKey) });
-    })
-    .delete('/providers/:id', async (c) => {
+    },
+    'DELETE /api/admin/providers/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(providers).where(eq(providers.id, id)).returning({ id: providers.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '供应商不存在' });
         return c.json({ ok: true });
-    })
-    .post('/providers/:id/test', async (c) => {
+    },
+    'POST /api/admin/providers/:id/test': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [provider] = await db.select().from(providers).where(eq(providers.id, id));
@@ -515,14 +507,13 @@ export const adminAgentsRouter = new Hono()
             await db.update(providers).set({ models: modelIds, updatedAt: new Date() }).where(eq(providers.id, id));
         }
         return c.json({ ok: true, message: `连接成功，发现 ${modelIds.length} 个模型`, models: modelIds });
-    })
-    /** MCP Servers */
-    .get('/mcp-servers', async (c) => {
+    },
+    'GET /api/admin/mcp-servers': async (c) => {
         await requireAdmin(c);
         const rows = await db.select().from(mcpServers).orderBy(asc(mcpServers.createdAt));
         return c.json(rows.map((row) => ({ ...row, headers: maskHeaders(row.headers) })));
-    })
-    .post('/mcp-servers', async (c) => {
+    },
+    'POST /api/admin/mcp-servers': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const name = normalizeMcpName(body.name);
@@ -548,8 +539,8 @@ export const adminAgentsRouter = new Hono()
         });
         const [row] = await db.select().from(mcpServers).where(eq(mcpServers.id, id));
         return c.json(row ? { ...row, headers: maskHeaders(row.headers) } : row);
-    })
-    .patch('/mcp-servers/:id', async (c) => {
+    },
+    'PATCH /api/admin/mcp-servers/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -584,15 +575,15 @@ export const adminAgentsRouter = new Hono()
 
         const [row] = await db.select().from(mcpServers).where(eq(mcpServers.id, id));
         return c.json(row ? { ...row, headers: maskHeaders(row.headers) } : row);
-    })
-    .delete('/mcp-servers/:id', async (c) => {
+    },
+    'DELETE /api/admin/mcp-servers/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(mcpServers).where(eq(mcpServers.id, id)).returning({ id: mcpServers.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: 'MCP Server 不存在' });
         return c.json({ ok: true });
-    })
-    .get('/mcp-servers/:id/tools', async (c) => {
+    },
+    'GET /api/admin/mcp-servers/:id/tools': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [server] = await db.select().from(mcpServers).where(eq(mcpServers.id, id));
@@ -629,4 +620,5 @@ export const adminAgentsRouter = new Hono()
         } finally {
             await closeMcpConnections([connection]);
         }
-    });
+    },
+};

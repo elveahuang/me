@@ -1,6 +1,6 @@
 import type { AttachmentsResponse } from '@commons/contract';
+import type { ApiRouteMap } from '../utils/api-context';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
 import type { StorageConfig } from '../db/schema';
 import { attachments } from '../db/schema';
 import { db } from '../utils/db';
@@ -81,9 +81,8 @@ async function registrationResponse(config: Awaited<ReturnType<typeof resolveSto
     };
 }
 
-export const attachmentsRouter = new Hono()
-    /** 当前用户附件列表 */
-    .get('/', async (c) => {
+export const attachmentRoutes: ApiRouteMap = {
+    'GET /api/attachments': async (c) => {
         const session = await requireUser(c);
         const rawCat = c.req.query('category');
         const category = rawCat && rawCat !== 'all' ? rawCat : undefined;
@@ -159,9 +158,8 @@ export const attachmentsRouter = new Hono()
             },
         };
         return c.json(body);
-    })
-    /** 上传附件（服务端中转） */
-    .post('/', async (c) => {
+    },
+    'POST /api/attachments': async (c) => {
         const session = await requireUser(c);
         const limited = await rateLimit(`attach-relay:${session.user.id}`, 30, 60_000);
         if (!limited.ok) {
@@ -233,9 +231,8 @@ export const attachmentsRouter = new Hono()
             url,
             isImage: mimeType.startsWith('image/'),
         });
-    })
-    /** 获取对象存储直传凭据 */
-    .post('/presign', async (c) => {
+    },
+    'POST /api/attachments/presign': async (c) => {
         await requireUser(c);
         const body = (await readCappedJsonBody<Record<string, unknown>>(c)) ?? {};
         const filename = sanitizeFilename(String(body?.filename ?? 'file'));
@@ -258,9 +255,8 @@ export const attachmentsRouter = new Hono()
 
         const uploadUrl = await presignUpload(config, objectKey, mimeType);
         return c.json({ mode: 'put', uploadUrl, objectKey, expiresIn: 900, maxFileSizeMb: config.maxFileSizeMb });
-    })
-    /** 预签名直传完成登记 */
-    .post('/complete', async (c) => {
+    },
+    'POST /api/attachments/complete': async (c) => {
         const session = await requireUser(c);
         const limited = await rateLimit(`attach-complete:${session.user.id}`, 60, 60_000);
         if (!limited.ok) {
@@ -366,9 +362,8 @@ export const attachmentsRouter = new Hono()
                 createdAt: new Date(),
             }),
         );
-    })
-    /** 解析为聊天消息 file parts */
-    .post('/chat-parts', async (c) => {
+    },
+    'POST /api/attachments/chat-parts': async (c) => {
         const session = await requireUser(c);
         const body = await readCappedJsonBody<{ ids?: unknown }>(c);
         const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.map((v) => String(v)).filter(Boolean))].slice(0, 10) : [];
@@ -399,14 +394,12 @@ export const attachmentsRouter = new Hono()
             });
 
         return c.json({ parts });
-    })
-    /** 附件下载流代理 */
-    .get('/:id/raw', async (c) => {
+    },
+    'GET /api/attachments/:id/raw': async (c) => {
         const id = c.req.param('id');
         return streamAttachmentRaw(c.req.raw, id);
-    })
-    /** 重新签发访问地址 */
-    .get('/:id/url', async (c) => {
+    },
+    'GET /api/attachments/:id/url': async (c) => {
         const session = await requireUser(c);
         const id = c.req.param('id');
         const rawDownload = c.req.query('download');
@@ -431,9 +424,8 @@ export const attachmentsRouter = new Hono()
 
         const url = buildPublicUrl(config, row.objectKey) || (await presignOr502(config, row.objectKey));
         return c.json({ url, expiresIn: 3600, filename: row.filename });
-    })
-    /** 删除个人附件 */
-    .delete('/:id', async (c) => {
+    },
+    'DELETE /api/attachments/:id': async (c) => {
         const session = await requireUser(c);
         const limited = await rateLimit(`attach-delete:${session.user.id}`, 60, 60_000);
         if (!limited.ok) {
@@ -458,4 +450,5 @@ export const attachmentsRouter = new Hono()
 
         await db.delete(attachments).where(eq(attachments.id, id));
         return c.json({ ok: true });
-    });
+    },
+};

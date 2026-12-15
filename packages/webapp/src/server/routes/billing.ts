@@ -1,6 +1,6 @@
 import type { BillingPeriod, OrderRecord, OrdersResponse, OrderStatus } from '@commons/contract';
+import type { ApiRouteMap } from '../utils/api-context';
 import { and, desc, eq } from 'drizzle-orm';
-import { Hono } from 'hono';
 import { z } from 'zod';
 import { orders } from '../db/schema';
 import { activateMembership, createOrder, expireStaleMemberships, finalizeRefundedOrder, getMembershipStatus, ORDER_TTL_MS } from '../utils/billing';
@@ -42,22 +42,19 @@ const toOrderRecord = (row: typeof orders.$inferSelect): OrderRecord => ({
 
 const MAX_NOTIFY_BODY_BYTES = 256 * 1024;
 
-export const billingRouter = new Hono()
-    /** 当前用户会员权益状态 */
-    .get('/membership', async (c) => {
+export const billingRoutes: ApiRouteMap = {
+    'GET /api/billing/membership': async (c) => {
         const session = await requireUser(c);
         await expireStaleMemberships(session.user.id);
         return c.json(await getMembershipStatus(session.user.id));
-    })
-    /** 我的订单列表（最近 50 条） */
-    .get('/orders', async (c) => {
+    },
+    'GET /api/billing/orders': async (c) => {
         const session = await requireUser(c);
         const list = await db.select().from(orders).where(eq(orders.userId, session.user.id)).orderBy(desc(orders.createdAt)).limit(50);
         const body: OrdersResponse = { orders: list.map(toOrderRecord) };
         return c.json(body);
-    })
-    /** 创建支付订单 */
-    .post('/orders', async (c) => {
+    },
+    'POST /api/billing/orders': async (c) => {
         const session = await requireUser(c);
         const limited = await rateLimit(`orders:${session.user.id}`, 10, 60_000);
         if (!limited.ok) {
@@ -120,9 +117,8 @@ export const billingRouter = new Hono()
             },
             201,
         );
-    })
-    /** 查询订单状态并同步渠道侧状态 */
-    .get('/orders/:orderNo', async (c) => {
+    },
+    'GET /api/billing/orders/:orderNo': async (c) => {
         const session = await requireUser(c);
         const orderNo = c.req.param('orderNo');
 
@@ -182,9 +178,8 @@ export const billingRouter = new Hono()
             paidAt: order.paidAt,
             createdAt: order.createdAt,
         });
-    })
-    /** 开发环境模拟支付 */
-    .post('/orders/:orderNo/mock-pay', async (c) => {
+    },
+    'POST /api/billing/orders/:orderNo/mock-pay': async (c) => {
         const session = await requireUser(c);
         const orderNo = c.req.param('orderNo');
 
@@ -205,11 +200,11 @@ export const billingRouter = new Hono()
 
         const paid = await activateMembership(order.orderNo, `mock_${Date.now()}`);
         return c.json({ ok: true, status: paid.status });
-    });
+    },
+};
 
-export const payNotifyRouter = new Hono()
-    /** 微信支付回调通知 */
-    .post('/notify/wechat', async (c) => {
+export const payNotifyRoutes: ApiRouteMap = {
+    'POST /api/pay/notify/wechat': async (c) => {
         const declared = Number(c.req.header('content-length'));
         if (Number.isInteger(declared) && declared > MAX_NOTIFY_BODY_BYTES) {
             throw createApiError({ statusCode: 413, statusMessage: '请求体过大' });
@@ -287,4 +282,5 @@ export const payNotifyRouter = new Hono()
             console.error('[wechat-pay] 回调处理异常:', e);
             return c.json({ code: 'FAIL', message: '处理失败' }, 500);
         }
-    });
+    },
+};

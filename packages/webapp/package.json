@@ -52,7 +52,6 @@
         "better-wechatpay": "^1.1.0",
         "drizzle-orm": "^0.45.4",
         "drizzle-zod": "^0.8.3",
-        "hono": "^5.0.3",
         "postgres": "^4.3.0",
         "qrcode": "^1.5.4",
         "redis": "^6.4.0",

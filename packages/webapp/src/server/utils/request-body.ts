@@ -1,4 +1,4 @@
-import type { Context } from 'hono';
+import type { ApiContext } from './api-context';
 import { createApiError } from './errors';
 
 /**
@@ -19,7 +19,7 @@ export interface MultipartPart {
     data: Buffer;
 }
 
-export async function readCappedBodyBytes(c: Context, maxBytes: number): Promise<Buffer> {
+export async function readCappedBodyBytes(c: ApiContext, maxBytes: number): Promise<Buffer> {
     const rawRequest = c.req.raw;
     const cached = rawBodyCache.get(rawRequest);
     if (cached !== undefined) {
@@ -69,7 +69,7 @@ export async function readCappedBodyBytes(c: Context, maxBytes: number): Promise
 }
 
 /** 带硬上限地读取请求体文本（UTF-8）。用于需要拿原始报文做验签等非 JSON 解析的场景。 */
-export async function readCappedBodyText(c: Context, maxBytes: number): Promise<string> {
+export async function readCappedBodyText(c: ApiContext, maxBytes: number): Promise<string> {
     return (await readCappedBodyBytes(c, maxBytes)).toString('utf8');
 }
 
@@ -77,7 +77,7 @@ const DEFAULT_JSON_BODY_BYTES = 256 * 1024;
 export const ADMIN_BODY_LIMIT_BYTES = 1024 * 1024;
 
 /** 带硬上限地读取并解析 JSON 请求体。空请求体返回 undefined；非法 JSON 回 400。 */
-export async function readCappedJsonBody<T>(c: Context, maxBytes = DEFAULT_JSON_BODY_BYTES): Promise<T> {
+export async function readCappedJsonBody<T>(c: ApiContext, maxBytes = DEFAULT_JSON_BODY_BYTES): Promise<T> {
     const text = await readCappedBodyText(c, maxBytes);
     if (!text) return undefined as T;
     try {
@@ -89,14 +89,14 @@ export async function readCappedJsonBody<T>(c: Context, maxBytes = DEFAULT_JSON_
 
 /** 管理端/可选 JSON 请求体读取：空正文回落为 `{}`，命中 `ADMIN_BODY_LIMIT_BYTES` 或自定义上限。 */
 export async function readOptionalJsonBody<T extends Record<string, unknown> = Record<string, unknown>>(
-    c: Context,
+    c: ApiContext,
     maxBytes = ADMIN_BODY_LIMIT_BYTES,
 ): Promise<T> {
     return ((await readCappedJsonBody<T>(c, maxBytes)) ?? {}) as T;
 }
 
 /** 带硬上限地解析 multipart/form-data 请求体，返回兼容的文件与字段片段列表。 */
-export async function readCappedMultipart(c: Context, maxBytes: number): Promise<MultipartPart[]> {
+export async function readCappedMultipart(c: ApiContext, maxBytes: number): Promise<MultipartPart[]> {
     const bytes = await readCappedBodyBytes(c, maxBytes);
     let formData: FormData;
     try {

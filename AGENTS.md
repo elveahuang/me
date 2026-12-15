@@ -1,6 +1,6 @@
 # AGENTS.md — ME 智能体平台
 
-> 项目知识核实日期：2026-12-15（全栈服务端位于 `packages/webapp`，包名 `@repo/webapp`，已迁移为 TanStack Start + Vue 3 + 原生 Hono API 路由、PostgreSQL `pgvector` RAG、以及完整计费退款闭环）。本文是后续代理的工作入口，不是运行验证报告。
+> 项目知识核实日期：2026-12-15（全栈服务端位于 `packages/webapp`，包名 `@repo/webapp`，已迁移为 TanStack Start + Vue 3 + 原生 TanStack Start Server Routes API、PostgreSQL `pgvector` RAG、以及完整计费退款闭环）。本文是后续代理的工作入口，不是运行验证报告。
 > 优先使用本文定位相关模块，再读本次修改涉及的实现；不要每次重新扫描整个仓库。
 > 当代码与本文或 README 冲突时，以当前源码、包脚本和配置为准，并在相关任务中更新本文。
 
@@ -21,7 +21,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 | 目录                       | 包名 / 职责与入口                                                                                                          |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `packages/webapp`          | `@repo/webapp`：TanStack Start (Vue 3) + Hono 全栈应用；`src/routes/` 是文件路由页面，`src/server/` 是 Hono API 与数据层   |
+| `packages/webapp`          | `@repo/webapp`：TanStack Start (Vue 3) 全栈应用；`src/routes/` 是文件路由页面与 `api/**` Server Routes，`src/server/` 是 API 处理器与数据层 |
 | `packages/mobile`          | `@repo/mobile`：Ionic 9 + Vue 3 + Vite 前端、Capacitor 9 壳；调用 `@repo/webapp` 后端                                      |
 | `packages/commons`         | `@repo/commons`：精简共享包，仅保留 `contract/`、`markdown-export.ts` 与 `styles/theme.css`                                |
 | `packages/console`         | `@repo/console`：基于 `@x18n/cli` 的多语言文案工具 + 运维 CLI 种子（纯 Node，无框架依赖）                                  |
@@ -29,7 +29,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 | `scripts`、`tools`         | 根构建/依赖脚本（`scripts/build.mjs`、`scripts/update.mjs` 等）与数据库/部署脚本（`tools/db/`、`tools/deploy/dockerfile`） |
 | `.github/workflows/ci.yml` | CI 工作流（Lint / Icons check / Webapp & Mobile & Console Typecheck / Smoke test / Build / Console i18n check / 镜像推送） |
 
-当前核心栈：Vue 3、TanStack Start (`@tanstack/vue-start`) + TanStack Router (`@tanstack/vue-router`)、Hono 5 (`hono`)、Vite 8、Tailwind CSS 4、Nuxt UI 4（Vue 模式：`@nuxt/ui/vite` + `@nuxt/ui/vue-plugin`）、Ionic 9 / Capacitor 9、AI SDK 7（`ai` + `@ai-sdk/vue` + `@ai-sdk/openai` + `@ai-sdk/deepseek` + `@ai-sdk/mcp`）、Better Auth 1.7、Drizzle ORM 0.45、PostgreSQL + `pgvector` (`postgres`)、Redis (`redis`)。附件模块使用 `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` + `@aws-sdk/s3-presigned-post`（S3 协议，兼容 RustFS / MinIO）。
+当前核心栈：Vue 3、TanStack Start (`@tanstack/vue-start`) + TanStack Router (`@tanstack/vue-router`) + TanStack Start Server Routes、Vite 8、Tailwind CSS 4、Nuxt UI 4（Vue 模式：`@nuxt/ui/vite` + `@nuxt/ui/vue-plugin`）、Ionic 9 / Capacitor 9、AI SDK 7（`ai` + `@ai-sdk/vue` + `@ai-sdk/openai` + `@ai-sdk/deepseek` + `@ai-sdk/mcp`）、Better Auth 1.7、Drizzle ORM 0.45、PostgreSQL + `pgvector` (`postgres`)、Redis (`redis`)。附件模块使用 `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` + `@aws-sdk/s3-presigned-post`（S3 协议，兼容 RustFS / MinIO）。已移除 `hono` 依赖。
 
 **共享契约与 `@repo/commons` 边界：**
 
@@ -54,9 +54,9 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 | `pnpm mobile:start` / `pnpm mobile:build`       | 启动移动端 Vite dev / 执行 `vue-tsc && vite build`                                                 |
 | `pnpm typecheck`                                | 依次执行 `@repo/webapp` → `@repo/mobile` → `@repo/console` 类型检查                                |
 | `pnpm lint`                                     | ESLint（覆盖 `packages/webapp/src`、`packages/mobile/src`、`packages/commons/src`）                |
-| `pnpm test`                                     | 执行 `smoke-test.ts`（45 项）+ `integration-test.ts`（Hono/计费退款/pgvector 等，需本地 PG/Redis） |
+| `pnpm test`                                     | 执行 `smoke-test.ts`（45 项）+ `integration-test.ts`（API 路由/鉴权/计费退款/pgvector 等，需本地 PG/Redis） |
 | `pnpm --filter @repo/webapp smoke-test`         | 仅运行冒烟测试（DB 不可用时自动跳过库查询段，适合无 DB CI 环境）                                   |
-| `pnpm --filter @repo/webapp test:integration`   | 仅运行 Hono/鉴权/计费退款/pgvector SQL 集成测试（需要 PostgreSQL 含 pgvector）                     |
+| `pnpm --filter @repo/webapp test:integration`   | 仅运行 API 路由/鉴权/计费退款/pgvector SQL 集成测试（需要 PostgreSQL 含 pgvector）                  |
 | `pnpm --filter @repo/webapp icons`              | 重新生成 `src/utils/app-icons.ts` 内联图标表                                                       |
 | `pnpm --filter @repo/webapp icons:check`        | 检查 `app-icons.ts` 与生成脚本是否一致                                                             |
 | `pnpm webapp:db:generate`                       | 根据 `src/server/db/schema.ts` 生成 Drizzle 迁移文件，会写文件                                     |
@@ -69,35 +69,38 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 - `pnpm format` 是全仓库 `prettier --write`，`pnpm stylelint` 带 `--fix`；优先用 `pnpm exec prettier --check <文件>` 校验单文件。
 
-## 4. 环境、运行入口与 Hono 分发层
+## 4. 环境、运行入口与 API Server Routes 分发层
 
 ### 环境变量与启动闸门
 
 - 配置示例见 `packages/webapp/.env.example` 与 `packages/mobile/.env.example`。
 - 核心环境变量：`POSTGRES_URL`、`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`REDIS_URL`、`NUXT_DEEPSEEK_API_KEY`（兼容 `DEEPSEEK_API_KEY`）、`ADMIN_EMAIL`、`ADMIN_INITIAL_PASSWORD`、`CORS_ORIGINS`、`ALLOW_PRIVATE_OUTBOUND`、`WECHAT_OAUTH_*`、`WECHAT_PAY_*`、`MOCK_PAY_ENABLED`、`MOBILE_APP_URL`。
 - 生产入口 `pnpm --filter @repo/webapp start`（`packages/webapp/scripts/serve.mjs`）**不会自动读取 `.env`**；`serve.mjs` 会把 `req.socket.remoteAddress` 通过 `Symbol.for('me.remoteAddress')` 附着在 Web `Request` 上供 `client-ip.ts` 读取。
-- `packages/webapp/src/server.ts` 与 `src/server/app.ts` 在模块初始化时执行：
+- `packages/webapp/src/server.ts` 在模块初始化时执行：
     1. `runBootstrap()`（`src/server/bootstrap.ts`）：
         - `runEnvGuard()` 调用 `auditEnv()`（`src/server/utils/env-guard.ts`）。`seed.ts` 同样校验 `ADMIN_INITIAL_PASSWORD`：若未设或属于 `isPlaceholderEnvValue()` 占位符，会忽略并生成随机初始密码后打印一次。
         - `startProcessGuards()`：监听未捕获异常与优雅退出；`ensureSystemSettingsLoaded()` 加载 `system_settings`；`startOrderCleanupSchedule()` 每 15 分钟关闭过期未支付订单。
     2. `installServerGlobals()`（`src/server/request-context.ts`）：基于 `AsyncLocalStorage` 暴露 `__ME_SSR_HEADERS__`。
-    3. `installServerFetcher()`（`src/lib/server-fetch.ts`）：SSR 中将 `$fetch('/api/...')` 直接分发到 `handleApiRequest`（Hono `app.fetch`）。
+    3. `installServerFetcher()`（`src/lib/server-fetch.ts`）：SSR 中将 `$fetch('/api/...')` 直接分发到 `handleApiRequest`（`src/server/api-runtime.ts` → `src/server/api-dispatcher.ts`，与 Start Server Routes 共用同一份 route handler 表，不经过回环 HTTP）。
+    4. `fetchHandler` 将所有请求（含 `/api/**` 与页面）交给 TanStack Start `createStartHandler(defaultStreamHandler)`，API 由 `src/routes/api/**` 的 server route handlers 原生处理。
 
-### 原生 Hono API 路由（`src/server/app.ts` & `src/server/routes/`）
+### 原生 TanStack Start Server Routes（`src/routes/api/**` & `src/server/routes/`）
 
-- 已移除旧 `h3` 兼容层与路由生成脚本，全部 `/api/*` 由 `src/server/app.ts` 挂载的 Hono 路由直接处理：
-    - **CORS**：请求中间件显式校验 `Origin` 白名单（`CORS_ORIGINS` 剔除 `*` + `BETTER_AUTH_URL` + 默认开发/原生壳来源），仅匹配白名单才返回 `Access-Control-Allow-Origin`；`OPTIONS` 直接 204；暴露 `set-auth-token` 和 `x-conversation-id`。
-    - **Better Auth**：`/api/auth/wechat*` 路由优先挂载在 `.all('/api/auth/*')` 之前，确保微信 OAuth 扩展端点不被 Better Auth 通配接管。
-    - **错误契约**：所有业务与校验异常通过 `src/server/utils/errors.ts` 构造 `ApiError`（带 `.statusCode` / `.statusMessage`），由 Hono `app.onError` 统一返回 `{ statusCode, statusMessage, stack: [], data? }` JSON；未匹配路由由 `app.notFound` 返回 404 JSON。
+- 已移除 Hono 与旧 `h3` 兼容层：`packages/webapp/src/routes/api/**` 下每个文件都用 `createFileRoute('/api/...')({ server: { handlers } })` 声明 server route，client 路由树会由 Start 插件自动裁剪仅含 `server` 的子树。
+- 业务 handler 以 `ApiRouteMap`（`"METHOD /full/path"` → `(c: ApiContext) => Response | Promise<Response>`）定义在 `src/server/routes/{auth,public,chat,conversations,attachments,billing}.ts` 与 `routes/admin/*.ts`；`src/server/api-registry.ts` 聚合成唯一 `apiRouteMap`。
+- `src/server/utils/api-route.ts` 负责把 handler 表适配为 Start handlers（`routeHandlers` / `apiHandlers`）：按方法匹配、`OPTIONS` 直接返回 CORS 预检 204、未匹配方法返回统一 JSON 404；`src/server/utils/api-context.ts` 提供 `ApiContext`（`req.raw/method/url/header/query/param`、`json/text/html/redirect/header`），不依赖框架上下文。
+    - **CORS**：`src/server/utils/cors.ts` 显式校验 `Origin` 白名单（`CORS_ORIGINS` 剔除 `*` + `BETTER_AUTH_URL` + 默认开发/原生壳来源），仅匹配白名单才返回 `Access-Control-Allow-Origin`；`OPTIONS` 直接 204；暴露 `set-auth-token` 和 `x-conversation-id`。
+    - **Better Auth**：`/api/auth/wechat{,/callback,/status}` 静态 server route 优先于 `/api/auth/$` 通配；`/api/auth` 与 `/api/auth/$` 通过 `routes/auth.ts` 的 `betterAuthHandlers` 转发到 `auth.handler(c.req.raw)`，确保微信 OAuth 扩展端点不被 Better Auth 通配接管。
+    - **错误契约**：所有业务与校验异常通过 `src/server/utils/errors.ts` 构造 `ApiError`（带 `.statusCode` / `.statusMessage`），由 `api-route.ts` 的 `executeApiHandler` / `errorResponse` 统一返回 `{ statusCode, statusMessage, stack: [], data? }` JSON；未匹配的 `/api/**` 由 `src/routes/api/$.ts`（及 `index.ts`）调用 `apiNotFoundHandlers()` 返回 404 JSON。
     - **请求体与真实 IP**：`src/server/utils/request-body.ts` 基于 `WeakMap<Request, Buffer>` 封顶并缓存原始字节流（`readCappedBodyBytes` / `readCappedJsonBody` / `readOptionalJsonBody` / `readCappedMultipart`），防止 chunked 大请求内存溢出或流重复消费；`client-ip.ts` 统一从代理头与 socket `remoteAddress` 提取客户端 IP。
-    - **路由挂载分布**：
-        - `routes/auth.ts`：`/api/auth/wechat{,/callback,/status}`
+    - **路由分布**（domain handler 表，由 `src/routes/api/**` 对应文件暴露为 Start server routes）：
+        - `routes/auth.ts`：`/api/auth/wechat{,/callback,/status}` 以及 Better Auth `/api/auth`、`/api/auth/*` 转发
         - `routes/public.ts`：`/api/{health,system-settings,plans,me,agents,agents/:id,bulletins,news,news/:id,notifications*}`
         - `routes/chat.ts`：`/api/chat`、`/api/completion`
         - `routes/conversations.ts`：`/api/conversations{,/:id,/:id/messages}`
         - `routes/attachments.ts`：`/api/attachments{,/presign,/complete,/chat-parts,/:id,/:id/raw,/:id/url}`
         - `routes/billing.ts`：`/api/billing/{membership,orders,orders/:orderNo,orders/:orderNo/mock-pay}` 及 `/api/pay/notify/wechat`
-        - `routes/admin/*.ts`：`/api/admin/*`（含静态路由 `agents/auto-config`、`users/action`、`orders/clean-stale` 及动态路由 `orders/:orderNo/refund` 等，静态段均先于参数段注册）
+        - `routes/admin/*.ts`：`/api/admin/*`（含静态路由 `agents/auto-config`、`users/action`、`orders/clean-stale` 及动态路由 `orders/:orderNo/refund` 等，静态文件路由优先于 `$param` 动态段）
 
 ### 危险脚本
 
@@ -119,7 +122,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 | 域 / 任务              | 首选入口文件                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| API 分发与模块化路由   | `src/server/app.ts`、`src/server/routes/{auth,public,chat,conversations,attachments,billing}.ts`                          |
+| API 分发与模块化路由   | `src/routes/api/**`、`src/server/api-{registry,dispatcher,runtime}.ts`、`src/server/routes/{auth,public,chat,conversations,attachments,billing}.ts`、`src/server/utils/{api-context,api-route,cors}.ts` |
 | 管理端模块化路由与归一 | `src/server/routes/admin/{index,agents,knowledge-bases,storage,content}.ts`、`src/server/utils/admin-*.ts`                |
 | 数据库 Schema 与迁移   | `src/server/db/schema.ts`、`src/server/db/migrations/`（含 `0002_first_blockbuster.sql`）、`src/server/db/seed.ts`        |
 | RAG 向量检索与文档解析 | `src/server/utils/embedding.ts`、`src/server/utils/document-parser.ts`                                                    |
@@ -142,7 +145,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 ## 7. 快速导航与最小阅读范围
 
-- API / CORS / Auth 路由：`packages/webapp/src/server/app.ts` → `src/server/routes/*.ts`。
+- API / CORS / Auth 路由：`packages/webapp/src/routes/api/**` → `src/server/api-registry.ts` → `src/server/routes/*.ts`；适配/CORS/错误：`src/server/utils/{api-route,api-context,cors}.ts`；进程内调用：`src/server/api-dispatcher.ts` / `api-runtime.ts`。
 - SSR / 主题 / 路由：`packages/webapp/src/server.ts` → `src/routes/__root.{ts,component.vue}` → `src/lib/{app-state,guards,http,theme}.ts`。
 - 对话与 RAG：`src/server/routes/chat.ts` → `src/server/utils/{providers,tools,mcp,embedding,document-parser}.ts`。
 - 计费与退款：`src/server/utils/billing.ts` → `src/server/utils/payments/*` → `src/server/routes/{billing,admin/index}.ts` → `src/routes/_admin/admin/orders.component.vue`。

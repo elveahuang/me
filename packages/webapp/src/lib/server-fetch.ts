@@ -1,4 +1,4 @@
-import { handleApiRequest } from '~/server/app';
+import { handleApiRequest } from '~/server/api-runtime';
 
 /**
  * SSR 期间 `$fetch('/api/...')` 的进程内执行器：

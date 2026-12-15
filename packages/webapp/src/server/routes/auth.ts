@@ -1,5 +1,7 @@
-import { Hono } from 'hono';
 import crypto from 'node:crypto';
+import type { ApiRouteMap } from '../utils/api-context';
+import { apiHandlers, type ApiStartHandlers } from '../utils/api-route';
+import { auth } from '../utils/auth';
 import { getClientIp } from '../utils/client-ip';
 import { createApiError } from '../utils/errors';
 import {
@@ -20,12 +22,13 @@ function htmlPage(message: string) {
     return `<meta charset="utf-8"><body style="font-family:sans-serif;padding:40px;text-align:center;color:#333">${message}</body>`;
 }
 
-export const wechatAuthRouter = new Hono()
-    /**
-     * 微信公众号网页授权登录入口。
-     * GET /api/auth/wechat?redirect=/chat
-     */
-    .get('/', (c) => {
+/** Better Auth 通配入口处理器；/api/auth/wechat* 由更具体的静态 server route 优先命中。 */
+export const betterAuthHandlers: ApiStartHandlers = apiHandlers({
+    ANY: async (c) => auth.handler(c.req.raw),
+});
+
+export const wechatAuthRoutes: ApiRouteMap = {
+    'GET /api/auth/wechat': (c) => {
         if (!isWechatOAuthConfigured()) {
             throw createApiError({ statusCode: 501, statusMessage: '微信登录未配置' });
         }
@@ -51,11 +54,8 @@ export const wechatAuthRouter = new Hono()
 
         c.header('set-cookie', stateCookie);
         return c.redirect(authorizeUrl, 302);
-    })
-    /**
-     * 微信授权回调：code → openid → 找到/创建本地用户 → 建立 better-auth 会话。
-     */
-    .get('/callback', async (c) => {
+    },
+    'GET /api/auth/wechat/callback': async (c) => {
         try {
             const code = c.req.query('code') || null;
             const state = c.req.query('state') || null;
@@ -117,11 +117,8 @@ export const wechatAuthRouter = new Hono()
                 (isExpected ? err.statusCode : 500) as 400 | 401 | 403 | 404 | 500 | 501 | 502,
             );
         }
-    })
-    /**
-     * 微信登录是否可用（公开端点）。
-     */
-    .get('/status', (c) => {
+    },
+    'GET /api/auth/wechat/status': (c) => {
         if (c.req.query('client') === 'mobile') {
             const mobileBase = process.env.MOBILE_APP_URL;
             let redirectUrl: string | null = null;
@@ -135,4 +132,5 @@ export const wechatAuthRouter = new Hono()
             return c.json({ enabled: isWechatOAuthConfigured() && Boolean(redirectUrl), redirectUrl });
         }
         return c.json({ enabled: isWechatOAuthConfigured() });
-    });
+    },
+};

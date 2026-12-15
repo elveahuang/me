@@ -13,7 +13,9 @@
         "./stylelint/base": "./src/stylelint/stylelint.config.mjs",
         "./prettier/base": "./src/prettier/prettier.config.mjs",
         "./eslint/base": "./src/eslint/eslint.config.mjs",
-        "./commitlint/base": "./src/commitlint/commitlint.config.mjs"
+        "./commitlint/base": "./src/commitlint/commitlint.config.mjs",
+        "./oxfmt/base": "./src/oxfmt/oxfmt.config.ts",
+        "./oxlint/base": "./src/oxlint/oxlint.config.ts"
     },
     "dependencies": {
         "@commitlint/cli": "^21.3.0",
@@ -24,7 +26,6 @@
         "@typescript-eslint/eslint-plugin": "^8.76.0",
         "@typescript-eslint/parser": "^8.76.0",
         "@vue/eslint-config-prettier": "^10.2.0",
-        "@vue/eslint-config-typescript": "^14.9.0",
         "@vue/tsconfig": "^0.9.1",
         "eslint": "^10.17.0",
         "eslint-config-prettier": "^10.2.0",
@@ -32,6 +33,8 @@
         "eslint-plugin-prettier": "^5.5.7",
         "eslint-plugin-vue": "^10.13.0",
         "globals": "^17.15.0",
+        "oxfmt": "^0.83.0",
+        "oxlint": "^1.98.0",
         "prettier": "^3.10.3",
         "prettier-plugin-organize-imports": "^4.3.0",
         "prettier-plugin-tailwindcss": "^0.8.1",

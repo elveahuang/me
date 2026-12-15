@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { Hono } from 'hono';
+import type { ApiRouteMap } from '../utils/api-context';
 import { z } from 'zod';
 import { agents, conversations, messages } from '../db/schema';
 import { db } from '../utils/db';
@@ -17,9 +17,8 @@ const PatchConversationSchema = z.object({
     title: z.string().min(1).max(100),
 });
 
-export const conversationsRouter = new Hono()
-    /** 当前用户会话列表 */
-    .get('/', async (c) => {
+export const conversationRoutes: ApiRouteMap = {
+    'GET /api/conversations': async (c) => {
         const session = await requireUser(c);
         const agentId = c.req.query('agentId') || undefined;
         const limit = intParam(c.req.query('limit'), 50, 1, 200);
@@ -40,9 +39,8 @@ export const conversationsRouter = new Hono()
             .limit(limit)
             .offset(offset);
         return c.json(rows);
-    })
-    /** 新建空会话 */
-    .post('/', async (c) => {
+    },
+    'POST /api/conversations': async (c) => {
         const session = await requireUser(c);
         const body = (await readCappedJsonBody<Record<string, unknown>>(c)) ?? {};
 
@@ -66,9 +64,8 @@ export const conversationsRouter = new Hono()
         });
         const [row] = await db.select().from(conversations).where(eq(conversations.id, id));
         return c.json(row);
-    })
-    /** 获取会话详情与近期消息 */
-    .get('/:id', async (c) => {
+    },
+    'GET /api/conversations/:id': async (c) => {
         const session = await requireUser(c);
         const id = c.req.param('id');
 
@@ -84,9 +81,8 @@ export const conversationsRouter = new Hono()
         const recent = await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(desc(messages.seq)).limit(limit);
         const rows = recent.reverse();
         return c.json({ conversation, messages: rows.map((m) => ({ id: m.id, role: m.role, parts: m.parts })) });
-    })
-    /** 重命名会话 */
-    .patch('/:id', async (c) => {
+    },
+    'PATCH /api/conversations/:id': async (c) => {
         const session = await requireUser(c);
         const id = c.req.param('id');
         const body = (await readCappedJsonBody<Record<string, unknown>>(c)) ?? {};
@@ -106,9 +102,8 @@ export const conversationsRouter = new Hono()
 
         const [updated] = await db.update(conversations).set({ title: parsed.data.title, updatedAt: new Date() }).where(eq(conversations.id, id)).returning();
         return c.json(updated);
-    })
-    /** 删除会话 */
-    .delete('/:id', async (c) => {
+    },
+    'DELETE /api/conversations/:id': async (c) => {
         const session = await requireUser(c);
         const id = c.req.param('id');
 
@@ -120,9 +115,8 @@ export const conversationsRouter = new Hono()
             throw createApiError({ statusCode: 404, statusMessage: '会话不存在' });
         }
         return c.json({ ok: true });
-    })
-    /** 分页拉取会话消息列表 */
-    .get('/:id/messages', async (c) => {
+    },
+    'GET /api/conversations/:id/messages': async (c) => {
         const session = await requireUser(c);
         const id = c.req.param('id');
         const limit = intParam(c.req.query('limit'), 200, 1, 500);
@@ -135,4 +129,5 @@ export const conversationsRouter = new Hono()
         const recent = await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(desc(messages.seq)).limit(limit);
         const rows = recent.reverse();
         return c.json(rows.map((m) => ({ id: m.id, role: m.role, parts: m.parts })));
-    });
+    },
+};

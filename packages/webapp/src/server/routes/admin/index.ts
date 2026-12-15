@@ -1,5 +1,5 @@
 import { and, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm';
-import { Hono } from 'hono';
+import type { ApiRouteMap } from '../../utils/api-context';
 import { z } from 'zod';
 import {
     agents,
@@ -23,10 +23,6 @@ import { requireAdmin } from '../../utils/guard';
 import { intParam, likePattern } from '../../utils/query';
 import { readOptionalJsonBody } from '../../utils/request-body';
 import { readSystemSettings, setCurrentSystemSettings, writeSystemSettings, type SystemSettings } from '../../utils/system-settings';
-import { adminAgentsRouter } from './agents';
-import { adminContentRouter } from './content';
-import { adminKnowledgeBasesRouter } from './knowledge-bases';
-import { adminInfraRouter } from './storage';
 
 const LOCALES = ['zh-CN', 'en-US'];
 const THEME_MODES = ['light', 'dark', 'system'];
@@ -97,9 +93,8 @@ function parseDateBoundary(value: string | undefined, isEnd = false): Date | nul
     return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-export const adminRouter = new Hono()
-    /** 仪表盘统计 */
-    .get('/stats', async (c) => {
+export const adminCoreRoutes: ApiRouteMap = {
+    'GET /api/admin/stats': async (c) => {
         await requireAdmin(c);
         const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const [
@@ -173,26 +168,24 @@ export const adminRouter = new Hono()
             recentConversations,
             modelUsage: modelUsage.map((r) => ({ model: r.model, conversations: Number(r.value) })),
         });
-    })
-    /** 系统基础设置 */
-    .get('/system-settings', async (c) => {
+    },
+    'GET /api/admin/system-settings': async (c) => {
         await requireAdmin(c);
         return c.json(await readSystemSettings());
-    })
-    .patch('/system-settings', async (c) => {
+    },
+    'PATCH /api/admin/system-settings': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const patch = buildSettingsPatch(body);
         const next = await writeSystemSettings(patch);
         setCurrentSystemSettings(next);
         return c.json(next);
-    })
-    /** 会员套餐管理 */
-    .get('/plans', async (c) => {
+    },
+    'GET /api/admin/plans': async (c) => {
         await requireAdmin(c);
         return c.json(await listPlans(true));
-    })
-    .post('/plans', async (c) => {
+    },
+    'POST /api/admin/plans': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const parsed = PlanSchema.safeParse(body);
@@ -216,8 +209,8 @@ export const adminRouter = new Hono()
 
         await invalidatePlansCache();
         return c.json(created, 201);
-    })
-    .patch('/plans/:id', async (c) => {
+    },
+    'PATCH /api/admin/plans/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -235,8 +228,8 @@ export const adminRouter = new Hono()
 
         await invalidatePlansCache();
         return c.json(updated);
-    })
-    .delete('/plans/:id', async (c) => {
+    },
+    'DELETE /api/admin/plans/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
 
@@ -256,9 +249,8 @@ export const adminRouter = new Hono()
 
         await invalidatePlansCache();
         return c.json({ ok: true });
-    })
-    /** 管理端订单列表 */
-    .get('/orders', async (c) => {
+    },
+    'GET /api/admin/orders': async (c) => {
         await requireAdmin(c);
         const pageSize = intParam(c.req.query('pageSize'), 20, 1, 100);
         const page = intParam(c.req.query('page'), 1, 1, 1e6);
@@ -336,15 +328,13 @@ export const adminRouter = new Hono()
                 paidAmountCents: Number(totals?.paidAmountCents ?? 0),
             },
         });
-    })
-    /** 手动清理过期未支付订单 */
-    .post('/orders/clean-stale', async (c) => {
+    },
+    'POST /api/admin/orders/clean-stale': async (c) => {
         await requireAdmin(c);
         const closedCount = await closeStalePendingOrders();
         return c.json({ ok: true, closedCount });
-    })
-    /** 管理端订单退款 */
-    .post('/orders/:orderNo/refund', async (c) => {
+    },
+    'POST /api/admin/orders/:orderNo/refund': async (c) => {
         await requireAdmin(c);
         const orderNo = c.req.param('orderNo');
         const body = await readOptionalJsonBody<{ reason?: unknown }>(c);
@@ -353,8 +343,5 @@ export const adminRouter = new Hono()
         }
         const reason = typeof body.reason === 'string' ? body.reason.trim() : undefined;
         return c.json(await requestOrderRefund(orderNo, reason));
-    })
-    .route('/', adminAgentsRouter)
-    .route('/knowledge-bases', adminKnowledgeBasesRouter)
-    .route('/', adminInfraRouter)
-    .route('/', adminContentRouter);
+    },
+};

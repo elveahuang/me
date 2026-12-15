@@ -1,5 +1,5 @@
 import { and, asc, count, eq, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
+import type { ApiRouteMap } from '../../utils/api-context';
 import type { Provider } from '../../db/schema';
 import { kbChunks, kbDocuments, knowledgeBases, providers } from '../../db/schema';
 import { assertContentLen } from '../../utils/content-ops';
@@ -70,9 +70,8 @@ async function embedDocumentChunks(docId: string, kbId: string, model: string, p
     }
 }
 
-export const adminKnowledgeBasesRouter = new Hono()
-    /** 知识库列表（含文档/分块计数聚合） */
-    .get('/', async (c) => {
+export const adminKnowledgeBaseRoutes: ApiRouteMap = {
+    'GET /api/admin/knowledge-bases': async (c) => {
         await requireAdmin(c);
         const [rows, docCounts, chunkCounts, providerRows] = await Promise.all([
             db.select().from(knowledgeBases).orderBy(asc(knowledgeBases.createdAt)),
@@ -99,9 +98,8 @@ export const adminKnowledgeBasesRouter = new Hono()
                 chunkCount: chunkMap.get(kb.id) ?? 0,
             })),
         );
-    })
-    /** 新建知识库 */
-    .post('/', async (c) => {
+    },
+    'POST /api/admin/knowledge-bases': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -120,9 +118,8 @@ export const adminKnowledgeBasesRouter = new Hono()
         });
         const [row] = await db.select().from(knowledgeBases).where(eq(knowledgeBases.id, id));
         return c.json(row);
-    })
-    /** 更新知识库 */
-    .patch('/:kbId', async (c) => {
+    },
+    'PATCH /api/admin/knowledge-bases/:kbId': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('kbId');
         const body = await readOptionalJsonBody(c);
@@ -146,17 +143,15 @@ export const adminKnowledgeBasesRouter = new Hono()
         const [row] = await db.select().from(knowledgeBases).where(eq(knowledgeBases.id, id));
         if (!row) throw createApiError({ statusCode: 404, statusMessage: '知识库不存在' });
         return c.json(row);
-    })
-    /** 删除知识库 */
-    .delete('/:kbId', async (c) => {
+    },
+    'DELETE /api/admin/knowledge-bases/:kbId': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('kbId');
         const deleted = await db.delete(knowledgeBases).where(eq(knowledgeBases.id, id)).returning({ id: knowledgeBases.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '知识库不存在' });
         return c.json({ ok: true });
-    })
-    /** 知识库文档列表 */
-    .get('/:kbId/documents', async (c) => {
+    },
+    'GET /api/admin/knowledge-bases/:kbId/documents': async (c) => {
         await requireAdmin(c);
         const kbId = c.req.param('kbId');
         const [kb] = await db.select().from(knowledgeBases).where(eq(knowledgeBases.id, kbId));
@@ -177,9 +172,8 @@ export const adminKnowledgeBasesRouter = new Hono()
             .orderBy(asc(kbDocuments.createdAt))
             .limit(limit);
         return c.json(rows);
-    })
-    /** 上传/创建知识库文档（支持 TXT/MD/CSV/TSV/JSON/HTML/DOCX/PDF，大文档异步建索引） */
-    .post('/:kbId/documents', async (c) => {
+    },
+    'POST /api/admin/knowledge-bases/:kbId/documents': async (c) => {
         await requireAdmin(c, { bodyLimitBytes: MAX_REQUEST_BYTES });
         const kbId = c.req.param('kbId');
 
@@ -263,9 +257,8 @@ export const adminKnowledgeBasesRouter = new Hono()
 
         const [row] = await db.select().from(kbDocuments).where(eq(kbDocuments.id, docId));
         return c.json({ ...row, format, provider: providerName }, useAsync ? 202 : 200);
-    })
-    /** 删除知识库文档 */
-    .delete('/:kbId/documents/:documentId', async (c) => {
+    },
+    'DELETE /api/admin/knowledge-bases/:kbId/documents/:documentId': async (c) => {
         await requireAdmin(c);
         const kbId = c.req.param('kbId');
         const documentId = c.req.param('documentId');
@@ -275,9 +268,8 @@ export const adminKnowledgeBasesRouter = new Hono()
             .returning({ id: kbDocuments.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '文档不存在' });
         return c.json({ ok: true });
-    })
-    /** 重建知识库向量索引 */
-    .post('/:kbId/reindex', async (c) => {
+    },
+    'POST /api/admin/knowledge-bases/:kbId/reindex': async (c) => {
         await requireAdmin(c);
         const kbId = c.req.param('kbId');
 
@@ -367,9 +359,8 @@ export const adminKnowledgeBasesRouter = new Hono()
             failed,
             lastError,
         });
-    })
-    /** 知识库检索测试 */
-    .get('/:kbId/search', async (c) => {
+    },
+    'GET /api/admin/knowledge-bases/:kbId/search': async (c) => {
         await requireAdmin(c);
         const kbId = c.req.param('kbId');
         const q = (c.req.query('q') ?? '').trim();
@@ -380,4 +371,5 @@ export const adminKnowledgeBasesRouter = new Hono()
 
         const { context, hits } = await retrieveContext([kbId], q, 5, 0);
         return c.json({ context, hits });
-    });
+    },
+};

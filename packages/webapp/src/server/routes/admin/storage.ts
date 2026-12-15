@@ -1,5 +1,5 @@
 import { and, count, desc, eq, ilike, ne, or, sql, type SQL } from 'drizzle-orm';
-import { Hono } from 'hono';
+import type { ApiRouteMap } from '../../utils/api-context';
 import { agents, attachments, conversations, messages, orders, storageConfigs, user } from '../../db/schema';
 import { normalizeAdminBoolean } from '../../utils/admin-boolean';
 import { assertUserId, normalizeBanReason, performUserAction, removeAuthUser } from '../../utils/admin-user-action';
@@ -60,9 +60,8 @@ function buildStorageCreatePatch(body: Record<string, unknown>): Record<string, 
     return patch;
 }
 
-export const adminInfraRouter = new Hono()
-    /** 存储配置列表 */
-    .get('/storage', async (c) => {
+export const adminInfraRoutes: ApiRouteMap = {
+    'GET /api/admin/storage': async (c) => {
         await requireAdmin(c);
         const [rows, usage] = await Promise.all([
             db.select().from(storageConfigs).orderBy(desc(storageConfigs.isDefault), desc(storageConfigs.createdAt)),
@@ -84,9 +83,8 @@ export const adminInfraRouter = new Hono()
                 attachmentBytes: usageMap.get(row.id)?.bytes ?? 0,
             })),
         );
-    })
-    /** 新建存储配置 */
-    .post('/storage', async (c) => {
+    },
+    'POST /api/admin/storage': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const patch = buildStorageCreatePatch(body);
@@ -124,17 +122,15 @@ export const adminInfraRouter = new Hono()
         const [row] = await db.select().from(storageConfigs).where(eq(storageConfigs.id, id));
         if (!row) throw createApiError({ statusCode: 500, statusMessage: '存储配置创建失败' });
         return c.json(sanitizeStorageConfig(row));
-    })
-    /** 存储配置详情 */
-    .get('/storage/:id', async (c) => {
+    },
+    'GET /api/admin/storage/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [row] = await db.select().from(storageConfigs).where(eq(storageConfigs.id, id));
         if (!row) throw createApiError({ statusCode: 404, statusMessage: '存储配置不存在' });
         return c.json(sanitizeStorageConfig(row));
-    })
-    /** 更新存储配置 */
-    .patch('/storage/:id', async (c) => {
+    },
+    'PATCH /api/admin/storage/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -183,9 +179,8 @@ export const adminInfraRouter = new Hono()
         const [row] = await db.select().from(storageConfigs).where(eq(storageConfigs.id, id));
         if (!row) throw createApiError({ statusCode: 404, statusMessage: '存储配置不存在' });
         return c.json(sanitizeStorageConfig(row));
-    })
-    /** 删除存储配置 */
-    .delete('/storage/:id', async (c) => {
+    },
+    'DELETE /api/admin/storage/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const rawForce = c.req.query('force');
@@ -206,9 +201,8 @@ export const adminInfraRouter = new Hono()
         });
         invalidateStorageConfigCache();
         return c.json({ ok: true });
-    })
-    /** 测试存储连接 */
-    .post('/storage/:id/test', async (c) => {
+    },
+    'POST /api/admin/storage/:id/test': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const body = await readOptionalJsonBody(c);
@@ -230,9 +224,8 @@ export const adminInfraRouter = new Hono()
             return c.json({ ok: false, message: '缺少 Access Key / Secret Key，无法测试连接' });
         }
         return c.json(await testStorageConnection(candidate));
-    })
-    /** 管理端附件总览 */
-    .get('/attachments', async (c) => {
+    },
+    'GET /api/admin/attachments': async (c) => {
         await requireAdmin(c);
         const keyword = (c.req.query('keyword') ?? '').trim();
         const rawCat = c.req.query('category');
@@ -314,9 +307,8 @@ export const adminInfraRouter = new Hono()
             page,
             pageSize,
         });
-    })
-    /** 管理端删除附件 */
-    .delete('/attachments/:id', async (c) => {
+    },
+    'DELETE /api/admin/attachments/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [row] = await db.select().from(attachments).where(eq(attachments.id, id));
@@ -341,9 +333,8 @@ export const adminInfraRouter = new Hono()
 
         await db.delete(attachments).where(eq(attachments.id, id));
         return c.json({ ok: true, storageDeleted, ...(storageError ? { storageError } : {}) });
-    })
-    /** 管理端会话列表 */
-    .get('/conversations', async (c) => {
+    },
+    'GET /api/admin/conversations': async (c) => {
         await requireAdmin(c);
         const userId = c.req.query('userId') || undefined;
         const where = userId ? eq(conversations.userId, userId) : undefined;
@@ -376,9 +367,8 @@ export const adminInfraRouter = new Hono()
         ]);
 
         return c.json({ conversations: rows, total: Number(totals?.total ?? 0), limit: CONVERSATIONS_LIST_LIMIT });
-    })
-    /** 管理端会话详情 */
-    .get('/conversations/:id', async (c) => {
+    },
+    'GET /api/admin/conversations/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [conversation] = await db.select().from(conversations).where(eq(conversations.id, id));
@@ -388,17 +378,15 @@ export const adminInfraRouter = new Hono()
         const recent = await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(desc(messages.seq)).limit(limit);
         const rows = recent.reverse();
         return c.json({ conversation, messages: rows.map((m) => ({ id: m.id, role: m.role, parts: m.parts })) });
-    })
-    /** 管理端删除会话 */
-    .delete('/conversations/:id', async (c) => {
+    },
+    'DELETE /api/admin/conversations/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(conversations).where(eq(conversations.id, id)).returning({ id: conversations.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '会话不存在' });
         return c.json({ ok: true });
-    })
-    /** 用户管理列表 */
-    .get('/users', async (c) => {
+    },
+    'GET /api/admin/users': async (c) => {
         await requireAdmin(c);
         const pageSize = intParam(c.req.query('pageSize'), 20, 1, 100);
         const page = intParam(c.req.query('page'), 1, 1, 1e6);
@@ -455,9 +443,8 @@ export const adminInfraRouter = new Hono()
                 bannedCount: Number(totals?.bannedCount ?? 0),
             },
         });
-    })
-    /** 用户操作（静态路径先于 :id 注册） */
-    .post('/users/action', async (c) => {
+    },
+    'POST /api/admin/users/action': async (c) => {
         const session = await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const action = body.action as (typeof ACTIONS)[number];
@@ -477,9 +464,8 @@ export const adminInfraRouter = new Hono()
             banReason: normalizeBanReason(body.banReason),
         });
         return c.json({ ok: true });
-    })
-    /** 删除用户 */
-    .delete('/users/:id', async (c) => {
+    },
+    'DELETE /api/admin/users/:id': async (c) => {
         await requireAdmin(c);
         const userId = assertUserId(c.req.param('id'));
 
@@ -494,9 +480,8 @@ export const adminInfraRouter = new Hono()
 
         await removeAuthUser(c.req.raw.headers, userId);
         return c.json({ ok: true });
-    })
-    /** 定向推送用户下拉选项 */
-    .get('/target-users', async (c) => {
+    },
+    'GET /api/admin/target-users': async (c) => {
         await requireAdmin(c);
         const keyword = (c.req.query('keyword') ?? '').trim();
         const limit = intParam(c.req.query('limit'), 30, 1, 100);
@@ -510,4 +495,5 @@ export const adminInfraRouter = new Hono()
                 .where(where),
         ]);
         return c.json({ users: rows, total: totalRow?.count ?? 0 });
-    });
+    },
+};

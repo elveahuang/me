@@ -78,7 +78,7 @@ function deterministicEmbedding(text: string, dims: number): number[] {
 }
 
 describe('Enterprise Multi-Agent Integration Suite', async () => {
-    const { app } = await import('../src/server/app');
+    const { apiDispatcher: app } = await import('../src/server/api-dispatcher');
     const { closeDbClient, db } = await import('../src/server/utils/db');
     const { closeRedisClient } = await import('../src/server/utils/redis');
     const {
@@ -245,7 +245,7 @@ describe('Enterprise Multi-Agent Integration Suite', async () => {
     const otherCookie = signCookie(otherToken);
     const adminCookie = signCookie(adminToken);
 
-    it('Hono routing, CORS, auth guards, and unified 404/401/403 JSON responses', async () => {
+    it('API routing, CORS, auth guards, and unified 404/401/403 JSON responses', async () => {
         const healthRes = await app.fetch(new Request('http://localhost/api/health'));
         assert.equal(healthRes.status, 200);
         assert.equal(healthRes.headers.get('cache-control'), 'no-store');
@@ -284,7 +284,7 @@ describe('Enterprise Multi-Agent Integration Suite', async () => {
         const nonAdmin = await app.fetch(new Request('http://localhost/api/admin/stats', { headers: { cookie: userCookie } }));
         assert.equal(nonAdmin.status, 403);
 
-        // Unknown path returns Hono JSON 404
+        // Unknown path returns JSON 404
         const notFound = await app.fetch(new Request('http://localhost/api/does-not-exist-route', { headers: { cookie: userCookie } }));
         assert.equal(notFound.status, 404);
         const nfBody = (await notFound.json()) as { statusCode: number; statusMessage: string };
@@ -488,7 +488,7 @@ describe('Enterprise Multi-Agent Integration Suite', async () => {
             statusCode: 400,
         });
 
-        // Upload multi-format DOCX (1536d HNSW KB) & Markdown (768d KB) via admin Hono API & query via pgvector
+        // Upload multi-format DOCX (1536d HNSW KB) & Markdown (768d KB) via admin API & query via pgvector
         const form1536 = new FormData();
         form1536.append(
             'file',

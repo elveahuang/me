@@ -1,7 +1,7 @@
 import { createDeepSeek } from '@ai-sdk/deepseek';
+import type { ApiRouteMap } from '../utils/api-context';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, type UIMessage } from 'ai';
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { Hono } from 'hono';
 import {
     agentKnowledgeBases,
     agentMcpServers,
@@ -129,9 +129,8 @@ function deepseekApiKey(): string {
     return raw && !raw.includes('xxxx') ? raw : '';
 }
 
-export const chatRouter = new Hono()
-    /** 主对话流式生成接口（SSE UIMessageStream） */
-    .post('/chat', async (c) => {
+export const chatRoutes: ApiRouteMap = {
+    'POST /api/chat': async (c) => {
         const session = await requireUser(c);
 
         // 1. 分布式限流：每用户每分钟最多 30 次请求（防刷并隔离后续库查询/枚举）
@@ -413,9 +412,8 @@ export const chatRouter = new Hono()
             await closeMcpOnce();
             throw error;
         }
-    })
-    /** 轻量单轮文本补全 */
-    .post('/completion', async (c) => {
+    },
+    'POST /api/completion': async (c) => {
         const session = await requireUser(c);
         const limited = await rateLimit(`completion:${session.user.id}`, 20, 60_000);
         if (!limited.ok) {
@@ -442,4 +440,5 @@ export const chatRouter = new Hono()
             timeout: { firstChunkMs: FIRST_CHUNK_TIMEOUT_MS, chunkMs: CHUNK_TIMEOUT_MS },
         });
         return result.toUIMessageStreamResponse();
-    });
+    },
+};

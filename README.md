@@ -8,15 +8,17 @@ Skill 工具、MCP 服务器接入、RAG
 
 ```
 packages/
-  webapp/    TanStack Start (Vue 3) 全栈（SSR 页面 + Hono API 服务）
+  webapp/    TanStack Start (Vue 3) 全栈（SSR 页面 + TanStack Start Server Routes API）
     src/
       server/
-        routes/         Hono 模块化路由（auth/chat/conversations/agents/billing + admin/*）
+        routes/         模块化 API 处理器表（auth/chat/conversations/attachments/billing + admin/*）
         utils/          db(drizzle)/auth/providers/skills/mcp/embedding(pgvector)/document-parser
         fns/            server functions（SSR 数据加载）
-        app.ts          原生 Hono 应用与 CORS/错误处理入口
+        api-registry.ts 汇总全部 API 路由表
+        api-dispatcher.ts 进程内 API 分发（SSR / 集成测试复用同一 handler 表）
+        utils/api-route.ts / api-context.ts / cors.ts  Start Server Route 适配、上下文与 CORS/错误处理
         db/schema.ts    全部表定义（drizzle-orm + PostgreSQL + pgvector）
-      routes/           TanStack 文件路由（用户侧 /login /register /chat /profile；管理侧 /admin/*）
+      routes/           TanStack 文件路由：页面（/login /register /chat /profile /admin/*）与 api/** Server Routes
       lib/              路由/主题/i18n/状态/$fetch 兼容层
       components/       ChatPane / ChatMessage（Comark markdown + json-render 生成式 UI）等
   mobile/    Ionic 9 + Capacitor 9，vite dev proxy 指向 webapp
@@ -71,7 +73,7 @@ pnpm mobile:start      # Ionic dev，/api 代理到 3000
 - **密钥必须替换**：`src/server/bootstrap.ts` 的启动闸门会拒绝在生产环境使用 `.env.example` 里的占位符启动，
   请用 `openssl rand -base64 32` 生成 `BETTER_AUTH_SECRET`，并设置强 `ADMIN_INITIAL_PASSWORD`
 - 跨域来源通过 `CORS_ORIGINS`（逗号分隔）配置，同时作用于 better-auth `trustedOrigins` 与
-  `src/server/app.ts` 的 CORS 处理；`.env` 里的 `ALLOW_PRIVATE_OUTBOUND=true` 才会放行 HTTP 工具访问内网（默认拒绝，防 SSRF）
+  `src/server/utils/cors.ts` 的 CORS 处理；`.env` 里的 `ALLOW_PRIVATE_OUTBOUND=true` 才会放行 HTTP 工具访问内网（默认拒绝，防 SSRF）
 - 向量检索基于 PostgreSQL `pgvector` 与 HNSW 部分索引，需要「支持 /embeddings 的供应商」（OpenAI / 通义 / 自建网关）；若无嵌入供应商或维度不一致，自动降级为 Bigram 关键词检索，可在管理端「知识库 → 重建索引」重算向量
 - better-auth 已启用限流（登录/注册 20 次/分钟）；移动端原生壳的 origin
   （`capacitor://localhost` / `https://localhost`）已在 `trustedOrigins` 放行

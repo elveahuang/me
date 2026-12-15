@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
+import type { ApiRouteMap } from '../../utils/api-context';
 import { bulletins, news, notificationRecipients, notifications, user } from '../../db/schema';
 import { normalizeAdminBoolean } from '../../utils/admin-boolean';
 import { assertBulletinField, assertContentLen, normalizeLink, normalizeNewsBody, normalizeSortOrder, parseDateInput } from '../../utils/content-ops';
@@ -32,9 +32,8 @@ async function resolveTargetUserIds(input: unknown): Promise<string[]> {
     return [...new Set(rows.map((row) => row.id))];
 }
 
-export const adminContentRouter = new Hono()
-    /** 资讯管理 */
-    .get('/news', async (c) => {
+export const adminContentRoutes: ApiRouteMap = {
+    'GET /api/admin/news': async (c) => {
         await requireAdmin(c);
         const rawStatus = c.req.query('status');
         const status = rawStatus && rawStatus !== 'all' ? rawStatus : '';
@@ -78,8 +77,8 @@ export const adminContentRouter = new Hono()
         ]);
 
         return c.json({ items, total: totalRow?.count ?? 0, page, pageSize });
-    })
-    .post('/news', async (c) => {
+    },
+    'POST /api/admin/news': async (c) => {
         const session = await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const patch = normalizeNewsBody(body);
@@ -102,15 +101,15 @@ export const adminContentRouter = new Hono()
         });
         const [row] = await db.select().from(news).where(eq(news.id, id));
         return c.json(row);
-    })
-    .get('/news/:id', async (c) => {
+    },
+    'GET /api/admin/news/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [existing] = await db.select().from(news).where(eq(news.id, id));
         if (!existing) throw createApiError({ statusCode: 404, statusMessage: '资讯不存在' });
         return c.json(existing);
-    })
-    .patch('/news/:id', async (c) => {
+    },
+    'PATCH /api/admin/news/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [existing] = await db.select().from(news).where(eq(news.id, id));
@@ -121,21 +120,20 @@ export const adminContentRouter = new Hono()
         await db.update(news).set(patch).where(eq(news.id, id));
         const [row] = await db.select().from(news).where(eq(news.id, id));
         return c.json(row);
-    })
-    .delete('/news/:id', async (c) => {
+    },
+    'DELETE /api/admin/news/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(news).where(eq(news.id, id)).returning({ id: news.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '资讯不存在' });
         return c.json({ ok: true });
-    })
-    /** 宣传栏管理 */
-    .get('/bulletins', async (c) => {
+    },
+    'GET /api/admin/bulletins': async (c) => {
         await requireAdmin(c);
         const rows = await db.select().from(bulletins).orderBy(asc(bulletins.sortOrder), desc(bulletins.createdAt));
         return c.json({ bulletins: rows });
-    })
-    .post('/bulletins', async (c) => {
+    },
+    'POST /api/admin/bulletins': async (c) => {
         await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const title = String(body.title ?? '').trim();
@@ -172,8 +170,8 @@ export const adminContentRouter = new Hono()
         });
         const [row] = await db.select().from(bulletins).where(eq(bulletins.id, id));
         return c.json(row);
-    })
-    .patch('/bulletins/:id', async (c) => {
+    },
+    'PATCH /api/admin/bulletins/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [existing] = await db.select().from(bulletins).where(eq(bulletins.id, id));
@@ -207,16 +205,15 @@ export const adminContentRouter = new Hono()
         await db.update(bulletins).set(patch).where(eq(bulletins.id, id));
         const [row] = await db.select().from(bulletins).where(eq(bulletins.id, id));
         return c.json(row);
-    })
-    .delete('/bulletins/:id', async (c) => {
+    },
+    'DELETE /api/admin/bulletins/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const deleted = await db.delete(bulletins).where(eq(bulletins.id, id)).returning({ id: bulletins.id });
         if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '宣传栏内容不存在' });
         return c.json({ ok: true });
-    })
-    /** 消息通知管理 */
-    .get('/notifications', async (c) => {
+    },
+    'GET /api/admin/notifications': async (c) => {
         await requireAdmin(c);
         const rawAudience = c.req.query('audience');
         const audience = rawAudience && rawAudience !== 'all' ? rawAudience : '';
@@ -287,8 +284,8 @@ export const adminContentRouter = new Hono()
             pageSize,
             broadcastBase,
         });
-    })
-    .post('/notifications', async (c) => {
+    },
+    'POST /api/admin/notifications': async (c) => {
         const session = await requireAdmin(c);
         const body = await readOptionalJsonBody(c);
         const title = String(body.title ?? '').trim();
@@ -317,8 +314,8 @@ export const adminContentRouter = new Hono()
 
         const [row] = await db.select().from(notifications).where(eq(notifications.id, id));
         return c.json({ ...row, targetCount: audience === 'users' ? userIds.length : 0, readCount: 0 });
-    })
-    .delete('/notifications/:id', async (c) => {
+    },
+    'DELETE /api/admin/notifications/:id': async (c) => {
         await requireAdmin(c);
         const id = c.req.param('id');
         const [existing] = await db.select().from(notifications).where(eq(notifications.id, id));
@@ -326,4 +323,5 @@ export const adminContentRouter = new Hono()
 
         await db.delete(notifications).where(eq(notifications.id, id));
         return c.json({ ok: true });
-    });
+    },
+};

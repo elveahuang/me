@@ -1,12 +1,12 @@
 .nuxt
-dist
-# Void 生成目录与构建产物（apps/www）
 .void
 .cloudflare
 .void-wrangler.jsonc
+dist
 void.lock.json
 auto-imports.d.ts
 typed-router.d.ts
-packages/webapp/src/utils/app-icons.ts
-packages/webapp/src/routeTree.gen.ts
+components.d.ts
+routeTree.gen.ts
+app-icons.ts
 pnpm-lock.yaml

@@ -1,6 +1,6 @@
 import type { MeResponse, NewsListResponse, NewsSummary, NotificationsResponse } from '@commons/contract';
+import type { ApiRouteMap } from '../utils/api-context';
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
-import { Hono } from 'hono';
 import {
     agentKnowledgeBases,
     agentMcpServers,
@@ -82,9 +82,8 @@ const toNewsSummary = (row: {
     createdAt: row.createdAt.toISOString(),
 });
 
-export const publicRouter = new Hono()
-    /** 健康探针：无鉴权、无副作用 */
-    .get('/health', async (c) => {
+export const publicRoutes: ApiRouteMap = {
+    'GET /api/health': async (c) => {
         const start = Date.now();
         const checks: Record<string, { status: 'up' | 'down' | 'degraded' | 'not_configured' }> = {};
 
@@ -133,19 +132,16 @@ export const publicRouter = new Hono()
             totalLatencyMs: Date.now() - start,
             checks,
         });
-    })
-    /** 公开系统设置探针 */
-    .get('/system-settings', (c) => {
+    },
+    'GET /api/system-settings': (c) => {
         return c.json(getCurrentSystemSettings());
-    })
-    /** 会员套餐列表（用户侧） */
-    .get('/plans', async (c) => {
+    },
+    'GET /api/plans': async (c) => {
         await requireUser(c);
         const plans = await listPlans(false);
         return c.json({ plans, providers: listPaymentProviders() });
-    })
-    /** 当前登录用户画像、统计指标与会员权益状态 */
-    .get('/me', async (c) => {
+    },
+    'GET /api/me': async (c) => {
         const session = await requireUser(c);
         const [[convStat], membership] = await Promise.all([
             db
@@ -171,9 +167,8 @@ export const publicRouter = new Hono()
             membership,
         };
         return c.json(body);
-    })
-    /** 智能体广场列表 */
-    .get('/agents', async (c) => {
+    },
+    'GET /api/agents': async (c) => {
         await requireUser(c);
 
         const rows = await db
@@ -212,9 +207,8 @@ export const publicRouter = new Hono()
         }
 
         return c.json(rows.map((agent) => ({ ...agent, skills: byAgent.get(agent.id) ?? [] })));
-    })
-    /** 智能体公开详情 */
-    .get('/agents/:id', async (c) => {
+    },
+    'GET /api/agents/:id': async (c) => {
         await requireUser(c);
         const id = c.req.param('id');
 
@@ -268,9 +262,8 @@ export const publicRouter = new Hono()
             knowledgeBases: boundKnowledgeBases,
             mcpServers: boundMcpServers,
         });
-    })
-    /** 用户端宣传栏 */
-    .get('/bulletins', async (c) => {
+    },
+    'GET /api/bulletins': async (c) => {
         await requireUser(c);
         const position = c.req.query('position') ?? '';
 
@@ -289,9 +282,8 @@ export const publicRouter = new Hono()
             .orderBy(asc(bulletins.sortOrder), desc(bulletins.createdAt));
 
         return c.json({ bulletins: rows });
-    })
-    /** 用户端资讯列表 */
-    .get('/news', async (c) => {
+    },
+    'GET /api/news': async (c) => {
         await requireUser(c);
         const page = intParam(c.req.query('page'), 1, 1, 1e6);
         const pageSize = intParam(c.req.query('pageSize'), 10, 1, 50);
@@ -344,9 +336,8 @@ export const publicRouter = new Hono()
             categories: categories.map((row) => ({ value: row.category, count: row.count })),
         };
         return c.json(body);
-    })
-    /** 资讯详情 */
-    .get('/news/:id', async (c) => {
+    },
+    'GET /api/news/:id': async (c) => {
         const session = await requireUser(c);
         const id = c.req.param('id');
 
@@ -413,9 +404,8 @@ export const publicRouter = new Hono()
         }
 
         return c.json({ ...row, viewCount, related, viewCounted: counted });
-    })
-    /** 用户端通知列表 */
-    .get('/notifications', async (c) => {
+    },
+    'GET /api/notifications': async (c) => {
         const session = await requireUser(c);
         const page = intParam(c.req.query('page'), 1, 1, 1e6);
         const pageSize = intParam(c.req.query('pageSize'), 20, 1, 100);
@@ -441,15 +431,13 @@ export const publicRouter = new Hono()
             pageSize: result.pageSize,
         };
         return c.json(body);
-    })
-    /** 未读角标计数 */
-    .get('/notifications/unread', async (c) => {
+    },
+    'GET /api/notifications/unread': async (c) => {
         const session = await requireUser(c);
         const unread = await countUnreadNotifications(session.user.id);
         return c.json({ unread });
-    })
-    /** 标记通知已读 */
-    .post('/notifications/read', async (c) => {
+    },
+    'POST /api/notifications/read': async (c) => {
         const session = await requireUser(c);
         const body = await readCappedJsonBody<{ ids?: unknown }>(c);
         const ids = Array.isArray(body?.ids) ? body.ids.map((v) => String(v)).filter(Boolean) : undefined;
@@ -457,4 +445,5 @@ export const publicRouter = new Hono()
         const updated = await markNotificationsRead(session.user.id, ids);
         const unread = await countUnreadNotifications(session.user.id);
         return c.json({ ok: true, updated, unread });
-    });
+    },
+};
