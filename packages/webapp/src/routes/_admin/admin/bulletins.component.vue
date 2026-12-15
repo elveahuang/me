@@ -12,8 +12,6 @@ import {
 } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ layout: 'admin', middleware: 'admin' });
-
 const { t } = useI18n();
 
 const items = ref<BulletinRecord[]>([]);

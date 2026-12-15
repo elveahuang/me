@@ -1,5 +1,5 @@
-import { createError } from 'h3';
 import { auth } from './auth';
+import { createApiError as createError } from './errors';
 
 /**
  * better-auth 的 userId 是 text 主键，且 admin 插件里所有目标用户都直接进 SQL。

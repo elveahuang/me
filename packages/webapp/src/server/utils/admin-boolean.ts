@@ -1,4 +1,4 @@
-import { createError } from 'h3';
+import { createApiError as createError } from './errors';
 
 /**
  * 管理端布尔列写入前的统一归一（各资源共用，不要再在各 handler 里各写一份）。

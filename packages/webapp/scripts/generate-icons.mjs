@@ -8,14 +8,17 @@
  * 运行时零网络请求，只打包真正用到的图标。
  *
  * 用法：
- *   pnpm --filter @repo/server icons         # 重新生成
- *   pnpm --filter @repo/server icons --check # 只校验，不写文件（CI 用）
+ *   pnpm --filter @repo/webapp icons         # 重新生成
+ *   pnpm --filter @repo/webapp icons --check # 只校验，不写文件（CI 用）
  *
  * 新增图标：把 Iconify 名字（不带 `mdi-` 前缀，如 `account-circle`）加到 NAMES 里再执行。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUTPUT = resolve(HERE, '../src/utils/app-icons.ts');
@@ -167,7 +170,7 @@ const NAMES = [
     'clock-check-outline',
 ].sort();
 
-const collection = JSON.parse(readFileSync(resolve(HERE, '../../../node_modules/@iconify-json/mdi/icons.json'), 'utf8'));
+const collection = JSON.parse(readFileSync(require.resolve('@iconify-json/mdi/icons.json'), 'utf8'));
 
 /** mdi 里大量图标是别名，需要沿着 parent 链回溯到真实 body */
 function resolveIcon(name) {
@@ -209,8 +212,8 @@ if (missing.length) {
 const lines = entries.map(([name, viewBox, body]) => `    '${name}': { viewBox: '${viewBox}', body: '${body.replace(/'/g, "\\'")}' },`);
 
 const output = `/**
- * 本文件由 packages/server/scripts/generate-icons.mjs 自动生成，请勿手动修改。
- * 重新生成：pnpm --filter @repo/server icons
+ * 本文件由 packages/webapp/scripts/generate-icons.mjs 自动生成，请勿手动修改。
+ * 重新生成：pnpm --filter @repo/webapp icons
  *
  * 图标来自 @iconify-json/mdi（Apache-2.0），构建期内联，运行时无网络请求。
  */
@@ -232,7 +235,7 @@ const checkOnly = process.argv.includes('--check');
 if (checkOnly) {
     const current = readFileSync(OUTPUT, 'utf8');
     if (current !== output) {
-        console.error('✖ app-icons.ts 与脚本中的图标清单不一致，请执行 pnpm --filter @repo/server icons');
+        console.error('✖ app-icons.ts 与脚本中的图标清单不一致，请执行 pnpm --filter @repo/webapp icons');
         process.exit(1);
     }
     console.log(`√ app-icons.ts 已是最新（${entries.length} 个图标）`);

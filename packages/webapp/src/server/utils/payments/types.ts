@@ -45,6 +45,27 @@ export interface CreatePaymentResult {
     };
 }
 
+/** 发起退款请求参数 */
+export interface RefundRequest {
+    /** 商户订单号 */
+    orderNo: string;
+    /** 商户退款单号 */
+    refundNo: string;
+    /** 退款金额（分） */
+    amountCents: number;
+    /** 退款原因 */
+    reason?: string;
+    /** 渠道交易流水号（可选） */
+    providerTradeNo?: string;
+}
+
+/** 渠道退款返回状态 */
+export interface RefundChannelResult {
+    refundId: string;
+    refundNo: string;
+    status: 'SUCCESS' | 'PROCESSING' | 'CLOSED' | 'ABNORMAL';
+}
+
 /** 支付渠道接口 */
 export interface PaymentProvider {
     /** 渠道编码（orders.provider） */
@@ -57,4 +78,8 @@ export interface PaymentProvider {
     queryOrder(orderNo: string): Promise<'SUCCESS' | 'NOTPAY' | 'CLOSED' | 'UNKNOWN' | null>;
     /** 关闭未支付订单；返回 false 表示渠道侧拒绝（常见为用户已支付），调用方不应本地关单 */
     closeOrder(orderNo: string): Promise<boolean>;
+    /** 发起全额退款 */
+    refund?(req: RefundRequest): Promise<RefundChannelResult>;
+    /** 主动查询单笔退款状态 */
+    queryRefund?(refundNo: string): Promise<RefundChannelResult | null>;
 }

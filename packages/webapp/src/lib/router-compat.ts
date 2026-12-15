@@ -137,14 +137,6 @@ export const NuxtLink = defineComponent({
     },
 });
 
-/**
- * 兼容旧页面里的 definePageMeta 调用。
- * 页面鉴权/布局已由 TanStack Start 的路由文件（beforeLoad / pathless layout）承担。
- */
-export function definePageMeta(_meta: Record<string, unknown>): void {
-    // no-op
-}
-
 export function useRouteParams() {
     return useRoute().params;
 }

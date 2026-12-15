@@ -9,7 +9,7 @@ import vueParser from 'vue-eslint-parser';
 
 export default defineConfigWithVueTs(
     // app-icons.ts 是 generate-icons.mjs 的构建产物（内联 SVG 路径），格式由脚本保证，不参与 lint
-    globalIgnores(['**/node_modules/', '**/dist/', '**/app/utils/app-icons.ts']),
+    globalIgnores(['**/node_modules/', '**/dist/', '**/src/utils/app-icons.ts']),
     eslintTypescript.configs.recommended,
     vuePlugin.configs['flat/essential'],
     vueTsConfigs.recommended,

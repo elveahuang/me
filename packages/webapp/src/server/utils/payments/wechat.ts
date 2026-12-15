@@ -1,7 +1,7 @@
 import WeChatPay from 'better-wechatpay';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import type { CreatePaymentResult, PaymentContext, PaymentProvider } from './types';
+import type { CreatePaymentResult, PaymentContext, PaymentProvider, RefundChannelResult, RefundRequest } from './types';
 
 /**
  * 微信支付渠道（better-wechatpay SDK）。
@@ -203,6 +203,45 @@ export class WechatPayProvider implements PaymentProvider {
         } catch (e) {
             console.warn('[wechat-pay] 关单失败（可能已支付）:', orderNo, e instanceof Error ? e.message : e);
             return false;
+        }
+    }
+
+    /** 申请全额退款 */
+    async refund(req: RefundRequest): Promise<RefundChannelResult> {
+        const client = await this.ready();
+        if (!client) {
+            throw new Error('微信支付未配置或初始化失败');
+        }
+        const notifyUrl = process.env.WECHAT_PAY_NOTIFY_URL ?? `${process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'}/api/pay/notify/wechat`;
+        const res = await client.native.refund({
+            out_trade_no: req.orderNo,
+            transaction_id: req.providerTradeNo,
+            out_refund_no: req.refundNo,
+            reason: req.reason,
+            notify_url: notifyUrl,
+            refund_cents: req.amountCents,
+            total_cents: req.amountCents,
+        });
+        return {
+            refundId: res.refund_id,
+            refundNo: res.out_refund_no,
+            status: res.status,
+        };
+    }
+
+    /** 查询单笔退款状态 */
+    async queryRefund(refundNo: string): Promise<RefundChannelResult | null> {
+        const client = await this.ready();
+        if (!client) return null;
+        try {
+            const res = await client.native.queryRefund({ out_refund_no: refundNo });
+            return {
+                refundId: res.refund_id,
+                refundNo: res.out_refund_no,
+                status: res.status,
+            };
+        } catch {
+            return null;
         }
     }
 }

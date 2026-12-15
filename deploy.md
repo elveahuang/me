@@ -12,10 +12,10 @@ ME 智能体平台当前只有一个可用的生产镜像定义：仓库根目�
 docker build -f tools/deploy/dockerfile -t ee-webapp:latest .
 ```
 
-- **builder**：`node:24-bookworm`，corepack 启用仓库根 `packageManager` 对应的 pnpm（`pnpm@12.5.1`），
-  只复制 `packages/commons`、`packages/config`、`packages/server`、`scripts` 与 workspace 清单，执行
-  `pnpm install --frozen-lockfile` 与 `pnpm --filter @repo/server run build`。
-- **runner**：`node:24-bookworm`，非 root 用户 `me`（uid 1001），工作目录 `/app/packages/server`，
+- **builder**：`node:24-bookworm`，corepack 启用仓库根 `packageManager` 对应的 pnpm（`pnpm@12.29.0`），
+  只复制 `packages/commons`、`packages/config`、`packages/webapp`、`scripts` 与 workspace 清单，执行
+  `pnpm install --frozen-lockfile` 与 `pnpm --filter @repo/webapp run build`。
+- **runner**：`node:24-bookworm`，非 root 用户 `me`（uid 1001），工作目录 `/app/packages/webapp`，
   入口 `node scripts/serve.mjs`，默认监听 `0.0.0.0:3000`（`HOST` / `PORT` 可覆盖）。
 - `.dockerignore` 排除 `.env`、`node_modules`、构建产物与 `.git`，构建上下文不含任何密钥。
 
@@ -27,7 +27,7 @@ docker build -f tools/deploy/dockerfile -t ee-webapp:latest .
     - 强烈建议：`ADMIN_INITIAL_PASSWORD`（seed 使用）、`CORS_ORIGINS`（含移动端/Web 域名，逗号分隔）
     - 可选：`REDIS_URL`、`NUXT_DEEPSEEK_API_KEY`（或 `DEEPSEEK_API_KEY`）、微信支付/登录凭据、
       `MOCK_PAY_ENABLED`、`ALLOW_PRIVATE_OUTBOUND`
-3. 启动闸门在 `packages/server/src/server/bootstrap.ts` 的 `runEnvGuard()`，判定规则在
+3. 启动闸门在 `packages/webapp/src/server/bootstrap.ts` 的 `runEnvGuard()`，判定规则在
    `src/server/utils/env-guard.ts`（`auditEnv`）。生产环境会拒绝示例密钥、过短密钥、未设置的
    `BETTER_AUTH_URL` / `POSTGRES_URL`；`.env.example` 中的具体值均被视为已泄露。
 
@@ -47,17 +47,17 @@ docker run -d --name me-app -p 3000:3000 \
 
 ```bash
 # 生成迁移文件（仅在修改 schema 后需要，会写文件）
-pnpm server:db:generate
+pnpm webapp:db:generate
 
 # 应用迁移到 POSTGRES_URL 指向的数据库
-POSTGRES_URL='postgresql://...' pnpm server:db:migrate
+POSTGRES_URL='postgresql://...' pnpm webapp:db:migrate
 
 # 写入管理员、套餐与示例智能体；会覆盖部分既有配置，不要在生产库重复执行
 POSTGRES_URL='postgresql://...' ADMIN_EMAIL='admin@example.com' ADMIN_INITIAL_PASSWORD='<强口令>' \
-  pnpm server:db:seed
+  pnpm webapp:db:seed
 ```
 
-迁移文件位于 `packages/server/src/server/db/migrations/`，配置见 `packages/server/drizzle.config.ts`。
+迁移文件位于 `packages/webapp/src/server/db/migrations/`，配置见 `packages/webapp/drizzle.config.ts`。
 
 ## 4. 健康检查与验证
 
@@ -90,11 +90,11 @@ location / {
 
 ## 6. 常见问题
 
-| 现象                                                      | 排查方向                                                                                                             |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 容器反复重启，日志含 `Insecure environment configuration` | 检查 `BETTER_AUTH_SECRET`（不能是 `.env.example` 中的值或少于 32 字符）、`BETTER_AUTH_URL`、`POSTGRES_URL`           |
-| 登录后立刻掉线                                            | `BETTER_AUTH_URL` 必须与实际访问地址一致（含协议/域名/端口）                                                         |
-| `/api/health` 中 `redis` 降级                             | 未配置 `REDIS_URL` 或连接失败；此时限流降级为单进程内存，多实例下不全局一致                                          |
-| 新接口 404                                                | 检查 `packages/server/src/server/api-routes.ts` 是否已通过 `pnpm --filter @repo/server api-router:generate` 重新生成 |
-| 附件上传报缺少访问密钥                                    | 管理后台存储配置中补齐 Access Key / Secret Key，Endpoint 填容器可达的 S3 服务地址                                    |
-| 页面可打开但模型不可用                                    | 未配置模型供应商：到管理后台「模型供应商」配置，或设置 `NUXT_DEEPSEEK_API_KEY`（兼容 `DEEPSEEK_API_KEY`）            |
+| 现象                                                      | 排查方向                                                                                                   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 容器反复重启，日志含 `Insecure environment configuration` | 检查 `BETTER_AUTH_SECRET`（不能是 `.env.example` 中的值或少于 32 字符）、`BETTER_AUTH_URL`、`POSTGRES_URL` |
+| 登录后立刻掉线                                            | `BETTER_AUTH_URL` 必须与实际访问地址一致（含协议/域名/端口）                                               |
+| `/api/health` 中 `redis` 降级                             | 未配置 `REDIS_URL` 或连接失败；此时限流降级为单进程内存，多实例下不全局一致                                |
+| 新接口 404                                                | 检查是否已在 `packages/webapp/src/server/routes/` 注册并通过 `src/server/app.ts` 挂载                      |
+| 附件上传报缺少访问密钥                                    | 管理后台存储配置中补齐 Access Key / Secret Key，Endpoint 填容器可达的 S3 服务地址                          |
+| 页面可打开但模型不可用                                    | 未配置模型供应商：到管理后台「模型供应商」配置，或设置 `NUXT_DEEPSEEK_API_KEY`（兼容 `DEEPSEEK_API_KEY`）  |

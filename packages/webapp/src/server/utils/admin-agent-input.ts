@@ -1,4 +1,4 @@
-import { createError } from 'h3';
+import { createApiError as createError } from './errors';
 
 /**
  * 管理端 agents 资源的入参归一。

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
-import { createError } from 'h3';
 import { membershipPlans, orders, usageCounters, userMemberships } from '../db/schema';
 import { db } from './db';
+import { createApiError as createError } from './errors';
 import { getPaymentProvider } from './payments';
 import { cacheDel, cacheGetOrSet } from './redis';
 
@@ -30,6 +30,19 @@ function addPeriod(from: Date, period: BillingPeriod): Date {
     // setMonth 溢出时会跳到下下月（如 1/31 + 1 月 → 3/3），回退到目标月最后一天
     if (next.getDate() !== day) next.setDate(0);
     return next;
+}
+
+/** setMonth 回退一个周期（用于撤销被叠加续费前置订单所延续的时长） */
+function subtractPeriod(from: Date, period: BillingPeriod): Date {
+    const prev = new Date(from);
+    const day = prev.getDate();
+    if (period === 'yearly') {
+        prev.setMonth(prev.getMonth() - 12);
+    } else {
+        prev.setMonth(prev.getMonth() - 1);
+    }
+    if (prev.getDate() !== day) prev.setDate(0);
+    return prev;
 }
 
 /** 用量统计的日 key（UTC+8 归日，与国内用户的使用习惯一致） */
@@ -186,6 +199,10 @@ export async function consumeChatQuota(userId: string, now = new Date()): Promis
  */
 export function generateOrderNo(): string {
     return `mo_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+}
+
+export function generateRefundNo(): string {
+    return `rf_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
 }
 
 /** 创建订单（不含支付动作）；金额以套餐快照为准，不信任客户端 */
@@ -376,4 +393,160 @@ export async function closeStalePendingOrders(olderThanMinutes = ORDER_TTL_MS / 
         }
     }
     return count;
+}
+
+/**
+ * 退款确认入账（幂等）：将订单置为 refunded，撤销本单对应会员权益，
+ * 并回收后续在此基础上叠加延期的会员有效期。
+ */
+export async function finalizeRefundedOrder(orderNo: string, options: { refundNo?: string; reason?: string } = {}): Promise<typeof orders.$inferSelect> {
+    const [existing] = await db.select().from(orders).where(eq(orders.orderNo, orderNo));
+    if (!existing) throw createError({ statusCode: 404, statusMessage: '订单不存在' });
+    if (existing.status === 'refunded') return existing;
+    if (existing.status !== 'paid') {
+        throw createError({ statusCode: 400, statusMessage: `订单状态为 ${existing.status}，仅已支付订单可确认退款` });
+    }
+
+    const now = new Date();
+    const updated = await db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${existing.userId}, 0))`);
+
+        const [order] = await tx.select().from(orders).where(eq(orders.orderNo, orderNo));
+        if (!order) throw createError({ statusCode: 404, statusMessage: '订单不存在' });
+        if (order.status === 'refunded') return order;
+        if (order.status !== 'paid') {
+            throw createError({ statusCode: 400, statusMessage: `订单状态为 ${order.status}，仅已支付订单可确认退款` });
+        }
+
+        const [claimed] = await tx
+            .update(orders)
+            .set({
+                status: 'refunded',
+                refundNo: options.refundNo ?? order.refundNo,
+                refundReason: options.reason ?? order.refundReason,
+                refundedAt: now,
+                updatedAt: now,
+            })
+            .where(and(eq(orders.id, order.id), eq(orders.status, 'paid')))
+            .returning();
+        if (!claimed) return null;
+
+        const [granted] = await tx.select().from(userMemberships).where(eq(userMemberships.orderId, order.id)).limit(1);
+        if (granted) {
+            await tx.update(userMemberships).set({ status: 'revoked', updatedAt: now }).where(eq(userMemberships.id, granted.id));
+
+            // 若用户此后有基于该笔会员有效期叠加延期的记录，同步回拨叠加周期
+            const stackedRows = await tx
+                .select()
+                .from(userMemberships)
+                .where(and(eq(userMemberships.userId, order.userId), eq(userMemberships.status, 'active'), gt(userMemberships.startsAt, granted.startsAt)));
+            const period: BillingPeriod = order.period === 'yearly' ? 'yearly' : 'monthly';
+            for (const row of stackedRows) {
+                const nextExpires = subtractPeriod(row.expiresAt, period);
+                await tx
+                    .update(userMemberships)
+                    .set({
+                        expiresAt: nextExpires,
+                        status: nextExpires <= now ? 'expired' : 'active',
+                        updatedAt: now,
+                    })
+                    .where(eq(userMemberships.id, row.id));
+            }
+        }
+
+        return claimed;
+    });
+
+    if (!updated) {
+        const [reloaded] = await db.select().from(orders).where(eq(orders.orderNo, orderNo));
+        if (!reloaded || reloaded.status !== 'refunded') {
+            throw createError({ statusCode: 409, statusMessage: '订单退款状态冲突，请稍后重试' });
+        }
+        return reloaded;
+    }
+    return updated;
+}
+
+/** 管理员主动发起全额退款 */
+export async function requestOrderRefund(
+    orderNo: string,
+    rawReason?: string,
+): Promise<{ ok: true; status: string; refundNo: string; refundStatus: string; order: typeof orders.$inferSelect }> {
+    const [order] = await db.select().from(orders).where(eq(orders.orderNo, orderNo));
+    if (!order) throw createError({ statusCode: 404, statusMessage: '订单不存在' });
+    if (order.status === 'refunded') {
+        return {
+            ok: true,
+            status: 'refunded',
+            refundNo: order.refundNo ?? '',
+            refundStatus: 'SUCCESS',
+            order,
+        };
+    }
+    if (order.status !== 'paid') {
+        throw createError({ statusCode: 400, statusMessage: `订单当前状态为 ${order.status}，仅已支付订单可发起退款` });
+    }
+
+    const provider = getPaymentProvider(order.provider);
+    if (typeof provider.refund !== 'function') {
+        throw createError({ statusCode: 400, statusMessage: `支付渠道 ${order.provider} 暂不支持原路退款` });
+    }
+
+    const reason = rawReason?.trim().slice(0, 80) || undefined;
+    // 若先前已向渠道提交过退款且尚在处理中，优先查一次状态并用同一退款单号做幂等重试
+    const refundNo = order.refundNo || generateRefundNo();
+    if (order.refundNo && typeof provider.queryRefund === 'function') {
+        const existingRefund = await provider.queryRefund(order.refundNo);
+        if (existingRefund?.status === 'SUCCESS') {
+            const finalized = await finalizeRefundedOrder(order.orderNo, { refundNo: existingRefund.refundNo, reason });
+            return { ok: true, status: 'refunded', refundNo: existingRefund.refundNo, refundStatus: 'SUCCESS', order: finalized };
+        }
+        if (existingRefund?.status === 'PROCESSING') {
+            return { ok: true, status: order.status, refundNo: existingRefund.refundNo, refundStatus: 'PROCESSING', order };
+        }
+    }
+
+    let channelRes;
+    try {
+        channelRes = await provider.refund({
+            orderNo: order.orderNo,
+            refundNo,
+            amountCents: order.amountCents,
+            reason,
+            providerTradeNo: order.providerTradeNo ?? undefined,
+        });
+    } catch (error) {
+        console.error('[billing] 支付渠道退款请求失败:', order.orderNo, error);
+        throw createError({ statusCode: 502, statusMessage: '支付渠道退款失败，请检查渠道配置或稍后重试' });
+    }
+
+    if (channelRes.status === 'CLOSED' || channelRes.status === 'ABNORMAL') {
+        throw createError({ statusCode: 502, statusMessage: `支付渠道退款异常（${channelRes.status}）` });
+    }
+
+    if (channelRes.status === 'SUCCESS') {
+        const finalized = await finalizeRefundedOrder(order.orderNo, { refundNo: channelRes.refundNo, reason });
+        return {
+            ok: true,
+            status: 'refunded',
+            refundNo: channelRes.refundNo,
+            refundStatus: 'SUCCESS',
+            order: finalized,
+        };
+    }
+
+    // PROCESSING：记录商户退款单号并等待微信 REFUND.SUCCESS 回调（或再次查询收敛）
+    const [pendingRow] = await db
+        .update(orders)
+        .set({ refundNo: channelRes.refundNo, refundReason: reason ?? order.refundReason, updatedAt: new Date() })
+        .where(eq(orders.id, order.id))
+        .returning();
+
+    return {
+        ok: true,
+        status: pendingRow?.status ?? order.status,
+        refundNo: channelRes.refundNo,
+        refundStatus: 'PROCESSING',
+        order: pendingRow ?? order,
+    };
 }

@@ -10,6 +10,7 @@ export interface AppBootstrapData {
     locale: AppLocale;
     brand: string | null;
     colorMode: string | null;
+    unread?: number;
 }
 
 export interface AppState {
@@ -38,7 +39,7 @@ export function createAppState(boot: Partial<AppBootstrapData> = {}): AppState {
     const settings = { ...DEFAULT_SITE_SETTINGS, ...(boot.settings ?? {}) };
     const locale: AppLocale = isAppLocale(boot.locale) ? boot.locale : settings.defaultLocale === 'en-US' ? 'en-US' : 'zh-CN';
     return {
-        unread: ref(0),
+        unread: ref(boot.unread ?? 0),
         session: ref(boot.session ?? null),
         sessionPending: ref(false),
         sessionLoaded: true,

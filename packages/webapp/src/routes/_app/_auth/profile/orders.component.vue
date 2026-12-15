@@ -2,8 +2,6 @@
 import { formatDate, formatYuan, orderStatusLabelKey, orderStatusTone } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ middleware: 'auth' });
-
 const { t } = useI18n();
 const { orders } = useProfileData();
 

@@ -17,6 +17,7 @@ hydrateStart().then((router) => {
         settings: clientState.settings,
         locale,
         brand: clientState.brand,
+        unread: clientState.unread.value,
     });
 
     const Root = defineComponent({

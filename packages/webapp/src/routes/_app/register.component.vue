@@ -3,8 +3,6 @@ import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 import { authClient } from '~/utils/auth-client';
 
-definePageMeta({ middleware: 'guest' });
-
 const { t } = useI18n();
 
 const name = ref('');

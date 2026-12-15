@@ -29,7 +29,7 @@ const drawerRef = ref<HTMLElement | null>(null);
  * shell-unread 是共享状态：个人中心的消息通知分区标记已读后同步更新此值。
  * 未登录或接口不可用时静默保持 0，不影响外壳可用性。
  */
-const unreadCount = useState('shell-unread', () => 0);
+const unreadCount = useState('shell-unread', () => useAppState().unread.value);
 
 async function refreshUnread() {
     if (!session.value) {

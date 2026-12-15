@@ -21,12 +21,16 @@ jobs:
                   cache: pnpm
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
-            - name: Typecheck Server
-              run: pnpm --filter @repo/server typecheck
-            - name: Smoke test Server
-              run: pnpm --filter @repo/server test
-            - name: Build Server
-              run: pnpm --filter @repo/server build
+            - name: Lint
+              run: pnpm lint
+            - name: Icons check
+              run: pnpm --filter @repo/webapp icons:check
+            - name: Typecheck Webapp
+              run: pnpm --filter @repo/webapp typecheck
+            - name: Smoke test Webapp
+              run: pnpm --filter @repo/webapp smoke-test
+            - name: Build Webapp
+              run: pnpm --filter @repo/webapp build
             - name: Typecheck Mobile
               run: pnpm --filter @repo/mobile typecheck
             - name: Typecheck console

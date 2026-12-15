@@ -37,7 +37,21 @@ async function main() {
         adminId = existingAdmin.id;
         console.log(`✓ 管理员账号已存在: ${adminEmail}`);
     } else {
-        const adminPassword = process.env.ADMIN_INITIAL_PASSWORD ?? randomBytes(12).toString('base64url');
+        const { MIN_ADMIN_PASSWORD_LENGTH } = await import('../utils/env-guard');
+        const configuredPassword = process.env.ADMIN_INITIAL_PASSWORD?.trim();
+        let adminPassword: string;
+        let generated = false;
+        if (isPlaceholderEnvValue(configuredPassword)) {
+            if (configuredPassword) {
+                console.warn('⚠️ 检测到 ADMIN_INITIAL_PASSWORD 为示例占位符，已忽略并生成随机初始密码');
+            }
+            adminPassword = randomBytes(12).toString('base64url');
+            generated = true;
+        } else if (configuredPassword!.length < MIN_ADMIN_PASSWORD_LENGTH) {
+            throw new Error(`ADMIN_INITIAL_PASSWORD 长度不能少于 ${MIN_ADMIN_PASSWORD_LENGTH} 个字符`);
+        } else {
+            adminPassword = configuredPassword!;
+        }
         const res = await auth.api.signUpEmail({
             body: {
                 name: '系统管理员',
@@ -47,6 +61,9 @@ async function main() {
         });
         adminId = res.user.id;
         console.log(`✓ 已成功创建管理员: ${adminEmail}`);
+        if (generated) {
+            console.log(`  随机初始密码（仅显示一次，请妥善保存并在登录后修改）: ${adminPassword}`);
+        }
     }
     await db.update(user).set({ role: 'admin' }).where(eq(user.id, adminId));
 
@@ -296,7 +313,7 @@ async function main() {
                 kbId: guideKbId,
                 documentId: docId,
                 content: c,
-                embedding: [],
+                embedding: null,
             });
         }
         console.log(`✓ 已创建知识库与文档: ${kbName} (${chunks.length} 块)`);

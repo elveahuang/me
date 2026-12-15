@@ -2,8 +2,6 @@
 import { extractApiError, formatDate } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ layout: 'admin', middleware: 'admin' });
-
 interface NewsRow {
     id: string;
     title: string;

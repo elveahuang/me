@@ -2,8 +2,6 @@
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ layout: 'admin', middleware: 'admin' });
-
 const { t } = useI18n();
 
 interface KbItem {
@@ -19,6 +17,7 @@ interface DocItem {
     id: string;
     title: string;
     chunkCount: number;
+    status?: string;
     createdAt: string;
 }
 interface HitItem {
@@ -151,13 +150,30 @@ async function open(kb: KbItem) {
  * 少了这道比对时，A 的刷新响应会直接写进 B 的面板：标题是 B、列出来的是 A 的文档，
  * 于是「删除」按钮上的 id 与当前库完全对不上。
  */
+let docPollTimer: ReturnType<typeof setTimeout> | null = null;
+
+function stopDocPolling() {
+    if (docPollTimer) {
+        clearTimeout(docPollTimer);
+        docPollTimer = null;
+    }
+}
+
 async function reloadDocs(kbId: string) {
+    stopDocPolling();
     const token = docsToken;
     docsLoading.value = true;
     try {
         const rows = await $fetch<DocItem[]>(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`);
         if (token !== docsToken || current.value?.id !== kbId) return;
         docs.value = rows;
+        if (rows.some((d) => d.status === 'processing')) {
+            docPollTimer = setTimeout(() => {
+                if (current.value?.id === kbId && docsToken === token) {
+                    void reloadDocs(kbId);
+                }
+            }, 3000);
+        }
     } catch (e) {
         if (token !== docsToken || current.value?.id !== kbId) return;
         message.value = extractApiError(e, t('adminForm.loadFailed'));
@@ -166,6 +182,8 @@ async function reloadDocs(kbId: string) {
         if (token === docsToken) docsLoading.value = false;
     }
 }
+
+onBeforeUnmount(stopDocPolling);
 
 /** 打开编辑：改名 / 描述 / embedding 模型（服务端 PATCH 已支持） */
 function openEditKb(kb: KbItem) {
@@ -221,11 +239,12 @@ async function addDoc() {
     uploading.value = true;
     message.value = '';
     try {
+        let created: { status?: string } | undefined;
         if (file) {
             const form = new FormData();
             form.append('file', file);
             if (docForm.title) form.append('title', docForm.title);
-            await $fetch(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`, {
+            created = await $fetch<{ status?: string }>(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`, {
                 method: 'POST',
                 body: form,
             });
@@ -234,12 +253,12 @@ async function addDoc() {
                 message.value = t('adminForm.kbDocNeedContent');
                 return;
             }
-            await $fetch(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`, {
+            created = await $fetch<{ status?: string }>(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`, {
                 method: 'POST',
                 body: { title: docForm.title || undefined, content: docForm.content },
             });
         }
-        message.value = t('adminForm.kbDocImported');
+        message.value = created?.status === 'processing' ? t('adminForm.kbDocQueued') : t('adminForm.kbDocImported');
         docForm.title = '';
         docForm.content = '';
         if (fileRef.value) fileRef.value.value = '';
@@ -369,7 +388,7 @@ async function search() {
                         ref="fileRef"
                         :aria-label="t('adminForm.kbDocFileLabel')"
                         type="file"
-                        accept=".txt,.md,.markdown,.csv,.json"
+                        accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.docx,.pdf"
                         class="text-muted-2 block w-full text-xs"
                     />
                     <textarea
@@ -387,6 +406,18 @@ async function search() {
                 <ul class="mt-4 space-y-1">
                     <li v-for="d in docs" :key="d.id" class="app-list-row">
                         <span class="text-strong min-w-0 truncate">{{ d.title }}</span>
+                        <span
+                            class="app-badge shrink-0"
+                            :class="d.status === 'processing' ? 'app-badge-warning' : d.status === 'failed' ? 'app-badge-danger' : 'app-badge-success'"
+                        >
+                            {{
+                                d.status === 'processing'
+                                    ? t('adminForm.kbDocStatusProcessing')
+                                    : d.status === 'failed'
+                                      ? t('adminForm.kbDocStatusFailed')
+                                      : t('adminForm.kbDocStatusReady')
+                            }}
+                        </span>
                         <span class="app-chip shrink-0 tabular-nums">{{ t('adminForm.kbDocChunks', { n: d.chunkCount }) }}</span>
                         <button class="app-btn app-btn-danger app-btn-sm shrink-0" @click="removeDoc(d.id)">{{ t('adminForm.delete') }}</button>
                     </li>

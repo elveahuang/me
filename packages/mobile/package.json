@@ -11,6 +11,8 @@
     },
     "dependencies": {
         "@ai-sdk/vue": "^4.0.194",
+        "@capacitor/camera": "^9.0.1",
+        "@capacitor/core": "^9.2.0",
         "@comark/vue": "^0.10.1",
         "@ionic/core": "^9.1.0",
         "@ionic/vue": "^9.1.0",

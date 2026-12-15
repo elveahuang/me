@@ -1,4 +1,4 @@
-import type { CreatePaymentResult, PaymentContext, PaymentProvider } from './types';
+import type { CreatePaymentResult, PaymentContext, PaymentProvider, RefundChannelResult, RefundRequest } from './types';
 
 /**
  * 开发环境模拟支付渠道。
@@ -30,5 +30,21 @@ export class MockPayProvider implements PaymentProvider {
 
     async closeOrder(): Promise<boolean> {
         return true;
+    }
+
+    async refund(req: RefundRequest): Promise<RefundChannelResult> {
+        return {
+            refundId: `mock_ref_${req.refundNo}`,
+            refundNo: req.refundNo,
+            status: 'SUCCESS',
+        };
+    }
+
+    async queryRefund(refundNo: string): Promise<RefundChannelResult | null> {
+        return {
+            refundId: `mock_ref_${refundNo}`,
+            refundNo,
+            status: 'SUCCESS',
+        };
     }
 }

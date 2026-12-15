@@ -1,12 +1,5 @@
 {
-    "extends": "@repo/config/typescript/vue.json",
-    "compilerOptions": {
-        "paths": {
-            "@commons/core/*": ["../commons/src/*"],
-            "@commons/mobile/*": ["../mobile/src/*"],
-            "@commons/server/*": ["../server/src/*"]
-        }
-    },
-    "include": ["./src/**/*.js", "./src/**/*.jsx", "./src/**/*.ts", "./src/**/*.tsx", "./src/**/*.d.ts", "./src/**/*.vue"],
+    "extends": "@repo/config/typescript/base.json",
+    "include": ["./src/contract/**/*.ts", "./src/markdown-export.ts"],
     "exclude": ["node_modules"]
 }

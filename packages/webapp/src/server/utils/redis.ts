@@ -159,12 +159,16 @@ export async function cacheGetOrSet<T>(key: string, ttlSeconds: number, fetcher:
     return fresh;
 }
 
+export async function closeRedisClient(): Promise<void> {
+    if (redisClient?.isOpen) {
+        await redisClient.quit().catch(() => {});
+        redisClient = null;
+    }
+}
+
 if (typeof process !== 'undefined' && typeof process.on === 'function') {
     const onExit = () => {
-        if (redisClient?.isOpen) {
-            redisClient.quit().catch(() => {});
-            redisClient = null;
-        }
+        void closeRedisClient();
     };
     process.once('SIGINT', onExit);
     process.once('SIGTERM', onExit);

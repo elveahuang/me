@@ -1,5 +1,5 @@
-import { createError } from 'h3';
 import { normalizeAdminBoolean } from './admin-boolean';
+import { createApiError as createError } from './errors';
 
 /**
  * 内容运营（宣传栏 / 通知）共享的入参规范化。

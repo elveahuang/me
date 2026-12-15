@@ -1,4 +1,4 @@
-import { createError } from 'h3';
+import { createApiError as createError } from './errors';
 
 /**
  * 供应商模型列表（`providers.models`）归一。

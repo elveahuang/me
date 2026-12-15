@@ -1,5 +1,5 @@
 import { getRequestHeaders } from '@tanstack/vue-start/server';
-import { handleApiRequest } from '../api-dispatch';
+import { handleApiRequest } from '../app';
 
 /** 在 server function / loader 内调用本应用 API：转发当前请求头，不经过回环 HTTP。 */
 export async function apiFetchServer<T = unknown>(path: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}): Promise<T> {

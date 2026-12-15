@@ -12,11 +12,11 @@
         "db:seed": "tsx src/server/db/seed.ts",
         "auth:secret": "better-auth secret",
         "smoke-test": "tsx scripts/smoke-test.ts",
-        "test": "tsx scripts/smoke-test.ts",
+        "test:integration": "tsx --test scripts/integration-test.ts",
+        "test": "tsx scripts/smoke-test.ts && pnpm run test:integration",
         "typecheck": "vue-tsc --noEmit",
         "icons": "node scripts/generate-icons.mjs",
-        "icons:check": "node scripts/generate-icons.mjs --check",
-        "api-router:generate": "node scripts/generate-api-router.mjs"
+        "icons:check": "node scripts/generate-icons.mjs --check"
     },
     "dependencies": {
         "@ai-sdk/deepseek": "^3.0.98",
@@ -52,7 +52,6 @@
         "better-wechatpay": "^1.1.0",
         "drizzle-orm": "^0.45.4",
         "drizzle-zod": "^0.8.3",
-        "h3": "2.1.1",
         "hono": "^5.0.3",
         "postgres": "^4.3.0",
         "qrcode": "^1.5.4",
@@ -64,6 +63,7 @@
     },
     "devDependencies": {
         "@better-auth/cli": "^1.4.21",
+        "@iconify-json/mdi": "^1.2.3",
         "@tailwindcss/vite": "^4.3.5",
         "@tanstack/router-generator": "1.169.1",
         "@types/node": "^26.6.12",

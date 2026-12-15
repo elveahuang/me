@@ -69,6 +69,10 @@ const serverInstance = http.createServer(async (req, res) => {
             body: hasBody ? Readable.toWeb(req) : undefined,
             duplex: hasBody ? 'half' : undefined,
         });
+        Object.defineProperty(request, Symbol.for('me.remoteAddress'), {
+            value: req.socket?.remoteAddress ?? '',
+            enumerable: false,
+        });
         const response = await handler(request);
         res.statusCode = response.status;
         response.headers.forEach((value, key) => {

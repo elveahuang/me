@@ -8,19 +8,19 @@ Skill 工具、MCP 服务器接入、RAG
 
 ```
 packages/
-  server/    TanStack Start (Vue 3) 全栈（SSR 页面 + Web API 分发）
+  webapp/    TanStack Start (Vue 3) 全栈（SSR 页面 + Hono API 服务）
     src/
       server/
-        api/            auth(better-auth)/chat/conversations/agents + admin/*
-        utils/          db(drizzle)/auth/providers/skills/mcp/embedding
+        routes/         Hono 模块化路由（auth/chat/conversations/agents/billing + admin/*）
+        utils/          db(drizzle)/auth/providers/skills/mcp/embedding(pgvector)/document-parser
         fns/            server functions（SSR 数据加载）
-        api-dispatch.ts h3 兼容的 Web Fetch API 分发层
-        db/schema.ts    全部表定义（drizzle-orm + PostgreSQL）
+        app.ts          原生 Hono 应用与 CORS/错误处理入口
+        db/schema.ts    全部表定义（drizzle-orm + PostgreSQL + pgvector）
       routes/           TanStack 文件路由（用户侧 /login /register /chat /profile；管理侧 /admin/*）
       lib/              路由/主题/i18n/状态/$fetch 兼容层
       components/       ChatPane / ChatMessage（Comark markdown + json-render 生成式 UI）等
-  mobile/    Ionic 9 + Capacitor 8，vite dev proxy 指向 server
-  commons/   共享契约（src/contract）与主题令牌（src/styles/theme.css）；其他 api/store/i18n/services 按需接入
+  mobile/    Ionic 9 + Capacitor 9，vite dev proxy 指向 webapp
+  commons/   共享契约（src/contract）、Markdown 导出（src/markdown-export.ts）与主题令牌（src/styles/theme.css）
   config/    eslint/prettier/stylelint/tsconfig 共享配置
 ```
 
@@ -48,15 +48,15 @@ pnpm install
 
 # 2. 数据库（PostgreSQL，本地实例）
 #    创建库后执行迁移
-pnpm server:db:generate
-pnpm server:db:migrate
+pnpm webapp:db:generate
+pnpm webapp:db:migrate
 
 # 3. 配置环境
-cp packages/server/.env.example packages/server/.env
+cp packages/webapp/.env.example packages/webapp/.env
 #    填 POSTGRES_URL / BETTER_AUTH_SECRET / NUXT_DEEPSEEK_API_KEY
 
 # 4. 启动
-pnpm server:start      # http://localhost:3000
+pnpm webapp:start      # http://localhost:3000
 pnpm mobile:start      # Ionic dev，/api 代理到 3000
 
 # 5. 管理后台
@@ -66,28 +66,26 @@ pnpm mobile:start      # Ionic dev，/api 代理到 3000
 
 ## 生产部署注意
 
-- `pnpm server:build` 产物位于 `packages/server/dist`；`node scripts/serve.mjs` 不读取 `.env`，需用 pm2/docker 注入
+- `pnpm webapp:build` 产物位于 `packages/webapp/dist`；`node scripts/serve.mjs` 不读取 `.env`，需用 pm2/docker 注入
   `POSTGRES_URL`、`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`NUXT_DEEPSEEK_API_KEY`
 - **密钥必须替换**：`src/server/bootstrap.ts` 的启动闸门会拒绝在生产环境使用 `.env.example` 里的占位符启动，
   请用 `openssl rand -base64 32` 生成 `BETTER_AUTH_SECRET`，并设置强 `ADMIN_INITIAL_PASSWORD`
 - 跨域来源通过 `CORS_ORIGINS`（逗号分隔）配置，同时作用于 better-auth `trustedOrigins` 与
-  `src/server/api-dispatch.ts` 的 CORS 处理；`.env` 里的 `ALLOW_PRIVATE_OUTBOUND=true` 才会放行 HTTP 工具访问内网（默认拒绝，防 SSRF）
-- 向量检索需要「支持 /embeddings 的供应商」（OpenAI / 通义 / 自建网关）。若知识库挂在 DeepSeek 这类
-  只有 chat 接口的供应商上，向量生成会失败并自动降级为 Bigram 关键词检索，
-  可在管理端「知识库 → 重建索引」重试并查看失败原因
+  `src/server/app.ts` 的 CORS 处理；`.env` 里的 `ALLOW_PRIVATE_OUTBOUND=true` 才会放行 HTTP 工具访问内网（默认拒绝，防 SSRF）
+- 向量检索基于 PostgreSQL `pgvector` 与 HNSW 部分索引，需要「支持 /embeddings 的供应商」（OpenAI / 通义 / 自建网关）；若无嵌入供应商或维度不一致，自动降级为 Bigram 关键词检索，可在管理端「知识库 → 重建索引」重算向量
 - better-auth 已启用限流（登录/注册 20 次/分钟）；移动端原生壳的 origin
   （`capacitor://localhost` / `https://localhost`）已在 `trustedOrigins` 放行
 
 ## 开发与 CI
 
 ```bash
-pnpm run lint        # eslint（server / mobile / commons）
-pnpm run typecheck   # server + mobile + console 类型检查
-pnpm run test        # 冒烟测试（41 项，DB 不可用时自动降级跳过真实库断言）
-pnpm run server:build && pnpm run mobile:build
+pnpm run lint        # eslint（webapp / mobile / commons）
+pnpm run typecheck   # webapp + mobile + console 类型检查
+pnpm run test        # 冒烟测试 + API/计费退款/pgvector 集成测试
+pnpm run webapp:build && pnpm run mobile:build
 ```
 
-`.github/workflows/ci.yml` 包含 `verify`（类型检查 / 冒烟测试 / server 构建 / console 文案检查）与镜像构建推送两个 job。
+`.github/workflows/ci.yml` 包含 `verify`（Lint / Icons check / 类型检查 / 冒烟测试 / webapp 构建 / console 文案检查）与镜像构建推送两个 job。
 
 ## 核心概念
 

@@ -2,7 +2,7 @@ import type { Register } from '@tanstack/vue-router';
 import type { RequestHandler } from '@tanstack/vue-start/server';
 import { createServerEntry as createCoreServerEntry, createStartHandler, defaultStreamHandler, getRequest } from '@tanstack/vue-start/server';
 import { installServerFetcher } from './lib/server-fetch';
-import { handleApiRequest } from './server/api-dispatch';
+import { handleApiRequest } from './server/app';
 import { runBootstrap } from './server/bootstrap';
 import { installServerGlobals, withRequestContext } from './server/request-context';
 

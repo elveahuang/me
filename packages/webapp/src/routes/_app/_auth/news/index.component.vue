@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, type NewsListResponse, type NewsSummary } from '@commons/contract';
+import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ middleware: 'auth' });
-
 const { t } = useI18n();
+const loaderData = getRouteApi('/_app/_auth/news/').useLoaderData();
 
-const items = ref<NewsSummary[]>([]);
-const categories = ref<{ value: string; count: number }[]>([]);
-const total = ref(0);
+const initialData = loaderData.value;
+const items = ref<NewsSummary[]>(initialData?.items ?? []);
+const categories = ref<{ value: string; count: number }[]>(initialData?.categories ?? []);
+const total = ref(initialData?.total ?? 0);
 const page = ref(1);
 const pageSize = 9;
-const loading = ref(true); // 首帧即加载态：数据要等挂载后的请求，初值 false 会让「暂无…」空态先闪一帧，SSR 首屏更是直接把空态发给用户
+const loading = ref(!initialData);
 const error = ref('');
 const keyword = ref('');
 const category = ref('all');
@@ -50,7 +51,11 @@ async function load() {
     }
 }
 
-onMounted(load);
+onMounted(() => {
+    if (!loaderData.value) {
+        void load();
+    }
+});
 
 /** 搜索防抖；卸载时清理，避免组件销毁后仍触发请求 */
 let timer: ReturnType<typeof setTimeout> | null = null;

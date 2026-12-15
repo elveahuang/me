@@ -5,7 +5,7 @@ import { readCookie } from './cookies';
 
 const BRAND_COOKIE = 'ee_theme_brand';
 const MODE_STORAGE_KEY = 'nuxt-color-mode';
-const MODE_ATTR_KEY = 'me-color-mode';
+const MODE_ATTR_KEY = 'data-me-color-mode';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 

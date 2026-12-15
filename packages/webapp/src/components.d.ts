@@ -32,10 +32,8 @@ declare module 'vue' {
     MarkdownContent: typeof import('./components/MarkdownContent.vue')['default']
     ProfileChangePassword: typeof import('./components/ProfileChangePassword.vue')['default']
     ProfileNotifications: typeof import('./components/ProfileNotifications.vue')['default']
-    RouterLink: typeof import('vue-router')['RouterLink']
-    RouterView: typeof import('vue-router')['RouterView']
     ThemeSwitcher: typeof import('./components/ThemeSwitcher.vue')['default']
-    UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_692150e26a54cbaf6b9ea277cef7a395/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
+    UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_9dbc24814749313d88104ead9fec4fb3/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
     UserMenu: typeof import('./components/UserMenu.vue')['default']
     WelcomeLanding: typeof import('./components/WelcomeLanding.vue')['default']
   }
@@ -63,10 +61,8 @@ declare global {
   const MarkdownContent: typeof import('./components/MarkdownContent.vue')['default']
   const ProfileChangePassword: typeof import('./components/ProfileChangePassword.vue')['default']
   const ProfileNotifications: typeof import('./components/ProfileNotifications.vue')['default']
-  const RouterLink: typeof import('vue-router')['RouterLink']
-  const RouterView: typeof import('vue-router')['RouterView']
   const ThemeSwitcher: typeof import('./components/ThemeSwitcher.vue')['default']
-  const UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_692150e26a54cbaf6b9ea277cef7a395/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
+  const UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_9dbc24814749313d88104ead9fec4fb3/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
   const UserMenu: typeof import('./components/UserMenu.vue')['default']
   const WelcomeLanding: typeof import('./components/WelcomeLanding.vue')['default']
 }

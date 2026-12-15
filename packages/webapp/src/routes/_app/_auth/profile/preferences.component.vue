@@ -2,8 +2,6 @@
 import { BRAND_PRESETS, MODE_PRESETS, presetText as localePresetText, type PresetItem } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ middleware: 'auth' });
-
 const { t, locale } = useI18n();
 const { setLocale } = useAppLocale();
 const { brand, mode, setBrand, setMode } = useTheme();

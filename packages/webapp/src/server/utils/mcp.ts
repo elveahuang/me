@@ -1,9 +1,9 @@
 import { createMCPClient, type MCPClient } from '@ai-sdk/mcp';
 import type { ToolSet } from 'ai';
 import { and, eq, inArray } from 'drizzle-orm';
-import { createError } from 'h3';
 import { mcpServers } from '../db/schema';
 import { db } from './db';
+import { createApiError as createError } from './errors';
 
 /**
  * MCP 工具接入：把后台配置的 MCP Server（http/sse）连接起来，

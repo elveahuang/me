@@ -17,17 +17,18 @@ import {
     type Plan,
 } from '@commons/contract';
 import QRCode from 'qrcode';
+import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ middleware: 'auth' });
-
 const { t } = useI18n();
+const loaderData = getRouteApi('/_app/_auth/pricing').useLoaderData();
 
-const statusData = ref<MembershipStatus | null>(null);
-const plans = ref<Plan[]>([]);
-const orders = ref<OrderRecord[]>([]);
+const initialData = loaderData.value;
+const statusData = ref<MembershipStatus | null>(initialData?.membership ?? null);
+const plans = ref<Plan[]>(initialData?.plans ?? []);
+const orders = ref<OrderRecord[]>(initialData?.orders ?? []);
 const period = ref<'monthly' | 'yearly'>('monthly');
-const loading = ref(true);
+const loading = ref(!initialData);
 const loadError = ref('');
 
 // 支付弹窗状态
@@ -66,7 +67,11 @@ async function loadData() {
     }
 }
 
-onMounted(loadData);
+onMounted(() => {
+    if (!loaderData.value || loaderData.value.failed) {
+        void loadData();
+    }
+});
 onUnmounted(() => {
     stopPolling();
     clearCloseTimer();

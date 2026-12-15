@@ -2,8 +2,6 @@
 import { extractApiError, formatDateTime, formatYuan, orderStatusLabelKey, orderStatusTone } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ layout: 'admin', middleware: 'admin' });
-
 const { t } = useI18n();
 
 interface AdminOrderRow {
@@ -17,6 +15,9 @@ interface AdminOrderRow {
     provider: string;
     providerTradeNo: string | null;
     paidAt: string | null;
+    refundNo?: string | null;
+    refundReason?: string | null;
+    refundedAt?: string | null;
     createdAt: string;
 }
 
@@ -49,6 +50,7 @@ const searchKeyword = ref('');
 const dateFrom = ref('');
 const dateTo = ref('');
 const cleaning = ref(false);
+const refundingOrderNo = ref<string | null>(null);
 const cleanMessage = ref('');
 const cleanError = ref('');
 
@@ -135,6 +137,36 @@ async function cleanStaleOrders() {
         cleanError.value = extractApiError(e, t('common.error'));
     } finally {
         cleaning.value = false;
+    }
+}
+
+/** 管理员对已支付订单发起全额退款并收回该笔订单对应会员权益 */
+async function refundOrder(order: AdminOrderRow) {
+    if (refundingOrderNo.value) return;
+    const reasonInput = window.prompt(
+        t('admin.refundPrompt', { orderNo: order.orderNo, amount: formatYuan(order.amountCents) }),
+        t('admin.refundReasonPlaceholder'),
+    );
+    if (reasonInput === null) return;
+
+    refundingOrderNo.value = order.orderNo;
+    cleanError.value = '';
+    cleanMessage.value = '';
+    try {
+        const res = await $fetch<{ ok: boolean; status: string; refundNo: string; refundStatus: string }>(
+            `/api/admin/orders/${encodeURIComponent(order.orderNo)}/refund`,
+            {
+                method: 'POST',
+                body: { reason: reasonInput.trim() || undefined },
+            },
+        );
+        cleanMessage.value =
+            res.refundStatus === 'PROCESSING' ? t('admin.refundProcessing', { refundNo: res.refundNo }) : t('admin.refundDone', { orderNo: order.orderNo });
+        await load(pagination.value.page);
+    } catch (e) {
+        cleanError.value = extractApiError(e, t('common.error'));
+    } finally {
+        refundingOrderNo.value = null;
     }
 }
 
@@ -271,6 +303,7 @@ onUnmounted(() => {
                         <th>{{ t('common.status') }}</th>
                         <th>{{ t('adminForm.colTradeNo') }}</th>
                         <th>{{ t('adminForm.colCreatedAt') }}</th>
+                        <th class="text-right">{{ t('adminForm.actions') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -288,13 +321,28 @@ onUnmounted(() => {
                                 {{ t(orderStatusLabelKey(o.status)) }}
                             </span>
                         </td>
-                        <td class="app-table-cell-wrap text-faint font-mono text-[10px]" :title="o.providerTradeNo || ''">
-                            {{ o.providerTradeNo || '—' }}
+                        <td class="app-table-cell-wrap text-faint font-mono text-[10px]" :title="o.providerTradeNo || o.refundNo || ''">
+                            <div>{{ o.providerTradeNo || '—' }}</div>
+                            <div v-if="o.refundNo" class="text-[10px] opacity-75">RF: {{ o.refundNo }}</div>
                         </td>
                         <td class="text-faint">{{ formatDateTime(o.createdAt) }}</td>
+                        <td>
+                            <div class="app-table-actions">
+                                <button
+                                    v-if="o.status === 'paid'"
+                                    type="button"
+                                    class="app-btn app-btn-danger app-btn-sm"
+                                    :disabled="refundingOrderNo === o.orderNo"
+                                    @click="refundOrder(o)"
+                                >
+                                    {{ refundingOrderNo === o.orderNo ? t('admin.refunding') : t('admin.refundOrder') }}
+                                </button>
+                                <span v-else class="text-faint text-xs">—</span>
+                            </div>
+                        </td>
                     </tr>
                     <tr v-if="!orders.length && !loading">
-                        <td colspan="9" class="!whitespace-normal">
+                        <td colspan="10" class="!whitespace-normal">
                             <!-- 加载失败与「筛选无结果」必须区分：否则用户会把故障当成没有数据 -->
                             <div v-if="loadError" class="app-empty">
                                 <span class="app-empty-icon">⚠️</span>

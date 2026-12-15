@@ -7,7 +7,6 @@ dist
 void.lock.json
 auto-imports.d.ts
 typed-router.d.ts
-packages/server/src/utils/app-icons.ts
-packages/server/src/routeTree.gen.ts
-packages/server/src/server/api-routes.ts
+packages/webapp/src/utils/app-icons.ts
+packages/webapp/src/routeTree.gen.ts
 pnpm-lock.yaml

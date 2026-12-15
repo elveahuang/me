@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { createError } from 'h3';
 import { notificationRecipients, notifications } from '../db/schema';
 import { db } from './db';
+import { createApiError as createError } from './errors';
 
 /**
  * 消息通知。

@@ -227,6 +227,9 @@ export interface OrderRecord {
     payInfo?: Record<string, unknown> | null;
     paidAt: string | null;
     closedAt?: string | null;
+    refundNo?: string | null;
+    refundReason?: string | null;
+    refundedAt?: string | null;
     createdAt: string;
     updatedAt?: string;
 }

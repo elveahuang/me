@@ -69,6 +69,11 @@ export const getServerBootstrap = createServerFn({ method: 'GET' }).handler(asyn
     const brand = cookies.ee_theme_brand ?? null;
     const colorMode = headers.get('x-me-color-mode') ?? null;
     const session = await readSession(headers);
+    let unread = 0;
+    if (session.user) {
+        const { countUnreadNotifications } = await import('../utils/notify');
+        unread = await countUnreadNotifications(session.user.id).catch(() => 0);
+    }
     return {
         session,
         settings: {
@@ -80,7 +85,7 @@ export const getServerBootstrap = createServerFn({ method: 'GET' }).handler(asyn
         locale,
         brand,
         colorMode,
-        unread: 0,
+        unread,
     };
 });
 

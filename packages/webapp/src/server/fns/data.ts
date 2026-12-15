@@ -1,4 +1,15 @@
-import type { AgentDetail, AgentSummary, ConversationSummary, MeResponse, NewsDetailResponse, OrdersResponse } from '@commons/contract';
+import type {
+    AgentDetail,
+    AgentSummary,
+    AttachmentsResponse,
+    ConversationSummary,
+    MembershipStatus,
+    MeResponse,
+    NewsDetailResponse,
+    NewsListResponse,
+    OrdersResponse,
+    PlansResponse,
+} from '@commons/contract';
 import { createServerFn } from '@tanstack/vue-start';
 import { getRequestHeaders } from '@tanstack/vue-start/server';
 import { auth } from '../utils/auth';
@@ -88,3 +99,63 @@ export const getNewsArticleData = createServerFn({ method: 'GET', strict: false 
             return null;
         }
     });
+
+export interface ChatIndexData {
+    agents: AgentSummary[];
+    conversations: ConversationSummary[];
+    failed: boolean;
+}
+
+export const getChatIndexData = createServerFn({ method: 'GET', strict: false }).handler(async (): Promise<ChatIndexData> => {
+    if (!(await hasSession())) return { agents: [], conversations: [], failed: false };
+    const [agentsRes, convRes] = await Promise.allSettled([
+        apiFetchServer<AgentSummary[]>('/api/agents'),
+        apiFetchServer<ConversationSummary[]>('/api/conversations'),
+    ]);
+    return {
+        agents: agentsRes.status === 'fulfilled' ? (agentsRes.value ?? []) : [],
+        conversations: convRes.status === 'fulfilled' ? (convRes.value ?? []) : [],
+        failed: agentsRes.status === 'rejected' || convRes.status === 'rejected',
+    };
+});
+
+export interface PricingPageData {
+    membership: MembershipStatus | null;
+    plans: PlansResponse['plans'];
+    orders: OrdersResponse['orders'];
+    failed: boolean;
+}
+
+export const getPricingPageData = createServerFn({ method: 'GET', strict: false }).handler(async (): Promise<PricingPageData> => {
+    if (!(await hasSession())) return { membership: null, plans: [], orders: [], failed: false };
+    const [mRes, pRes, oRes] = await Promise.allSettled([
+        apiFetchServer<MembershipStatus>('/api/billing/membership'),
+        apiFetchServer<PlansResponse>('/api/plans'),
+        apiFetchServer<OrdersResponse>('/api/billing/orders'),
+    ]);
+    const failed = mRes.status === 'rejected' || pRes.status === 'rejected' || oRes.status === 'rejected';
+    return {
+        membership: mRes.status === 'fulfilled' ? mRes.value : null,
+        plans: pRes.status === 'fulfilled' ? (pRes.value?.plans ?? []) : [],
+        orders: oRes.status === 'fulfilled' ? (oRes.value?.orders ?? []) : [],
+        failed,
+    };
+});
+
+export const getNewsIndexData = createServerFn({ method: 'GET', strict: false }).handler(async (): Promise<NewsListResponse | null> => {
+    if (!(await hasSession())) return null;
+    try {
+        return await apiFetchServer<NewsListResponse>('/api/news?page=1&pageSize=9');
+    } catch {
+        return null;
+    }
+});
+
+export const getAttachmentsIndexData = createServerFn({ method: 'GET', strict: false }).handler(async (): Promise<AttachmentsResponse | null> => {
+    if (!(await hasSession())) return null;
+    try {
+        return await apiFetchServer<AttachmentsResponse>('/api/attachments?page=1&pageSize=12');
+    } catch {
+        return null;
+    }
+});

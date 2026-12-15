@@ -7,20 +7,20 @@ WORKDIR /app
 
 # Prepare corepack（版本与根 package.json 的 packageManager、CI 的 pnpm/action-setup 保持一致；
 # 此处早于 COPY package.json，corepack 读不到 packageManager 字段，必须显式钉版本）
-RUN corepack enable && corepack prepare pnpm@12.5.1 --activate
+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
 
 # Prepare project
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/commons ./packages/commons
 COPY packages/config ./packages/config
-COPY packages/server ./packages/server
+COPY packages/webapp ./packages/webapp
 COPY scripts ./scripts
 
 # Install
 RUN pnpm install --frozen-lockfile
 
 # Compile
-RUN pnpm --filter @repo/server run build
+RUN pnpm --filter @repo/webapp run build
 
 # ====================================================================================================
 # Runner
@@ -40,13 +40,13 @@ USER me
 
 # 从 builder 阶段提取构建产物、生产依赖与运行脚本
 COPY --from=builder --chown=me:me /app/node_modules ./node_modules
-COPY --from=builder --chown=me:me /app/packages/server/node_modules ./packages/server/node_modules
-COPY --from=builder --chown=me:me /app/packages/server/dist ./packages/server/dist
-COPY --from=builder --chown=me:me /app/packages/server/package.json ./packages/server/package.json
-COPY --from=builder --chown=me:me /app/packages/server/scripts/serve.mjs ./packages/server/scripts/serve.mjs
+COPY --from=builder --chown=me:me /app/packages/webapp/node_modules ./packages/webapp/node_modules
+COPY --from=builder --chown=me:me /app/packages/webapp/dist ./packages/webapp/dist
+COPY --from=builder --chown=me:me /app/packages/webapp/package.json ./packages/webapp/package.json
+COPY --from=builder --chown=me:me /app/packages/webapp/scripts/serve.mjs ./packages/webapp/scripts/serve.mjs
 COPY --from=builder --chown=me:me /app/packages/commons ./packages/commons
 
-WORKDIR /app/packages/server
+WORKDIR /app/packages/webapp
 EXPOSE 3000
 
 # 运行 TanStack Start Node 服务

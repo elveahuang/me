@@ -32,7 +32,7 @@ export default defineConfig({
                     },
                     {
                         from: pathOf('./src/lib/router-compat.ts'),
-                        imports: ['useRoute', 'useRouter', 'navigateTo', 'definePageMeta', 'useRouteParams'],
+                        imports: ['useRoute', 'useRouter', 'navigateTo', 'useRouteParams'],
                     },
                     {
                         from: pathOf('./src/lib/app-state.ts'),

@@ -1,4 +1,4 @@
-import { createError } from 'h3';
+import { createApiError as createError } from '../errors';
 import { MockPayProvider } from './mock';
 import type { PaymentProvider } from './types';
 import { WechatPayProvider } from './wechat';

@@ -1,9 +1,9 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { createError } from 'h3';
 import type { Provider } from '../db/schema';
 import { providers } from '../db/schema';
 import { db } from './db';
+import { createApiError as createError } from './errors';
 
 /**
  * 模型供应商解析：所有供应商按 OpenAI 兼容协议接入

@@ -1,6 +1,10 @@
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
 /** @type {import('stylelint').Config} */
 const config = {
-    extends: ['stylelint-config-html', 'stylelint-config-recess-order'],
+    extends: [require.resolve('stylelint-config-html'), require.resolve('stylelint-config-recess-order')],
     rules: {
         'at-rule-no-unknown': [
             true,

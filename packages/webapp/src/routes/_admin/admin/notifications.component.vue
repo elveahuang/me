@@ -2,8 +2,6 @@
 import { extractApiError, formatDate, NOTIFICATION_TYPES, type NotificationRecord } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ layout: 'admin', middleware: 'admin' });
-
 interface AdminNotificationRow extends Omit<NotificationRecord, 'read' | 'readAt'> {
     readCount: number;
     /** 广播为当前用户总数，定向为实际收件人数 */

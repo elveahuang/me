@@ -1,5 +1,23 @@
 import { relations } from 'drizzle-orm';
-import { bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigserial, boolean, customType, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+
+const pgVector = customType<{ data: number[] | null; driverData: string | null }>({
+    dataType() {
+        return 'vector';
+    },
+    toDriver(value) {
+        if (!value || !value.length) return null;
+        return `[${value.join(',')}]`;
+    },
+    fromDriver(value) {
+        if (!value || typeof value !== 'string') return null;
+        const trimmed = value.trim();
+        if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return null;
+        const inner = trimmed.slice(1, -1).trim();
+        if (!inner) return null;
+        return inner.split(',').map(Number);
+    },
+});
 
 // ==========================================
 // BETTER-AUTH CORE TABLES
@@ -248,7 +266,7 @@ export const kbChunks = pgTable(
             .notNull()
             .references(() => kbDocuments.id, { onDelete: 'cascade' }),
         content: text('content').notNull(),
-        embedding: jsonb('embedding').$type<number[]>().notNull().default([]),
+        embedding: pgVector('embedding'),
         createdAt: timestamp('created_at').notNull().defaultNow(),
     },
     (table) => [index('kb_chunks_kb_id_idx').on(table.kbId), index('kb_chunks_document_id_idx').on(table.documentId)],
@@ -351,6 +369,9 @@ export const orders = pgTable(
         payInfo: jsonb('pay_info').$type<Record<string, unknown>>(),
         paidAt: timestamp('paid_at'),
         closedAt: timestamp('closed_at'),
+        refundNo: text('refund_no'),
+        refundReason: text('refund_reason'),
+        refundedAt: timestamp('refunded_at'),
         createdAt: timestamp('created_at').notNull().defaultNow(),
         updatedAt: timestamp('updated_at').notNull().defaultNow(),
     },
@@ -368,7 +389,7 @@ export const userMemberships = pgTable(
             .notNull()
             .references(() => membershipPlans.id, { onDelete: 'restrict' }),
         planCode: text('plan_code').notNull(),
-        status: text('status').notNull().default('active'), // 'active' | 'expired'
+        status: text('status').notNull().default('active'), // 'active' | 'expired' | 'revoked'
         startsAt: timestamp('starts_at').notNull().defaultNow(),
         expiresAt: timestamp('expires_at').notNull(),
         orderId: text('order_id').references(() => orders.id, { onDelete: 'set null' }),

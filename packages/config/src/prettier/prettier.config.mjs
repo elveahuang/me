@@ -1,3 +1,7 @@
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
 /** @type {import('prettier').Options} */
 const config = {
     semi: true,
@@ -7,7 +11,7 @@ const config = {
     tabWidth: 4,
     jsxSingleQuote: true,
     endOfLine: 'lf',
-    plugins: ['prettier-plugin-organize-imports', 'prettier-plugin-tailwindcss'],
+    plugins: [require.resolve('prettier-plugin-organize-imports'), require.resolve('prettier-plugin-tailwindcss')],
 };
 
 export default config;

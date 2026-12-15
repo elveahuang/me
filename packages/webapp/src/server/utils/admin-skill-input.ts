@@ -1,4 +1,4 @@
-import { createError } from 'h3';
+import { createApiError as createError } from './errors';
 
 /**
  * 管理端 skills 资源的入参归一（POST 与 PATCH 共用一份规则）。

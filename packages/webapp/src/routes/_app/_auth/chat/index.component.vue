@@ -1,29 +1,32 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, type AgentSummary, type ConversationSummary } from '@commons/contract';
+import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ middleware: 'auth' });
-
 const { t } = useI18n();
+const loaderData = getRouteApi('/_app/_auth/chat/').useLoaderData();
 
-const agents = ref<AgentSummary[]>([]);
-const conversations = ref<ConversationSummary[]>([]);
+const initialData = loaderData.value;
+const agents = ref<AgentSummary[]>(initialData?.agents ?? []);
+const conversations = ref<ConversationSummary[]>(initialData?.conversations ?? []);
 const searchKeyword = ref('');
 const favorites = ref<string[]>([]);
-const loading = ref(true);
-const loadError = ref(false);
+const loading = ref(!initialData);
+const loadError = ref(Boolean(initialData?.failed));
 
-async function load() {
-    loading.value = true;
-    loadError.value = false;
+function loadFavorites() {
     try {
-        // 只认字符串数组：存进 localStorage 的值可能被其他页/旧版本写成 null 或对象，
-        // 非数组会让下方 favorites.includes 抛 TypeError，整页渲染崩溃
         const raw = JSON.parse(localStorage.getItem('favorite_agents') || '[]');
         favorites.value = Array.isArray(raw) ? raw.filter((f): f is string => typeof f === 'string') : [];
     } catch {
         favorites.value = [];
     }
+}
+
+async function load() {
+    loading.value = true;
+    loadError.value = false;
+    loadFavorites();
     try {
         const [agentRes, convRes] = await Promise.all([$fetch<AgentSummary[]>('/api/agents'), $fetch<ConversationSummary[]>('/api/conversations')]);
         agents.value = agentRes;
@@ -38,7 +41,12 @@ async function load() {
     }
 }
 
-onMounted(load);
+onMounted(() => {
+    loadFavorites();
+    if (!loaderData.value || loaderData.value.failed) {
+        void load();
+    }
+});
 
 function toggleFavorite(id: string, event: Event) {
     event.preventDefault();

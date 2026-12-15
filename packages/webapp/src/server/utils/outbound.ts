@@ -2,9 +2,9 @@ import { lookup } from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
-// 显式引入 h3 的 createError，而不是依赖 Nitro 自动导入：
-// 这样该工具函数在脚本 / 单测等非 Nitro 运行时里也能直接复用。
-import { createError } from 'h3';
+// 显式引入内部 errors 工具，而不是依赖全局自动导入：
+// 这样该工具函数在脚本 / 单测等非 HTTP 运行时里也能直接复用。
+import { createApiError as createError } from './errors';
 
 /**
  * 出站地址安全校验（防 SSRF）。

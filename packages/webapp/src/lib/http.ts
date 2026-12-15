@@ -20,7 +20,6 @@ export interface FetchOptions {
 type ServerFetch = (path: string, init: { method: string; headers: Record<string, string>; body?: BodyInit | null }) => Promise<Response>;
 
 declare global {
-    // eslint-disable-next-line no-var
     var __ME_SERVER_FETCH__: ServerFetch | undefined;
 }
 

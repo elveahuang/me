@@ -9,17 +9,18 @@ import {
     type AttachmentRecord,
     type AttachmentsResponse,
 } from '@commons/contract';
+import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
 
-definePageMeta({ middleware: 'auth' });
-
 const { t, locale } = useI18n();
+const loaderData = getRouteApi('/_app/_auth/attachments').useLoaderData();
 
-const attachments = ref<AttachmentRecord[]>([]);
-const total = ref(0);
+const initialData = loaderData.value;
+const attachments = ref<AttachmentRecord[]>(initialData?.attachments ?? []);
+const total = ref(initialData?.total ?? 0);
 const page = ref(1);
 const pageSize = 12;
-const loading = ref(true); // 首帧即加载态：数据要等挂载后的请求，初值 false 会让「暂无…」空态先闪一帧，SSR 首屏更是直接把空态发给用户
+const loading = ref(!initialData);
 const uploading = ref(false);
 const error = ref('');
 const { success, flashSuccess } = useFlashSuccess();
@@ -31,7 +32,7 @@ const uploadCategory = ref('chat');
 const previewUrl = ref('');
 
 /** 全量分类占用（不随筛选变化，便于稳定展示空间去向） */
-const stats = ref<NonNullable<AttachmentsResponse['stats']>>({ totalCount: 0, totalBytes: 0, byCategory: [] });
+const stats = ref<NonNullable<AttachmentsResponse['stats']>>(initialData?.stats ?? { totalCount: 0, totalBytes: 0, byCategory: [] });
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 const canUpload = computed(() => !uploading.value);
@@ -92,7 +93,11 @@ async function load() {
     }
 }
 
-onMounted(load);
+onMounted(() => {
+    if (!loaderData.value) {
+        void load();
+    }
+});
 
 /**
  * 搜索防抖。卸载时必须清理：否则在 SPA 内快速进出页面时，
