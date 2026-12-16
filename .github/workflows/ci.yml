@@ -61,7 +61,7 @@ jobs:
               run: pnpm typecheck
             - name: Migrate database
               run: pnpm webapp:db:migrate
-            - name: Run tests (smoke + integration)
+            - name: Run smoke tests
               run: pnpm test
             - name: Build Webapp
               run: pnpm --filter @repo/webapp build

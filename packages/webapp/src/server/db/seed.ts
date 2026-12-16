@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -22,35 +21,21 @@ async function main() {
     const { agentKnowledgeBases, agentSkills, agentTools, agents, kbChunks, kbDocuments, knowledgeBases, membershipPlans, skills, tools, user } =
         await import('./schema');
     const { chunkText } = await import('../utils/embedding');
-    // 纯函数、无副作用：seed 在终端里跑（NODE_ENV 通常不是 production），
-    // 服务端 env-guard 启动闸门管不到它，示例口令的防线必须在 seed 自己这里
-    const { isPlaceholderEnvValue } = await import('../utils/env-guard');
 
     console.log('🌱 开始初始化数据库 Seed 数据…');
 
     // 1. 管理员账号
-    const adminEmail = process.env.ADMIN_EMAIL ?? 'admin@example.com';
+    const adminEmail: string = process.env.ADMIN_EMAIL ?? 'admin@example.com';
     const [existingAdmin] = await db.select().from(user).where(eq(user.email, adminEmail));
-    let adminId: string;
 
+    let adminId: string;
     if (existingAdmin) {
         adminId = existingAdmin.id;
         console.log(`✓ 管理员账号已存在: ${adminEmail}`);
     } else {
-        const { MIN_ADMIN_PASSWORD_LENGTH } = await import('../utils/env-guard');
-        const configuredPassword = process.env.ADMIN_INITIAL_PASSWORD?.trim();
-        let adminPassword: string;
-        let generated = false;
-        if (isPlaceholderEnvValue(configuredPassword)) {
-            if (configuredPassword) {
-                console.warn('⚠️ 检测到 ADMIN_INITIAL_PASSWORD 为示例占位符，已忽略并生成随机初始密码');
-            }
-            adminPassword = randomBytes(12).toString('base64url');
-            generated = true;
-        } else if (configuredPassword!.length < MIN_ADMIN_PASSWORD_LENGTH) {
-            throw new Error(`ADMIN_INITIAL_PASSWORD 长度不能少于 ${MIN_ADMIN_PASSWORD_LENGTH} 个字符`);
-        } else {
-            adminPassword = configuredPassword!;
+        const adminPassword = process.env.ADMIN_INITIAL_PASSWORD?.trim();
+        if (!adminPassword) {
+            throw new Error('ADMIN_INITIAL_PASSWORD 未配置');
         }
         const res = await auth.api.signUpEmail({
             body: {
@@ -61,9 +46,6 @@ async function main() {
         });
         adminId = res.user.id;
         console.log(`✓ 已成功创建管理员: ${adminEmail}`);
-        if (generated) {
-            console.log(`  随机初始密码（仅显示一次，请妥善保存并在登录后修改）: ${adminPassword}`);
-        }
     }
     await db.update(user).set({ role: 'admin' }).where(eq(user.id, adminId));
 

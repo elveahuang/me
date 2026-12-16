@@ -2,7 +2,8 @@ import { defineConfig } from 'drizzle-kit';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const envPath: string = resolve(import.meta.dirname, '.env');
+const configDir: string = typeof __dirname === 'string' && __dirname ? __dirname : process.cwd();
+const envPath: string = resolve(configDir, '.env');
 if (existsSync(envPath)) {
     process.loadEnvFile(envPath);
 }

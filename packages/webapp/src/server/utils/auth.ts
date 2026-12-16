@@ -6,7 +6,7 @@ import { buildOriginAllowList } from './cors';
 import { db } from './db';
 
 /**
- * 会话签名密钥：生产环境必须由 BETTER_AUTH_SECRET 提供（env-guard 会拒绝启动）；
+ * 会话签名密钥：生产环境必须由 BETTER_AUTH_SECRET 提供（bootstrap.ts 的 runEnvGuard 会拒绝启动）；
  * 开发/测试环境缺失时生成进程级随机值，避免使用硬编码默认密钥。构建阶段可能不执行到此处，故保留兜底。
  */
 function resolveAuthSecret(): string {

@@ -1,6 +1,5 @@
 import { runCloseStaleOrdersTask } from './tasks/orders/close-stale';
 import { closeDbClient } from './utils/db';
-import { auditEnv } from './utils/env-guard';
 import { drainJobs, recoverExpiredJobs } from './utils/jobs';
 import { registerKnowledgeJobHandlers } from './utils/knowledge-jobs';
 import { errorLogFields, logger } from './utils/logger';
@@ -106,21 +105,53 @@ export function resetSystemSettingsLoadState() {
     lastSettingsAttempt = 0;
 }
 
+/** better-auth 用它签名会话票据，短于这个长度就可以被离线枚举。 */
+export const MIN_SECRET_LENGTH = 32;
+
+export interface EnvAudit {
+    /** 错误，会阻塞启动 */
+    errors: string[];
+    /** 警告，不阻塞启动 */
+    warnings: string[];
+}
+
+function auditEnv(env: NodeJS.ProcessEnv): EnvAudit {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+
+    const secret: string | undefined = env.BETTER_AUTH_SECRET?.trim();
+    if (!secret?.trim()) {
+        errors.push('BETTER_AUTH_SECRET 未设置（请用 openssl rand -base64 32 生成）');
+    } else if (secret && secret.length < MIN_SECRET_LENGTH) {
+        errors.push(`BETTER_AUTH_SECRET 只有 ${secret.length} 字符，至少需要 ${MIN_SECRET_LENGTH} 字符`);
+    }
+
+    if (!env.BETTER_AUTH_URL?.trim()) {
+        errors.push('BETTER_AUTH_URL 未设置（生产环境必须显式配置对外地址）');
+    }
+
+    if (!env.POSTGRES_URL?.trim()) {
+        errors.push('POSTGRES_URL 未设置，服务会回落到 server/utils/db.ts 里写死的 postgres://postgres:postgres@localhost:5432/ee');
+    }
+
+    return { errors, warnings };
+}
+
 function runEnvGuard() {
     const isProduction = process.env.NODE_ENV === 'production';
-    const { problems, warnings } = auditEnv(process.env);
+    const { errors, warnings } = auditEnv(process.env);
     for (const warning of warnings) logger.warn('env_guard.warning', { warning });
-    if (!problems.length) {
+    if (!errors.length) {
         if (isProduction && process.env.MOCK_PAY_ENABLED === 'true') {
             logger.warn('env_guard.mock_pay_enabled_in_production');
         }
         return;
     }
     if (isProduction) {
-        logger.error('env_guard.failed', { problems });
+        logger.error('env_guard.failed', { errors });
         throw new Error('Insecure environment configuration, refusing to start in production');
     }
-    logger.warn('env_guard.failed_dev_only', { problems });
+    logger.warn('env_guard.failed_dev_only', { errors });
 }
 
 function startProcessGuards() {

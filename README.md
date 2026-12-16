@@ -14,7 +14,7 @@ packages/
         services/       具名 API 处理器实现（auth/chat/conversations/attachments/billing + admin/*）
         utils/          db(drizzle)/auth/providers/skills/mcp/embedding(pgvector)/document-parser
         fns/            server functions（SSR 数据加载）
-        api-dispatcher.ts 进程内 API 分发（自动发现 src/routes/api/** 文件路由，供 server function / 集成测试复用）
+        api-dispatcher.ts 进程内 API 分发（自动发现 src/routes/api/** 文件路由，供 server function / 冒烟测试复用）
         utils/api-route.ts / api-context.ts / cors.ts  Start Server Route 适配、上下文与 CORS/错误处理
         db/schema.ts    全部表定义（drizzle-orm + PostgreSQL + pgvector）
       routes/           TanStack 文件路由：页面（/login /register /chat /profile /admin/*）与 api/** Server Routes
@@ -70,7 +70,7 @@ pnpm mobile:start      # Ionic dev，/api 代理到 3000
 - `pnpm webapp:build` 产物位于 `packages/webapp/dist`；`node scripts/serve.mjs` 不读取 `.env`，需用 pm2/docker 注入
   `POSTGRES_URL`、`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`NUXT_DEEPSEEK_API_KEY`
 - **密钥必须替换**：`src/server/bootstrap.ts` 的启动闸门会拒绝在生产环境使用 `.env.example` 里的占位符启动，
-  请用 `openssl rand -base64 32` 生成 `BETTER_AUTH_SECRET`，并设置强 `ADMIN_INITIAL_PASSWORD`
+  请用 `openssl rand -base64 32` 生成 `BETTER_AUTH_SECRET`；首次 seed 创建管理员时直接使用 `ADMIN_INITIAL_PASSWORD` 配置
 - 跨域来源通过 `CORS_ORIGINS`（逗号分隔）配置，同时作用于 better-auth `trustedOrigins` 与
   `src/server/utils/cors.ts` 的 CORS 处理（两者共用同一份白名单，`*` 因需携带凭据会被忽略）；认证写请求同样校验 Origin 白名单。
   部署在反向代理后时可用 `TRUSTED_PROXIES`（逗号分隔的 IP/CIDR）让 better-auth 限流按代理链解析真实客户端 IP。
@@ -88,12 +88,12 @@ pnpm mobile:start      # Ionic dev，/api 代理到 3000
 ```bash
 pnpm run lint        # eslint（webapp / mobile / commons / console / scripts）
 pnpm run typecheck   # commons + webapp + mobile + console 类型检查
-pnpm run test        # 冒烟测试 + API/计费退款/pgvector 集成测试
+pnpm run test        # 冒烟测试
 pnpm run webapp:build && pnpm run mobile:build
 ```
 
 `.github/workflows/ci.yml` 的 `verify` job 启动 PostgreSQL（pgvector）与 Redis 服务，依次执行 Lint / Format check /
-Stylelint / Icons check / 类型检查 / 数据库迁移 / 冒烟 + 集成测试 / webapp 与 mobile 构建 / console 文案检查；通过后进入镜像构建推送 job。
+Stylelint / Icons check / 类型检查 / 数据库迁移 / 冒烟测试 / webapp 与 mobile 构建 / console 文案检查；通过后进入镜像构建推送 job。
 
 ## 核心概念
 

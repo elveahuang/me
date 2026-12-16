@@ -45,27 +45,26 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 以下命令从仓库根目录执行。根 `package.json` 的 `packageManager` 为 `pnpm@12.29.0`。
 
-| 命令                                            | 实际作用 / 前提                                                                                             |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                  | 安装 workspace 依赖；可能修改锁文件                                                                         |
-| `pnpm webapp:start`                             | 启动 TanStack Start 开发服务（`vite dev --port=3000`），默认端口 3000                                       |
-| `pnpm webapp:build`                             | 生产构建（`vite build && vue-tsc --noEmit` → `packages/webapp/dist`；会更新 `routeTree.gen.ts`）            |
-| `pnpm --filter @repo/webapp start`              | 生产运行 `node scripts/serve.mjs`（服务已构建的 `dist/`，不自动读取 `.env`）                                |
-| `pnpm mobile:start` / `pnpm mobile:build`       | 启动移动端 Vite dev / 执行 `vue-tsc && vite build`                                                          |
-| `pnpm typecheck`                                | 依次执行 `@repo/commons` → `@repo/webapp` → `@repo/mobile` → `@repo/console` 类型检查                       |
-| `pnpm lint`                                     | ESLint（覆盖 webapp src/scripts、mobile、commons、console、根 scripts）                                     |
-| `pnpm test`                                     | 执行 `smoke-test.ts`（64 项）+ `integration-test.ts`（API 路由/鉴权/计费退款/pgvector 等，需本地 PG/Redis） |
-| `pnpm --filter @repo/webapp smoke-test`         | 仅运行冒烟测试（DB 不可用时自动跳过库查询段，适合无 DB CI 环境）                                            |
-| `pnpm --filter @repo/webapp test:integration`   | 仅运行 API 路由/鉴权/计费退款/pgvector SQL 集成测试（需要 PostgreSQL 含 pgvector）                          |
-| `pnpm --filter @repo/webapp icons`              | 重新生成 `src/utils/app-icons.ts` 内联图标表                                                                |
-| `pnpm --filter @repo/webapp icons:check`        | 检查 `app-icons.ts` 与生成脚本是否一致                                                                      |
-| `pnpm webapp:db:generate`                       | 根据 `src/server/db/schema.ts` 生成 Drizzle 迁移文件，会写文件                                              |
-| `pnpm webapp:db:migrate`                        | 向目标数据库应用迁移，会修改数据结构                                                                        |
-| `pnpm webapp:db:seed`                           | 执行 `src/server/db/seed.ts`，会写入数据库；未配或占位口令时自动生成随机密码并打印一次                      |
-| `pnpm webapp:init`                              | 依次执行 `webapp:db:migrate` + `webapp:db:seed`（非只读检查）                                               |
-| `pnpm webapp:auth:secret`                       | 运行 `better-auth secret` 生成会话密钥                                                                      |
-| `pnpm console:start`                            | 运行 Console CLI（`tsx src/cli.ts`，支持 `--locale=zh-CN` 或 `CONSOLE_LOCALE`）                             |
-| `pnpm console:i18n` / `pnpm console:i18n:check` | x18n 文案状态 / 校验                                                                                        |
+| 命令                                            | 实际作用 / 前提                                                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm install`                                  | 安装 workspace 依赖；可能修改锁文件                                                              |
+| `pnpm webapp:start`                             | 启动 TanStack Start 开发服务（`vite dev --port=3000`），默认端口 3000                            |
+| `pnpm webapp:build`                             | 生产构建（`vite build && vue-tsc --noEmit` → `packages/webapp/dist`；会更新 `routeTree.gen.ts`） |
+| `pnpm --filter @repo/webapp start`              | 生产运行 `node scripts/serve.mjs`（服务已构建的 `dist/`，不自动读取 `.env`）                     |
+| `pnpm mobile:start` / `pnpm mobile:build`       | 启动移动端 Vite dev / 执行 `vue-tsc && vite build`                                               |
+| `pnpm typecheck`                                | 依次执行 `@repo/commons` → `@repo/webapp` → `@repo/mobile` → `@repo/console` 类型检查            |
+| `pnpm lint`                                     | ESLint（覆盖 webapp src/scripts、mobile、commons、console、根 scripts）                          |
+| `pnpm test`                                     | 执行 `smoke-test.ts`（冒烟测试，含 DB 不可用时自动跳过库查询段）；已无集成测试脚本               |
+| `pnpm --filter @repo/webapp smoke-test`         | 仅运行冒烟测试（DB 不可用时自动跳过库查询段，适合无 DB CI 环境）                                 |
+| `pnpm --filter @repo/webapp icons`              | 重新生成 `src/utils/app-icons.ts` 内联图标表                                                     |
+| `pnpm --filter @repo/webapp icons:check`        | 检查 `app-icons.ts` 与生成脚本是否一致                                                           |
+| `pnpm webapp:db:generate`                       | 根据 `src/server/db/schema.ts` 生成 Drizzle 迁移文件，会写文件                                   |
+| `pnpm webapp:db:migrate`                        | 向目标数据库应用迁移，会修改数据结构                                                             |
+| `pnpm webapp:db:seed`                           | 执行 `src/server/db/seed.ts`，会写入数据库；管理员密码直接读取 `ADMIN_INITIAL_PASSWORD` 配置     |
+| `pnpm webapp:init`                              | 依次执行 `webapp:db:migrate` + `webapp:db:seed`（非只读检查）                                    |
+| `pnpm webapp:auth:secret`                       | 运行 `better-auth secret` 生成会话密钥                                                           |
+| `pnpm console:start`                            | 运行 Console CLI（`tsx src/cli.ts`，支持 `--locale=zh-CN` 或 `CONSOLE_LOCALE`）                  |
+| `pnpm console:i18n` / `pnpm console:i18n:check` | x18n 文案状态 / 校验                                                                             |
 
 - `pnpm format` 是全仓库 `prettier --write`，`pnpm stylelint` 带 `--fix`；优先用 `pnpm exec prettier --check <文件>` 校验单文件。
 
@@ -78,7 +77,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 - 生产入口 `pnpm --filter @repo/webapp start`（`packages/webapp/scripts/serve.mjs`）**不会自动读取 `.env`**；`serve.mjs` 会把 `req.socket.remoteAddress` 通过 `Symbol.for('me.remoteAddress')` 附着在 Web `Request` 上供 `client-ip.ts` 读取，并在缺少 `x-forwarded-for`/`cf-connecting-ip`/`x-real-ip` 时用 socket 地址补齐 `x-forwarded-for` 供 Better Auth 限流按真实客户端分桶；静态文件仅对 `/assets/*` 用一年 immutable 缓存（根路径文件 5 分钟缓存），并做 URL 解码、NUL 检查与带分隔符的根目录前缀校验；同时在 `globalThis[Symbol.for('me.shutdownHooks')]` 注册 `http:server` 关闭钩子（先关 HTTP 再关 DB/Redis）。
 - `packages/webapp/src/server.ts` 在模块初始化时执行：
     1. `runBootstrap()`（`src/server/bootstrap.ts`）：
-        - `runEnvGuard()` 调用 `auditEnv()`（`src/server/utils/env-guard.ts`）。`seed.ts` 同样校验 `ADMIN_INITIAL_PASSWORD`：若未设或属于 `isPlaceholderEnvValue()` 占位符，会忽略并生成随机初始密码后打印一次。
+        - `runEnvGuard()` 调用同文件（`src/server/bootstrap.ts`）内的 `auditEnv()`，仅审计 `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` / `POSTGRES_URL`；`seed.ts` 首次创建管理员时直接读取 `ADMIN_INITIAL_PASSWORD`，不做占位符或长度校验。
         - `startProcessGuards()`：监听未捕获异常与优雅退出并注册 `db:close` / `redis:close` 资源关闭钩子；`ensureSystemSettingsLoaded()` 加载 `system_settings`；`startOrderCleanupSchedule()` 每 15 分钟关闭过期未支付订单。
         - `startJobWorkerSchedule()` 每 30 秒 drain `background_jobs`；启动 5 秒后执行 `recoverExpiredJobs()` + `drainJobs()` 恢复租约过期任务；`registerKnowledgeJobHandlers()` 注册知识库任务处理器。
         - 统一优雅关闭由 `runGracefulShutdown(signal)` 按 `http` → `resource` 阶段执行钩子，`installShutdownSignalHandlers()` 全局只安装一次 SIGTERM/SIGINT 处理。
@@ -89,7 +88,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 - 已移除 Hono 与旧 `h3` 兼容层：`packages/webapp/src/routes/api/**` 下每个文件都用 `createFileRoute('/api/...')({ server: { handlers } })` 声明 server route，client 路由树会由 Start 插件自动裁剪仅含 `server` 的子树。
 - API 路由定义完全采用文件路由：每个 `src/routes/api/**/*.ts` 直接通过 `apiHandlers({ GET, POST, ... })` 绑定对应 HTTP 方法处理器，处理器为具名函数，实现在 `src/server/services/{auth,public,chat,conversations,attachments,billing}.ts` 与 `services/admin/*.ts`；不存在集中式 `ApiRouteMap` 路由表。
-- 进程内分发（server function / 集成测试）不维护独立清单：`src/server/api-dispatcher.ts` 在 Vite/生产构建环境用 `import.meta.glob('../routes/api/**/*.ts', { eager: true })` 收集所有具体路由模块的 `Route.options.server.handlers`，在 tsx/Node 环境自动回退为扫描 `src/routes/api/**` 后动态 `import()`；按文件路径段匹配（静态段优先、`$param` 解码）并调用对应方法 handler，保留 `/api/auth`、`/api/auth/*` 的 `betterAuthHandlers` 兜底与未匹配 404。新增接口只需写 `src/routes/api/**/*.ts` + `src/server/services/**`，无需运行生成命令。
+- 进程内分发（server function / 冒烟测试）不维护独立清单：`src/server/api-dispatcher.ts` 在 Vite/生产构建环境用 `import.meta.glob('../routes/api/**/*.ts', { eager: true })` 收集所有具体路由模块的 `Route.options.server.handlers`，在 tsx/Node 环境自动回退为扫描 `src/routes/api/**` 后动态 `import()`；按文件路径段匹配（静态段优先、`$param` 解码）并调用对应方法 handler，保留 `/api/auth`、`/api/auth/*` 的 `betterAuthHandlers` 兜底与未匹配 404。新增接口只需写 `src/routes/api/**/*.ts` + `src/server/services/**`，无需运行生成命令。
 - 客户端 `$fetch`（`src/lib/http.ts`）只在浏览器执行；SSR 阶段的路由守卫会话探测（`src/lib/app-state.ts` 的 `resolveClientSession()`）直接调用 `getServerSession()` server function 读取当前请求会话，不发起相对 URL HTTP 请求。
 - `src/server/utils/api-route.ts` 提供 `apiHandlers`：按方法匹配、`OPTIONS` 直接返回 CORS 预检 204、未声明方法返回统一 JSON 404，并统一执行 `ensureSystemSettingsLoaded`、错误 JSON 序列化、CORS 响应头、`x-request-id` 与访问日志；`src/server/utils/api-context.ts` 提供 `ApiContext`（`req.raw/method/url/header/query/param`、`json/text/html/redirect/header`），不依赖框架上下文。
     - **CORS 与 Origin 校验**：`src/server/utils/cors.ts` 的 `buildOriginAllowList()` 统一生成白名单（`CORS_ORIGINS` 剔除 `*` 并去掉尾斜杠 + `BETTER_AUTH_URL` + 默认开发/原生壳来源），CORS 与 Better Auth `trustedOrigins` 共用；仅匹配白名单才返回 `Access-Control-Allow-Origin`；`OPTIONS` 直接 204；暴露 `set-auth-token`、`x-conversation-id`、`x-request-id`。`isAuthOriginAllowed()` 校验认证类写请求 Origin（无 Origin 的移动端/非浏览器放行，有 Origin 必须命中白名单），在 `services/auth.ts` 的 `betterAuthHandlers` 与进程内分发器中统一执行。
@@ -131,7 +130,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 | 持久后台任务           | `src/server/utils/jobs.ts`（租约 + `leaseToken`、`FOR UPDATE SKIP LOCKED` 领取、重试/恢复/结果）、`src/server/utils/knowledge-jobs.ts`（文档嵌入 / 重建索引处理器）                                                                                                                                 |
 | RAG 向量检索与文档解析 | `src/server/utils/embedding.ts`、`src/server/utils/document-parser.ts`                                                                                                                                                                                                                              |
 | 计费、支付与退款闭环   | `src/server/utils/billing.ts`、`src/server/utils/payments/{index,types,wechat,mock}.ts`                                                                                                                                                                                                             |
-| 存储、安全与运行时防线 | `src/server/utils/{storage,raw-attachment,outbound,tools,mcp,providers,guard,request-body,client-ip,errors,env-guard,logger}.ts`                                                                                                                                                                    |
+| 存储、安全与运行时防线 | `src/server/utils/{storage,raw-attachment,outbound,tools,mcp,providers,guard,request-body,client-ip,errors,logger}.ts`                                                                                                                                                                              |
 
 ### 关键业务不变量
 
@@ -156,5 +155,5 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 - SSR / 主题 / 路由：`packages/webapp/src/server.ts` → `src/routes/__root.{ts,component.vue}` → `src/lib/{app-state,guards,http,theme}.ts`。
 - 对话与 RAG：`src/server/services/chat.ts` → `src/server/services/admin/knowledge-bases.ts` → `src/server/utils/{providers,tools,mcp,embedding,document-parser}.ts`。
 - 计费与退款：`src/server/utils/billing.ts` → `src/server/utils/payments/*` → `src/server/services/{billing,admin/index}.ts` → `src/routes/_admin/admin/orders.component.vue`。
-- 日志与后台任务：`src/server/utils/{logger,jobs,knowledge-jobs}.ts` → `src/server/bootstrap.ts`；测试/冒烟：`packages/webapp/scripts/{smoke-test,integration-test}.ts`。
+- 日志与后台任务：`src/server/utils/{logger,jobs,knowledge-jobs}.ts` → `src/server/bootstrap.ts`；冒烟测试：`packages/webapp/scripts/smoke-test.ts`。
 - 维护本文仅记录稳定事实、入口路径、真实约束，不写入临时报错或密钥；文档修改后执行 `git diff --check`。

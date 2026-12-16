@@ -54,7 +54,7 @@ function discoverRoutesFromViteGlob(): ApiRouteDiscoveryEntry[] | null {
     }
 }
 
-/** tsx / 集成测试环境：扫描 src/routes/api 目录后按需动态导入每个路由文件。 */
+/** tsx / 冒烟测试环境：扫描 src/routes/api 目录后按需动态导入每个路由文件。 */
 async function discoverRoutesFromFileSystem(): Promise<ApiRouteDiscoveryEntry[]> {
     const [{ readdirSync, statSync }, { join, relative, sep }, { fileURLToPath, pathToFileURL }] = await Promise.all([
         import('node:fs'),
@@ -177,7 +177,7 @@ function methodHandlerOf(handlers: ApiStartHandlers, method: string): ApiStartHa
 
 /**
  * 进程内 API 分发器：按与 TanStack Start server routes 相同的文件路由路由请求。
- * 用于 server function、集成测试，以及非 Start 运行环境的直接调用。
+ * 用于 server function、冒烟测试，以及非 Start 运行环境的直接调用。
  */
 export async function dispatchApiRequest(request: Request): Promise<Response> {
     if (request.method.toUpperCase() === 'OPTIONS') return preflightResponse(request);

@@ -27,9 +27,8 @@ docker build -f tools/deploy/dockerfile -t ee-webapp:latest .
     - 强烈建议：`ADMIN_INITIAL_PASSWORD`（seed 使用）、`CORS_ORIGINS`（含移动端/Web 域名，逗号分隔）
     - 可选：`REDIS_URL`、`NUXT_DEEPSEEK_API_KEY`（或 `DEEPSEEK_API_KEY`）、微信支付/登录凭据、
       `MOCK_PAY_ENABLED`、`ALLOW_PRIVATE_OUTBOUND`
-3. 启动闸门在 `packages/webapp/src/server/bootstrap.ts` 的 `runEnvGuard()`，判定规则在
-   `src/server/utils/env-guard.ts`（`auditEnv`）。生产环境会拒绝示例密钥、过短密钥、未设置的
-   `BETTER_AUTH_URL` / `POSTGRES_URL`；`.env.example` 中的具体值均被视为已泄露。
+3. 启动闸门在 `packages/webapp/src/server/bootstrap.ts` 的 `runEnvGuard()`（`auditEnv()`）。生产环境会拒绝
+   未设置或过短的 `BETTER_AUTH_SECRET`、未设置的 `BETTER_AUTH_URL` / `POSTGRES_URL`。
 
 启动容器：
 
@@ -92,7 +91,7 @@ location / {
 
 | 现象                                                      | 排查方向                                                                                                                                                                                   |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 容器反复重启，日志含 `Insecure environment configuration` | 检查 `BETTER_AUTH_SECRET`（不能是 `.env.example` 中的值或少于 32 字符）、`BETTER_AUTH_URL`、`POSTGRES_URL`                                                                                 |
+| 容器反复重启，日志含 `Insecure environment configuration` | 检查 `BETTER_AUTH_SECRET`（至少 32 字符）、`BETTER_AUTH_URL`、`POSTGRES_URL`                                                                                                               |
 | 登录后立刻掉线                                            | `BETTER_AUTH_URL` 必须与实际访问地址一致（含协议/域名/端口）                                                                                                                               |
 | `/api/health` 中 `redis` 降级                             | 未配置 `REDIS_URL` 或连接失败；此时限流降级为单进程内存，多实例下不全局一致                                                                                                                |
 | 新接口 404                                                | 检查是否已在 `packages/webapp/src/routes/api/` 建立对应 Server Route 文件并用 `apiHandlers(...)` 绑定处理器（实现在 `src/server/services/`）；进程内分发会自动发现该文件，无需额外生成步骤 |
