@@ -82,7 +82,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
         - `startProcessGuards()`：监听未捕获异常与优雅退出并注册 `db:close` / `redis:close` 资源关闭钩子；`ensureSystemSettingsLoaded()` 加载 `system_settings`；`startOrderCleanupSchedule()` 每 15 分钟关闭过期未支付订单。
         - `startJobWorkerSchedule()` 每 30 秒 drain `background_jobs`；启动 5 秒后执行 `recoverExpiredJobs()` + `drainJobs()` 恢复租约过期任务；`registerKnowledgeJobHandlers()` 注册知识库任务处理器。
         - 统一优雅关闭由 `runGracefulShutdown(signal)` 按 `http` → `resource` 阶段执行钩子，`installShutdownSignalHandlers()` 全局只安装一次 SIGTERM/SIGINT 处理。
-    2. `withRequestContext()`（`src/server/request-context.ts`）：基于 `AsyncLocalStorage` 保存当前请求供 `client-ip.ts` 读取；`withRequestContextless()` 让后台任务脱离请求上下文。SSR 首屏的 API 数据由 `server/fns/data.ts` 的 server function 通过 `apiFetchServer()` → `handleApiRequest` 直接进程内分发。
+    2. `withRequestContext()`（`src/server/request-context.ts`）：基于 `AsyncLocalStorage` 保存当前请求供 `client-ip.ts` 读取；`withRequestContextless()` 让后台任务脱离请求上下文。SSR 首屏的 API 数据由 `server/fns/data.ts` 的 server function 通过 `apiFetchServer()` 直接进程内分发。
     3. `fetchHandler` 将所有请求（含 `/api/**` 与页面）交给 TanStack Start `createStartHandler(defaultStreamHandler)`，API 由 `src/routes/api/**` 的 server route handlers 原生处理。
 
 ### 原生 TanStack Start Server Routes（`src/routes/api/**` & `src/server/services/`）
@@ -152,7 +152,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 ## 7. 快速导航与最小阅读范围
 
-- API / CORS / Auth 路由：`packages/webapp/src/routes/api/**` → `src/server/services/**`；适配/CORS/错误：`src/server/utils/{api-route,api-context,cors}.ts`；进程内调用：`src/server/api-dispatcher.ts`（自动发现 `src/routes/api/**`）/ `api-runtime.ts`。
+- API / CORS / Auth 路由：`packages/webapp/src/routes/api/**` → `src/server/services/**`；适配/CORS/错误：`src/server/utils/{api-route,api-context,cors}.ts`；进程内调用：`src/server/api-dispatcher.ts`（自动发现 `src/routes/api/**`）。
 - SSR / 主题 / 路由：`packages/webapp/src/server.ts` → `src/routes/__root.{ts,component.vue}` → `src/lib/{app-state,guards,http,theme}.ts`。
 - 对话与 RAG：`src/server/services/chat.ts` → `src/server/services/admin/knowledge-bases.ts` → `src/server/utils/{providers,tools,mcp,embedding,document-parser}.ts`。
 - 计费与退款：`src/server/utils/billing.ts` → `src/server/utils/payments/*` → `src/server/services/{billing,admin/index}.ts` → `src/routes/_admin/admin/orders.component.vue`。

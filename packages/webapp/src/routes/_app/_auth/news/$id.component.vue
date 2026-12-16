@@ -3,7 +3,6 @@ import { extractApiError, formatDate, type NewsDetailResponse } from '@commons/c
 import { useI18n } from 'vue-i18n';
 import { Link, useNavigate, useParams } from '@tanstack/vue-router';
 import { $fetch } from '~/lib/http';
-import { useHead } from '~/lib/head';
 import { Route } from './$id';
 
 const { t } = useI18n();
@@ -39,8 +38,6 @@ watch(
         void load(String(next));
     },
 );
-
-useHead(() => ({ title: article.value ? `${article.value.title} - ME` : 'ME' }));
 </script>
 
 <template>

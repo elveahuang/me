@@ -75,7 +75,6 @@ declare global {
   const useFileUpload: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload').useFileUpload
   const useFlashSuccess: typeof import('./composables/useFlashSuccess').useFlashSuccess
   const useFormField: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFormField').useFormField
-  const useHead: typeof import('./lib/head').useHead
   const useId: typeof import('vue').useId
   const useKbd: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useKbd').useKbd
   const useModel: typeof import('vue').useModel
@@ -85,7 +84,6 @@ declare global {
   const useResizable: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useResizable').useResizable
   const useScrollShadow: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow').useScrollShadow
   const useScrollspy: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy').useScrollspy
-  const useSeoMeta: typeof import('./lib/head').useSeoMeta
   const useSession: typeof import('./lib/app-state').useSession
   const useSiteSettings: typeof import('./lib/app-state').useSiteSettings
   const useSlots: typeof import('vue').useSlots
@@ -179,7 +177,6 @@ declare module 'vue' {
     readonly useFileUpload: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload')['useFileUpload']>
     readonly useFlashSuccess: UnwrapRef<typeof import('./composables/useFlashSuccess')['useFlashSuccess']>
     readonly useFormField: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFormField')['useFormField']>
-    readonly useHead: UnwrapRef<typeof import('./lib/head')['useHead']>
     readonly useId: UnwrapRef<typeof import('vue')['useId']>
     readonly useKbd: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useKbd')['useKbd']>
     readonly useModel: UnwrapRef<typeof import('vue')['useModel']>
@@ -188,7 +185,6 @@ declare module 'vue' {
     readonly useResizable: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useResizable')['useResizable']>
     readonly useScrollShadow: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow')['useScrollShadow']>
     readonly useScrollspy: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy')['useScrollspy']>
-    readonly useSeoMeta: UnwrapRef<typeof import('./lib/head')['useSeoMeta']>
     readonly useSession: UnwrapRef<typeof import('./lib/app-state')['useSession']>
     readonly useSiteSettings: UnwrapRef<typeof import('./lib/app-state')['useSiteSettings']>
     readonly useSlots: UnwrapRef<typeof import('vue')['useSlots']>

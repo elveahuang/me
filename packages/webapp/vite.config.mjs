@@ -45,10 +45,6 @@ export default defineConfig({
                         imports: ['authClient'],
                     },
                     {
-                        from: pathOf('./src/lib/head.ts'),
-                        imports: ['useHead', 'useSeoMeta'],
-                    },
-                    {
                         from: pathOf('./src/lib/profile-data.ts'),
                         imports: ['useProfileData'],
                     },

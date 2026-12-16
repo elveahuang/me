@@ -201,6 +201,10 @@ export async function dispatchApiRequest(request: Request): Promise<Response> {
     return executeApiHandler(() => apiNotFoundResponse(pathname), request, {});
 }
 
+export async function handleApiRequest(request: Request): Promise<Response> {
+    return dispatchApiRequest(request);
+}
+
 export const apiDispatcher = {
     fetch: (request: Request): Promise<Response> => dispatchApiRequest(request),
 };

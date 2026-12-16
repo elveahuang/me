@@ -438,12 +438,7 @@ const AppAuthNotificationsRoute = AppAuthNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
   getParentRoute: () => AppAuthRoute,
-} as any).update({
-  component: lazyRouteComponent(
-    () => import('./routes/_app/_auth/notifications.component.vue'),
-    'default',
-  ),
-})
+} as any)
 const AppAuthPricingRoute = AppAuthPricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
