@@ -30,11 +30,25 @@ const MIME = {
 
 function tryStatic(pathname) {
     if (!pathname || pathname === '/') return null;
-    const safePath = normalize(pathname).replace(/^([.][.][/\\])+/, '');
+    let decoded;
+    try {
+        decoded = decodeURIComponent(pathname);
+    } catch {
+        return null;
+    }
+    if (decoded.includes('\0')) return null;
+    const safePath = normalize(decoded).replace(/^([.][.][/\\])+/, '');
     const filePath = resolve(join(clientDir, safePath));
-    if (!filePath.startsWith(clientDir)) return null;
+    // 用路径分隔符收口前缀，避免 clientDir 为 /app/client 时误放行 /app/client2 下的文件
+    const rootPrefix = clientDir.endsWith('\\') || clientDir.endsWith('/') ? clientDir : clientDir + (process.platform === 'win32' ? '\\' : '/');
+    if (filePath !== clientDir && !filePath.startsWith(rootPrefix)) return null;
     if (!existsSync(filePath)) return null;
-    const stat = statSync(filePath);
+    let stat;
+    try {
+        stat = statSync(filePath);
+    } catch {
+        return null;
+    }
     if (!stat.isFile()) return null;
     return { filePath, stat };
 }
@@ -50,9 +64,14 @@ const serverInstance = http.createServer(async (req, res) => {
                 res.statusCode = 200;
                 res.setHeader('content-type', MIME[extname(file.filePath)] || 'application/octet-stream');
                 res.setHeader('content-length', file.stat.size);
-                res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+                res.setHeader('x-content-type-options', 'nosniff');
+                // 仅带内容哈希的 /assets/* 构建产物用一年不可变缓存；favicon 等根路径文件短缓存，避免发版后长期拿旧文件
+                const isHashedAsset = url.pathname.startsWith('/assets/');
+                res.setHeader('cache-control', isHashedAsset ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
                 if (req.method === 'HEAD') return res.end();
-                createReadStream(file.filePath).pipe(res);
+                const stream = createReadStream(file.filePath);
+                stream.on('error', () => res.destroy());
+                stream.pipe(res);
                 return;
             }
         }
@@ -61,6 +80,12 @@ const serverInstance = http.createServer(async (req, res) => {
         for (const [key, value] of Object.entries(req.headers)) {
             if (Array.isArray(value)) for (const v of value) headers.append(key, v);
             else if (value !== undefined) headers.set(key, value);
+        }
+        // 直连部署（未经反代）时没有 x-forwarded-for：用 socket 地址补齐，供 Better Auth 限流按真实客户端区分桶，
+        // 否则生产环境所有请求会共用同一个 per-path 限流桶。已有透传头时保持原样，避免覆盖反代链。
+        if (!headers.has('x-forwarded-for') && !headers.has('cf-connecting-ip') && !headers.has('x-real-ip')) {
+            const remote = req.socket?.remoteAddress;
+            if (remote) headers.set('x-forwarded-for', remote);
         }
         const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
         const request = new Request(url, {
@@ -99,8 +124,23 @@ serverInstance.listen(port, host, () => {
     console.log(`[serve] ME server listening on http://${host}:${port}`);
 });
 
-for (const signal of ['SIGTERM', 'SIGINT']) {
-    process.once(signal, () => {
-        serverInstance.close(() => process.exit(0));
-    });
-}
+// 注册 HTTP 侧关闭钩子：由 server/bootstrap.ts 的统一关闭流程依次执行
+// http server 停止接收新连接 → 排空在途连接 → DB/Redis 资源关闭 → exit(0)
+const SHUTDOWN_HOOKS_KEY = Symbol.for('me.shutdownHooks');
+const hooks = (globalThis[SHUTDOWN_HOOKS_KEY] ??= new Map());
+hooks.set('http:server', {
+    phase: 'http',
+    fn: () =>
+        new Promise((resolveClose) => {
+            const forceTimer = setTimeout(() => {
+                serverInstance.closeAllConnections?.();
+                resolveClose();
+            }, 5000);
+            forceTimer.unref?.();
+            serverInstance.close(() => {
+                clearTimeout(forceTimer);
+                resolveClose();
+            });
+            serverInstance.closeIdleConnections?.();
+        }),
+});

@@ -15,6 +15,7 @@ export default {
         uploadFileNoName: '文件名不能为空',
         uploadFileEmpty: '文件内容为空',
         uploadFileTooLarge: '文件超过 {maxMb}MB 限制',
+        uploadFileMimeNotAllowed: '当前存储不允许上传 {mimeType} 类型文件',
         cameraSourceHeader: '选择图片来源',
         cameraFromGallery: '从相册选择',
         cameraTakePhoto: '拍照',

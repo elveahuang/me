@@ -1,4 +1,4 @@
-import type { AttachmentsResponse } from '@commons/contract';
+import type { AttachmentsResponse, UploadConfigResponse } from '@commons/contract';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { StorageConfig } from '../db/schema';
 import { attachments } from '../db/schema';
@@ -6,6 +6,7 @@ import type { ApiRouteMap } from '../utils/api-context';
 import { db } from '../utils/db';
 import { createApiError } from '../utils/errors';
 import { requireUser } from '../utils/guard';
+import { errorLogFields, logger } from '../utils/logger';
 import { intParam, likePattern } from '../utils/query';
 import { rateLimit } from '../utils/rate-limit';
 import { streamAttachmentRaw } from '../utils/raw-attachment';
@@ -28,6 +29,7 @@ import {
     presignUploadPolicy,
     putObject,
     registerAttachmentWithinQuota,
+    RELAY_UPLOAD_HARD_LIMIT_MB,
     relayReadLimitBytes,
     resolveStorageConfig,
     resolveStorageConfigMap,
@@ -82,6 +84,16 @@ async function registrationResponse(config: Awaited<ReturnType<typeof resolveSto
 }
 
 export const attachmentRoutes: ApiRouteMap = {
+    'GET /api/attachments/upload-config': async (c) => {
+        await requireUser(c);
+        const config = await resolveStorageConfig(null);
+        const body: UploadConfigResponse = {
+            maxFileSizeMb: config.maxFileSizeMb || 20,
+            relayMaxMb: Math.min(config.maxFileSizeMb || 20, RELAY_UPLOAD_HARD_LIMIT_MB),
+            allowedMimeTypes: config.allowedMimeTypes ?? [],
+        };
+        return c.json(body);
+    },
     'GET /api/attachments': async (c) => {
         const session = await requireUser(c);
         const rawCat = c.req.query('category');
@@ -194,7 +206,7 @@ export const attachmentRoutes: ApiRouteMap = {
         try {
             await putObject(config, objectKey, filePart.data, mimeType);
         } catch (error) {
-            console.error('[attachments] 对象存储上传失败:', error);
+            logger.error('attachments.storage_upload_failed', { objectKey, ...errorLogFields(error) });
             throw createApiError({ statusCode: 502, statusMessage: '对象存储上传失败，请检查存储配置或稍后重试' });
         }
 
@@ -213,7 +225,7 @@ export const attachmentRoutes: ApiRouteMap = {
             });
         } catch (error) {
             await deleteObject(config, objectKey).catch((cleanupError) =>
-                console.warn(`[attachments] 清理上传失败对象出错（key=${objectKey}）:`, (cleanupError as Error)?.message || cleanupError),
+                logger.warn('attachments.cleanup_failed_upload_object', { objectKey, ...errorLogFields(cleanupError) }),
             );
             throw error;
         }
@@ -310,7 +322,7 @@ export const attachmentRoutes: ApiRouteMap = {
                 try {
                     await deleteObject(config, objectKey);
                 } catch (cleanupError) {
-                    console.warn(`[attachments] 清理超限附件对象失败（key=${objectKey}）:`, (cleanupError as Error)?.message || cleanupError);
+                    logger.warn('attachments.cleanup_oversized_object_failed', { objectKey, ...errorLogFields(cleanupError) });
                 }
                 throw error;
             }
@@ -342,7 +354,7 @@ export const attachmentRoutes: ApiRouteMap = {
             try {
                 await deleteObject(config, objectKey);
             } catch (cleanupError) {
-                console.warn(`[attachments] 清理被拒附件对象失败（key=${objectKey}）:`, (cleanupError as Error)?.message || cleanupError);
+                logger.warn('attachments.cleanup_rejected_object_failed', { objectKey, ...errorLogFields(cleanupError) });
             }
             throw error;
         }
@@ -445,7 +457,7 @@ export const attachmentRoutes: ApiRouteMap = {
             const config = await resolveStoredStorageConfig(row.storageConfigId);
             await deleteObject(config, row.objectKey);
         } catch (error) {
-            console.warn('[attachments] 对象存储删除失败，仅移除元数据:', error);
+            logger.warn('attachments.storage_delete_failed_metadata_only', { attachmentId: id, ...errorLogFields(error) });
         }
 
         await db.delete(attachments).where(eq(attachments.id, id));

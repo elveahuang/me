@@ -49,5 +49,9 @@ COPY --from=builder --chown=me:me /app/packages/commons ./packages/commons
 WORKDIR /app/packages/webapp
 EXPOSE 3000
 
+# 存活探针：/api/health 在 DB 不可用时返回 503，模型未配置时为 degraded 但仍返回 200
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
 # 运行 TanStack Start Node 服务
 CMD ["node", "scripts/serve.mjs"]

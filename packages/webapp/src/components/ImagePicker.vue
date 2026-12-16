@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatBytes, type AttachmentRecord, type AttachmentsResponse } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+import { uploadAttachmentFile, type UploadLabels } from '~/lib/upload';
 
 /**
  * 图片 URL 输入 + 附件选择器（管理端表单用）。
@@ -20,6 +21,12 @@ const props = withDefaults(defineProps<{ modelValue: string; category?: string; 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 const { t } = useI18n();
+const uploadLabels: UploadLabels = {
+    nameRequired: t('attachments.uploadFileNoName'),
+    fileEmpty: t('attachments.uploadFileEmpty'),
+    fileTooLarge: (maxMb) => t('attachments.uploadFileTooLarge', { maxMb }),
+    mimeTypeNotAllowed: (mimeType) => t('attachments.uploadFileMimeNotAllowed', { mimeType }),
+};
 
 const open = ref(false);
 /** 弹层的键盘可达性：Esc 关、Tab 圈闭、滚动锁与焦点归还 */
@@ -69,10 +76,7 @@ async function uploadAndChoose(event: Event) {
     uploading.value = true;
     error.value = '';
     try {
-        const form = new FormData();
-        form.append('file', file);
-        form.append('category', 'image');
-        const created = await $fetch<AttachmentRecord>('/api/attachments', { method: 'POST', body: form });
+        const created = await uploadAttachmentFile(file, 'image', uploadLabels);
         emit('update:modelValue', created.url || `/api/attachments/${encodeURIComponent(created.id)}/raw`);
         open.value = false;
     } catch (e) {

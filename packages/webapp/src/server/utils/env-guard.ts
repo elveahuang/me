@@ -1,8 +1,8 @@
 /**
- * 环境配置审计：纯函数，不读 process.env、不依赖 Nitro 运行时。
+ * 环境配置审计：纯函数，不读 process.env、不依赖服务端运行时。
  *
  * 分成两个消费者是有意的：
- * - `server/plugins/env-guard.ts` 在服务进程启动时调用，生产环境命中 `problems` 即拒绝启动。
+ * - `server/bootstrap.ts` 的 `runEnvGuard()` 在服务进程启动时调用，生产环境命中 `problems` 即拒绝启动。
  * - `server/db/seed.ts` 只借用 `isPlaceholderEnvValue()` 判断口令是否可用——seed 通常在
  *   终端里跑、`NODE_ENV` 并未设为 production，服务端的启动闸门完全管不到它。
  */

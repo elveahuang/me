@@ -14,7 +14,7 @@ const BAN_REASON_MAX_CHARS = 200;
  * better-auth 的 `auth.api.*` 在直接调用（不走 HTTP handler）时出错一律 **抛 APIError**
  * ——见其 dispatch：非 asResponse 分支会把 APIError 原样 throw。
  * 这些错误本身带着正确的业务语义（用户不存在 404、无权操作 403、不能移除自己 400），
- * 但原样冲出 Nitro handler 会被折成 500：管理端把「你不能删除自己」读成服务器故障，
+ * 但原样冲出 API handler 会被折成 500：管理端把「你不能删除自己」读成服务器故障，
  * 监控里也全是本不该出现的 5xx。这里只翻译状态码与文案，不吞错误。
  */
 async function callAuthApi<T>(run: () => Promise<T>): Promise<T> {

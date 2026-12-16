@@ -4,6 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { mcpServers } from '../db/schema';
 import { db } from './db';
 import { createApiError as createError } from './errors';
+import { errorLogFields, logger } from './logger';
 
 /**
  * MCP 工具接入：把后台配置的 MCP Server（http/sse）连接起来，
@@ -67,7 +68,7 @@ export async function connectMcpServer(server: {
         // 兼容标准 initialize 握手的服务端
         protocolVersionDiscovery: false,
         initializationOptions: { signal: deadline },
-        onUncaughtError: (error) => console.error(`[mcp:${server.name}]`, error),
+        onUncaughtError: (error) => logger.error('mcp.uncaught_error', { server: server.name, ...errorLogFields(error) }),
     });
     try {
         const toolSet = await withinBudget(client.tools(), deadline, server.name);
@@ -81,7 +82,7 @@ export async function connectMcpServer(server: {
     } catch (error) {
         // 客户端已经握手成功，tools/资源发现才失败；不关掉就把这条连接永久漏在进程里，
         // 而上层（connectEnabledMcpServers）只会收到 rejected Promise，拿不到 client 句柄。
-        await client.close().catch((closeError) => console.error(`[mcp:${server.name}] 半成品连接关闭失败:`, closeError));
+        await client.close().catch((closeError) => logger.error('mcp.close_partial_connection_failed', { server: server.name, ...errorLogFields(closeError) }));
         throw error;
     }
 }
@@ -101,7 +102,7 @@ export async function connectEnabledMcpServers(serverIds: string[]) {
     for (const [i, row] of rows.entries()) {
         const result = settled[i]!;
         if (result.status === 'fulfilled') connections.push(result.value);
-        else console.error(`[mcp:${row.name}] 连接失败，跳过该服务器的工具:`, result.reason);
+        else logger.error('mcp.connect_failed', { server: row.name, ...errorLogFields(result.reason) });
     }
     return connections;
 }
@@ -119,7 +120,7 @@ export async function closeMcpConnections(connections: McpConnection[]) {
         try {
             await c.client.close();
         } catch (error) {
-            console.error(`[mcp:${c.serverName}] 关闭连接失败:`, error);
+            logger.error('mcp.close_connection_failed', { server: c.serverName, ...errorLogFields(error) });
         }
     }
 }

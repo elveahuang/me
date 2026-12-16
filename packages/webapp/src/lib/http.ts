@@ -15,7 +15,11 @@ export interface FetchOptions {
     responseType?: 'json' | 'text' | 'blob' | 'arrayBuffer';
     credentials?: RequestCredentials;
     signal?: AbortSignal;
+    /** 请求超时（ms）；调用方自带 signal 时以调用方取消语义优先 */
+    timeoutMs?: number;
 }
+
+const DEFAULT_FETCH_TIMEOUT_MS = 30_000;
 
 type ServerFetch = (path: string, init: { method: string; headers: Record<string, string>; body?: BodyInit | null }) => Promise<Response>;
 
@@ -80,6 +84,26 @@ function buildFetchError(status: number, payload: unknown, fallbackText: string)
     return error;
 }
 
+/** 给异步调用接入取消/超时信号：SSR 进程内分发不消费 fetch signal，需要在外层竞速兜底 */
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (!signal) return promise;
+    if (signal.aborted) return Promise.reject(signal.reason ?? new Error('请求已取消'));
+    return new Promise<T>((resolve, reject) => {
+        const onAbort = () => reject(signal.reason ?? new Error('请求已取消'));
+        signal.addEventListener('abort', onAbort, { once: true });
+        promise.then(
+            (value) => {
+                signal.removeEventListener('abort', onAbort);
+                resolve(value);
+            },
+            (error) => {
+                signal.removeEventListener('abort', onAbort);
+                reject(error);
+            },
+        );
+    });
+}
+
 async function parseResponse(res: Response, responseType?: FetchOptions['responseType']): Promise<unknown> {
     if (res.status === 204 || res.status === 205) return undefined;
     if (responseType === 'text') return res.text();
@@ -89,7 +113,12 @@ async function parseResponse(res: Response, responseType?: FetchOptions['respons
     if (contentType.includes('application/json')) {
         const text = await res.text();
         if (!text) return undefined;
-        return JSON.parse(text);
+        try {
+            return JSON.parse(text);
+        } catch {
+            // 网关/代理返回声称 JSON 的 HTML 错误页时保留原文，交由错误分支带状态码归一，避免裸露 SyntaxError
+            return text;
+        }
     }
     const text = await res.text();
     return text || undefined;
@@ -107,29 +136,48 @@ export async function $fetch<T = unknown>(path: string, options: FetchOptions = 
     const serialized = serializeBody(options.body, headers);
 
     const isServer = typeof window === 'undefined';
+    /** 超时与调用方 signal 合并：有 timeout 时创建内部 controller；调用方已传 signal 则不再覆盖其取消语义 */
+    const timeoutMs = options.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
+    const timeoutController = !options.signal && timeoutMs > 0 ? new AbortController() : null;
+    const timeoutTimer =
+        timeoutController !== null ? setTimeout(() => timeoutController.abort(new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒）`)), timeoutMs) : null;
+    const signal = options.signal ?? timeoutController?.signal;
     let res: Response;
-    if (isServer && typeof globalThis.__ME_SERVER_FETCH__ === 'function') {
-        if (!headers.cookie && !headers.Cookie) {
-            const ssrHeaders = (globalThis as { __ME_SSR_HEADERS__?: () => Record<string, string> | undefined }).__ME_SSR_HEADERS__?.();
-            if (ssrHeaders) {
-                for (const [key, value] of Object.entries(ssrHeaders)) {
-                    if (value && !headers[key] && !headers[key.toLowerCase()]) headers[key] = value;
+    try {
+        if (isServer && typeof globalThis.__ME_SERVER_FETCH__ === 'function') {
+            if (!headers.cookie && !headers.Cookie) {
+                const ssrHeaders = (globalThis as { __ME_SSR_HEADERS__?: () => Record<string, string> | undefined }).__ME_SSR_HEADERS__?.();
+                if (ssrHeaders) {
+                    for (const [key, value] of Object.entries(ssrHeaders)) {
+                        if (value && !headers[key] && !headers[key.toLowerCase()]) headers[key] = value;
+                    }
                 }
             }
+            res = await raceWithSignal(
+                globalThis.__ME_SERVER_FETCH__(url, {
+                    method,
+                    headers,
+                    body: serialized.body,
+                }),
+                signal,
+            );
+        } else {
+            res = await fetch(url, {
+                method,
+                headers: serialized.headers,
+                body: method === 'GET' || method === 'HEAD' ? undefined : serialized.body,
+                credentials: options.credentials ?? 'include',
+                signal,
+            });
         }
-        res = await globalThis.__ME_SERVER_FETCH__(url, {
-            method,
-            headers,
-            body: serialized.body,
-        });
-    } else {
-        res = await fetch(url, {
-            method,
-            headers: serialized.headers,
-            body: method === 'GET' || method === 'HEAD' ? undefined : serialized.body,
-            credentials: options.credentials ?? 'include',
-            signal: options.signal,
-        });
+    } catch (error) {
+        if (timeoutController?.signal.aborted) {
+            const timeoutError = new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒），请检查网络后重试`);
+            throw Object.assign(timeoutError, { status: 0, statusCode: 0, cause: error });
+        }
+        throw error;
+    } finally {
+        if (timeoutTimer) clearTimeout(timeoutTimer);
     }
 
     const payload = await parseResponse(res, options.responseType);

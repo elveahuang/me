@@ -73,21 +73,28 @@ pnpm mobile:start      # Ionic dev，/api 代理到 3000
 - **密钥必须替换**：`src/server/bootstrap.ts` 的启动闸门会拒绝在生产环境使用 `.env.example` 里的占位符启动，
   请用 `openssl rand -base64 32` 生成 `BETTER_AUTH_SECRET`，并设置强 `ADMIN_INITIAL_PASSWORD`
 - 跨域来源通过 `CORS_ORIGINS`（逗号分隔）配置，同时作用于 better-auth `trustedOrigins` 与
-  `src/server/utils/cors.ts` 的 CORS 处理；`.env` 里的 `ALLOW_PRIVATE_OUTBOUND=true` 才会放行 HTTP 工具访问内网（默认拒绝，防 SSRF）
-- 向量检索基于 PostgreSQL `pgvector` 与 HNSW 部分索引，需要「支持 /embeddings 的供应商」（OpenAI / 通义 / 自建网关）；若无嵌入供应商或维度不一致，自动降级为 Bigram 关键词检索，可在管理端「知识库 → 重建索引」重算向量
+  `src/server/utils/cors.ts` 的 CORS 处理（两者共用同一份白名单，`*` 因需携带凭据会被忽略）；认证写请求同样校验 Origin 白名单。
+  部署在反向代理后时可用 `TRUSTED_PROXIES`（逗号分隔的 IP/CIDR）让 better-auth 限流按代理链解析真实客户端 IP。
+  `.env` 里的 `ALLOW_PRIVATE_OUTBOUND=true` 才会放行 HTTP 工具访问内网（默认拒绝，防 SSRF）
+- 服务端日志为结构化 JSON（默认 info，可用 `LOG_LEVEL` 调整），每个 API 响应带 `x-request-id`；数据库连接池与超时可用
+  `DB_POOL_MAX` / `DB_IDLE_TIMEOUT_SEC` / `DB_CONNECT_TIMEOUT_SEC` / `DB_STATEMENT_TIMEOUT_MS` 调整
+- 向量检索基于 PostgreSQL `pgvector` 与 HNSW 部分索引，需要「支持 /embeddings 的供应商」（OpenAI / 通义 / 自建网关）；若无嵌入供应商或维度不一致，自动降级为 Bigram 关键词检索，可在管理端「知识库 → 重建索引」重算向量（默认异步入队为 `background_jobs` 持久任务，接口返回 202 + `jobId` 供轮询）
+- 健康检查 `GET /api/health`：数据库不可用时返回 503，模型未配置为 200 + `degraded`，全部就绪为 200 + `healthy`
 - better-auth 已启用限流（登录/注册 20 次/分钟）；移动端原生壳的 origin
   （`capacitor://localhost` / `https://localhost`）已在 `trustedOrigins` 放行
+- 附件上传上限与 MIME 白名单由服务端 `GET /api/attachments/upload-config` 下发（来自默认存储配置 `maxFileSizeMb` / `allowedMimeTypes`），Web 与移动端在上传前用同一套 `@commons/contract` 规则本地校验
 
 ## 开发与 CI
 
 ```bash
-pnpm run lint        # eslint（webapp / mobile / commons）
-pnpm run typecheck   # webapp + mobile + console 类型检查
+pnpm run lint        # eslint（webapp / mobile / commons / console / scripts）
+pnpm run typecheck   # commons + webapp + mobile + console 类型检查
 pnpm run test        # 冒烟测试 + API/计费退款/pgvector 集成测试
 pnpm run webapp:build && pnpm run mobile:build
 ```
 
-`.github/workflows/ci.yml` 包含 `verify`（Lint / Icons check / 类型检查 / 冒烟测试 / webapp 构建 / console 文案检查）与镜像构建推送两个 job。
+`.github/workflows/ci.yml` 的 `verify` job 启动 PostgreSQL（pgvector）与 Redis 服务，依次执行 Lint / Format check /
+Stylelint / Icons check / 类型检查 / 数据库迁移 / 冒烟 + 集成测试 / webapp 与 mobile 构建 / console 文案检查；通过后进入镜像构建推送 job。
 
 ## 核心概念
 

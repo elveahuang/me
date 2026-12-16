@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from '@ionic/vue-router';
-import { RouteRecordRaw } from 'vue-router';
+import type { RouteRecordRaw } from 'vue-router';
 import { checkSessionDecision } from '../api/auth';
 import ChatView from '../views/ChatView.vue';
 import HomeView from '../views/HomeView.vue';

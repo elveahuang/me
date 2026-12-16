@@ -82,56 +82,79 @@ const toNewsSummary = (row: {
     createdAt: row.createdAt.toISOString(),
 });
 
+/** 健康检查单项探测超时：Docker 探针 timeout=5s，单项挂住不能拖垮整次响应 */
+export const HEALTH_CHECK_TIMEOUT_MS = 2_000;
+
+/** 对健康检查探测做超时兜底：超时或抛错都归为 slot（不让外部依赖挂起响应） */
+export async function probeHealth<T>(work: Promise<T>, timeoutMs = HEALTH_CHECK_TIMEOUT_MS): Promise<{ ok: true; value: T } | { ok: false }> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        const value = await Promise.race([
+            work,
+            new Promise<never>((_, reject) => {
+                // 不调用 unref：等待竞速的调用方若无其他活跃句柄（脚本/测试），unref 计时器会让进程提前退出
+                timer = setTimeout(() => reject(new Error('health probe timeout')), timeoutMs);
+            }),
+        ]);
+        return { ok: true, value };
+    } catch {
+        return { ok: false };
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
 export const publicRoutes: ApiRouteMap = {
     'GET /api/health': async (c) => {
         const start = Date.now();
         const checks: Record<string, { status: 'up' | 'down' | 'degraded' | 'not_configured' }> = {};
 
-        try {
-            await db.execute(sql`SELECT 1`);
-            checks.database = { status: 'up' };
-        } catch {
-            checks.database = { status: 'down' };
-        }
+        // 四项探测并发执行且各自 2s 超时：数据库不可达/慢查询时响应仍能落在 Docker 5s 探针窗口内
+        const [dbProbe, redisProbe, wechatProbe, modelProbe] = await Promise.all([
+            probeHealth(db.execute(sql`SELECT 1`).then(() => true)),
+            probeHealth(
+                (async () => {
+                    const client = await getRedisClient();
+                    if (!client) return 'not_configured' as const;
+                    await client.ping();
+                    return 'up' as const;
+                })(),
+            ),
+            probeHealth(
+                Promise.resolve().then(() => {
+                    const payConfigured = WechatPayProvider.shared().isConfigured();
+                    const oauthConfigured = isWechatOAuthConfigured();
+                    return payConfigured && oauthConfigured
+                        ? ('up' as const)
+                        : payConfigured || oauthConfigured
+                          ? ('degraded' as const)
+                          : ('not_configured' as const);
+                }),
+            ),
+            probeHealth(peekModelAvailability()),
+        ]);
 
-        try {
-            const client = await getRedisClient();
-            if (client) {
-                await client.ping();
-                checks.redis = { status: 'up' };
-            } else {
-                checks.redis = { status: 'degraded' };
-            }
-        } catch {
-            checks.redis = { status: 'degraded' };
-        }
-
-        try {
-            const payConfigured = WechatPayProvider.shared().isConfigured();
-            const oauthConfigured = isWechatOAuthConfigured();
-            checks.wechat = { status: payConfigured && oauthConfigured ? 'up' : payConfigured || oauthConfigured ? 'degraded' : 'not_configured' };
-        } catch {
-            checks.wechat = { status: 'degraded' };
-        }
-
-        try {
-            const availability = await peekModelAvailability();
-            checks.modelProvider = { status: availability.available ? 'up' : 'not_configured' };
-        } catch {
-            checks.modelProvider = { status: 'degraded' };
-        }
+        checks.database = { status: dbProbe.ok ? 'up' : 'down' };
+        checks.redis = { status: redisProbe.ok ? (redisProbe.value === 'up' ? 'up' : 'degraded') : 'degraded' };
+        checks.wechat = { status: wechatProbe.ok ? wechatProbe.value : 'degraded' };
+        checks.modelProvider = { status: modelProbe.ok ? (modelProbe.value.available ? 'up' : 'not_configured') : 'degraded' };
 
         const isHealthy = checks.database?.status === 'up';
         const isReady = isHealthy && checks.modelProvider?.status === 'up';
         c.header('Cache-Control', 'no-store');
 
-        return c.json({
-            status: !isHealthy ? 'unhealthy' : isReady ? 'healthy' : 'degraded',
-            ready: isReady,
-            timestamp: new Date().toISOString(),
-            totalLatencyMs: Date.now() - start,
-            checks,
-        });
+        // 契约：status='unhealthy' ⇔ HTTP 503；存活（DB 可用）时返回 200，
+        // 模型未配置属于降级（degraded）而非不可用，避免容器被反复重启。
+        return c.json(
+            {
+                status: !isHealthy ? 'unhealthy' : isReady ? 'healthy' : 'degraded',
+                ready: isReady,
+                timestamp: new Date().toISOString(),
+                totalLatencyMs: Date.now() - start,
+                checks,
+            },
+            isHealthy ? 200 : 503,
+        );
     },
     'GET /api/system-settings': (c) => {
         return c.json(getCurrentSystemSettings());

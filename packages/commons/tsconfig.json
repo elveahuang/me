@@ -1,5 +1,9 @@
 {
     "extends": "@repo/config/typescript/base.json",
+    "compilerOptions": {
+        "moduleResolution": "Bundler",
+        "ignoreDeprecations": "6.0"
+    },
     "include": ["./src/contract/**/*.ts", "./src/markdown-export.ts"],
     "exclude": ["node_modules"]
 }

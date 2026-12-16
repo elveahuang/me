@@ -1,6 +1,7 @@
 import { tool, type ToolSet } from 'ai';
 import * as zod from 'zod';
 import type { Tool } from '../db/schema';
+import { errorLogFields, logger } from './logger';
 import { fillAndPinOrigin, fillUrlTemplate, safeOutboundFetch } from './outbound';
 
 /**
@@ -174,7 +175,7 @@ export function buildToolSet(rows: Tool[]): ToolSet {
                 });
             }
         } catch (error) {
-            console.error(`[tools] 构建工具失败（id=${row.id} name=${row.name}）:`, error);
+            logger.error('tools.build_failed', { toolId: row.id, name: row.name, ...errorLogFields(error) });
         }
     }
     return set as ToolSet;

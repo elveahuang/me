@@ -11,8 +11,15 @@ import {
 } from '@commons/contract';
 import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
+import { uploadAttachmentFile, type UploadLabels } from '~/lib/upload';
 
 const { t, locale } = useI18n();
+const uploadLabels: UploadLabels = {
+    nameRequired: t('attachments.uploadFileNoName'),
+    fileEmpty: t('attachments.uploadFileEmpty'),
+    fileTooLarge: (maxMb) => t('attachments.uploadFileTooLarge', { maxMb }),
+    mimeTypeNotAllowed: (mimeType) => t('attachments.uploadFileMimeNotAllowed', { mimeType }),
+};
 const loaderData = getRouteApi('/_app/_auth/attachments').useLoaderData();
 
 const initialData = loaderData.value;
@@ -153,10 +160,7 @@ async function uploadFiles(files: File[]) {
     const failures: string[] = [];
     for (const file of files) {
         try {
-            const form = new FormData();
-            form.append('file', file);
-            form.append('category', uploadCategory.value);
-            await $fetch('/api/attachments', { method: 'POST', body: form });
+            await uploadAttachmentFile(file, uploadCategory.value, uploadLabels);
             done += 1;
         } catch (e) {
             failures.push(`${file.name}${t('common.colon')}${extractApiError(e, t('common.error'))}`);

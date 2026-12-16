@@ -16,14 +16,17 @@ import {
 import type { ApiRouteMap } from '../utils/api-context';
 import { consumeChatQuota } from '../utils/billing';
 import { db } from '../utils/db';
+import { extractDocumentText } from '../utils/document-parser';
 import { retrieveContext } from '../utils/embedding';
 import { createApiError } from '../utils/errors';
 import { requireUser } from '../utils/guard';
+import { errorLogFields, logger } from '../utils/logger';
 import { closeMcpConnections, connectEnabledMcpServers, mergeMcpTools } from '../utils/mcp';
 import { resolveModel } from '../utils/providers';
 import { rateLimit } from '../utils/rate-limit';
 import { readCappedJsonBody } from '../utils/request-body';
 import { buildSelfConfigTool } from '../utils/self-config';
+import { getObjectBounded, pickStorageConfig, resolveStorageConfigMap } from '../utils/storage';
 import { buildSystemPrompt } from '../utils/system-prompt';
 import { buildToolSet } from '../utils/tools';
 
@@ -34,10 +37,29 @@ const CHUNK_TIMEOUT_MS = 60_000;
 const USER_PART_TYPES = new Set(['text', 'file', 'image', 'data']);
 const INTERNAL_ATTACHMENT_PATH = /^\/api\/attachments\/[0-9a-f-]{36}\/raw$/i;
 const MAX_ATTACHMENT_REFS = 500;
-const MAX_MESSAGES_PER_REQUEST = 500;
+/** 单次请求只接受最近至多 20 条用户消息；历史一律以服务端库为准 */
+const MAX_MESSAGES_PER_REQUEST = 20;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CLIENT_MESSAGE_ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const MAX_MESSAGE_BYTES = 512 * 1024;
 const MAX_CHAT_BODY_BYTES = 2 * MAX_MESSAGE_BYTES;
+/** 仅最新用户消息内联图片/文档正文；历史消息附件一律转文本占位摘要，避免重复拉取与 token 暴涨 */
+const MAX_MODEL_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_MODEL_DOC_BYTES = 2 * 1024 * 1024;
+const MAX_MODEL_DOC_CHARS = 12_000;
+const MAX_ATTACHMENT_TOTAL_BYTES = 8 * 1024 * 1024;
+const DOCUMENT_EXT_RE = /\.(txt|md|markdown|csv|tsv|json|html|htm|docx|pdf)$/i;
+
+function isExtractableDocument(filename: string, mimeType: string): boolean {
+    if (DOCUMENT_EXT_RE.test(filename)) return true;
+    const lower = mimeType.toLowerCase();
+    return (
+        lower.startsWith('text/') ||
+        lower === 'application/pdf' ||
+        lower === 'application/json' ||
+        lower === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+}
 
 const PROMPT_MAX_CHARS = 8_000;
 const MAX_OUTPUT_TOKENS = 2_048;
@@ -129,6 +151,119 @@ function deepseekApiKey(): string {
     return raw && !raw.includes('xxxx') ? raw : '';
 }
 
+/**
+ * 将上下文窗口中的附件引用解析为模型可消费的 parts：
+ * - 仅窗口内最后一条用户消息内联图片/文档正文；
+ * - 历史消息的 `/api/...` 附件引用统一转文本占位摘要；
+ * - 整轮附件读取受 MAX_ATTACHMENT_TOTAL_BYTES 总预算约束；
+ * - 多附件按上限并发读取，复用 resolvedCache。
+ */
+async function resolveWindowModelParts(windowMessages: { role: string; parts: unknown }[], userId: string): Promise<unknown[][]> {
+    const lastUserIndex = (() => {
+        for (let i = windowMessages.length - 1; i >= 0; i -= 1) {
+            if (windowMessages[i]?.role === 'user') return i;
+        }
+        return -1;
+    })();
+
+    const allIds = new Set<string>();
+    for (const msg of windowMessages) {
+        if (!Array.isArray(msg.parts)) continue;
+        for (const id of collectInternalAttachmentIds(msg.parts)) allIds.add(id);
+    }
+
+    const rowMap = new Map<string, typeof attachmentsTable.$inferSelect>();
+    let configMap = new Map<string, ReturnType<typeof pickStorageConfig>>();
+    if (allIds.size > 0 && lastUserIndex >= 0) {
+        const rows = await db
+            .select()
+            .from(attachmentsTable)
+            .where(and(eq(attachmentsTable.userId, userId), inArray(attachmentsTable.id, [...allIds].slice(0, MAX_ATTACHMENT_REFS))));
+        for (const row of rows) rowMap.set(row.id, row);
+        configMap = await resolveStorageConfigMap(rows.map((r) => r.storageConfigId));
+    }
+
+    let remainingBudget = MAX_ATTACHMENT_TOTAL_BYTES;
+    const resolvedCache = new Map<string, unknown>();
+    const pendingIds = new Set<string>();
+
+    const placeholderOf = (p: { filename?: string; mediaType?: string }) => ({
+        type: 'text' as const,
+        text: `[用户附带了文件：${p.filename || '未命名'}（${p.mediaType || '未知类型'}）]`,
+    });
+
+    const resolveAttachment = async (attachId: string): Promise<unknown> => {
+        if (resolvedCache.has(attachId)) return resolvedCache.get(attachId)!;
+        if (pendingIds.has(attachId)) return null;
+        pendingIds.add(attachId);
+        try {
+            const row = rowMap.get(attachId);
+            const config = row ? pickStorageConfig(configMap, row.storageConfigId) : null;
+            if (!row || !config) return null;
+            const mimeType = row.mimeType || 'application/octet-stream';
+            if (mimeType.startsWith('image/')) {
+                if (row.size > MAX_MODEL_IMAGE_BYTES || remainingBudget <= 0) return null;
+                const read = await getObjectBounded(config, row.objectKey, Math.min(MAX_MODEL_IMAGE_BYTES, remainingBudget));
+                if (!read || !read.buffer.byteLength) return null;
+                remainingBudget -= read.buffer.byteLength;
+                const imagePart = {
+                    type: 'file' as const,
+                    mediaType: mimeType,
+                    filename: row.filename,
+                    url: `data:${mimeType};base64,${read.buffer.toString('base64')}`,
+                };
+                resolvedCache.set(attachId, imagePart);
+                return imagePart;
+            }
+            if (isExtractableDocument(row.filename, mimeType) && row.size <= MAX_MODEL_DOC_BYTES && remainingBudget > 0) {
+                const read = await getObjectBounded(config, row.objectKey, Math.min(MAX_MODEL_DOC_BYTES, remainingBudget));
+                if (read && read.buffer.byteLength) {
+                    remainingBudget -= read.buffer.byteLength;
+                    try {
+                        const parsed = extractDocumentText(read.buffer, { filename: row.filename, mimeType });
+                        const textBody = parsed.text.trim().slice(0, MAX_MODEL_DOC_CHARS);
+                        if (textBody) {
+                            const docPart = { type: 'text' as const, text: `[附件 ${row.filename} 内容]\n${textBody}` };
+                            resolvedCache.set(attachId, docPart);
+                            return docPart;
+                        }
+                    } catch (error) {
+                        logger.warn('chat.attachment_parse_failed', { attachmentId: attachId, ...errorLogFields(error) });
+                    }
+                }
+            }
+            return null;
+        } catch (error) {
+            logger.warn('chat.attachment_read_failed', { attachmentId: attachId, ...errorLogFields(error) });
+            return null;
+        } finally {
+            pendingIds.delete(attachId);
+        }
+    };
+
+    const resolveSinglePart = async (part: unknown, isLatestUserMessage: boolean): Promise<unknown> => {
+        const p = part as { type?: string; url?: string; filename?: string; mediaType?: string };
+        if ((p?.type !== 'file' && p?.type !== 'image') || typeof p.url !== 'string' || !p.url.startsWith('/api/')) {
+            return part;
+        }
+        const attachId = internalAttachmentId(p.url);
+        if (!attachId) return placeholderOf(p);
+        // 历史消息附件一律转文本占位：不读取并发中的 resolvedCache（否则同一附件是否内联取决于解析完成时序）
+        if (!isLatestUserMessage) return placeholderOf(p);
+        const resolved = await resolveAttachment(attachId);
+        if (resolved) return resolved;
+        return placeholderOf(p);
+    };
+
+    return Promise.all(
+        windowMessages.map((msg, index) => {
+            const rawParts = Array.isArray(msg.parts) ? msg.parts : [];
+            const isLatestUserMessage = index === lastUserIndex;
+            return Promise.all(rawParts.map((part) => resolveSinglePart(part, isLatestUserMessage)));
+        }),
+    );
+}
+
 export const chatRoutes: ApiRouteMap = {
     'POST /api/chat': async (c) => {
         const session = await requireUser(c);
@@ -155,16 +290,20 @@ export const chatRoutes: ApiRouteMap = {
         if (conversationId && !UUID_RE.test(conversationId)) {
             throw createApiError({ statusCode: 400, statusMessage: 'conversationId 非法' });
         }
-        if (JSON.stringify(incoming).length > MAX_MESSAGE_BYTES) {
-            throw createApiError({ statusCode: 400, statusMessage: '消息体积过大（上限 512KB）' });
-        }
 
+        // 输入边界：仅采信客户端最近至多 MAX_MESSAGES_PER_REQUEST 条用户消息；
+        // 消息主键一律由服务端生成，客户端 id 仅作为会话内幂等键（合法格式才保留）。
         const candidateMessages = incoming
             .filter((m) => m.role === 'user')
-            .map((m) => ({
-                id: typeof m.id === 'string' && m.id.trim() ? m.id : `cmsg_${crypto.randomUUID()}`,
-                parts: sanitizeUserParts(m.parts),
-            }))
+            .slice(-MAX_MESSAGES_PER_REQUEST)
+            .map((m) => {
+                const rawId = typeof m.id === 'string' ? m.id.trim() : '';
+                return {
+                    id: crypto.randomUUID(),
+                    clientMessageId: rawId && CLIENT_MESSAGE_ID_RE.test(rawId) ? rawId : null,
+                    parts: sanitizeUserParts(m.parts),
+                };
+            })
             .filter((m) => m.parts.length);
 
         const owned = await ownedAttachmentIds(
@@ -172,9 +311,8 @@ export const chatRoutes: ApiRouteMap = {
             session.user.id,
         );
         const userMessages = candidateMessages
-            .map((m) => ({ id: m.id, parts: dropUnownedAttachmentRefs(m.parts, owned) }))
-            .filter((m) => m.parts.length)
-            .slice(-MAX_MESSAGES_PER_REQUEST);
+            .map((m) => ({ id: m.id, clientMessageId: m.clientMessageId, parts: dropUnownedAttachmentRefs(m.parts, owned) }))
+            .filter((m) => m.parts.length);
 
         if (!userMessages.length) {
             throw createApiError({ statusCode: 400, statusMessage: '没有可落库的用户消息内容' });
@@ -188,6 +326,9 @@ export const chatRoutes: ApiRouteMap = {
 
         // 3. 会话归属/智能体匹配 & 模型配置预检（放在扣额之前，避免无权限或未配 Key 时误扣配额及残留空会话）
         const existingConv = conversationId ? (await db.select().from(conversations).where(eq(conversations.id, conversationId)))[0] : undefined;
+        if (conversationId && !existingConv) {
+            throw createApiError({ statusCode: 404, statusMessage: '会话不存在' });
+        }
         if (existingConv) {
             if (existingConv.userId !== session.user.id) {
                 throw createApiError({ statusCode: 403, statusMessage: '无权访问该会话' });
@@ -244,8 +385,14 @@ export const chatRoutes: ApiRouteMap = {
         }
         const conversation = row!;
 
-        // 7. 落库用户消息（幂等）并推进会话活跃时间
-        const rowsToInsert = userMessages.map((m) => ({ id: m.id, conversationId: conversation.id, role: 'user' as const, parts: m.parts }));
+        // 7. 落库用户消息（按 clientMessageId 幂等）并推进会话活跃时间
+        const rowsToInsert = userMessages.map((m) => ({
+            id: m.id,
+            conversationId: conversation.id,
+            role: 'user' as const,
+            parts: m.parts,
+            clientMessageId: m.clientMessageId,
+        }));
         await db.transaction(async (tx) => {
             await tx.insert(messagesTable).values(rowsToInsert).onConflictDoNothing();
             await tx.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversation.id));
@@ -308,7 +455,7 @@ export const chatRoutes: ApiRouteMap = {
                     knowledgeContext = context;
                 }
             } catch (error) {
-                console.error('[chat] RAG 检索异常:', error);
+                logger.error('chat.rag_retrieve_failed', { conversationId: conversation.id, ...errorLogFields(error) });
             }
         }
 
@@ -336,25 +483,18 @@ export const chatRoutes: ApiRouteMap = {
                 ...mcpConnections.map((conn) => `- [MCP] ${conn.serverName}`),
             ].join('\n');
 
-            const system = buildSystemPrompt(agent, boundSkills as any, knowledgeContext, toolSummary.trim() ? toolSummary : null, {
+            const system = buildSystemPrompt(agent, boundSkills, knowledgeContext, toolSummary.trim() ? toolSummary : null, {
                 name: session.user.name,
                 role: session.user.role,
             });
 
-            const toModelParts = (parts: unknown[]) =>
-                parts.map((part) => {
-                    const p = part as { type?: string; url?: string; filename?: string; mediaType?: string };
-                    if ((p?.type === 'file' || p?.type === 'image') && typeof p.url === 'string' && p.url.startsWith('/api/')) {
-                        return {
-                            type: 'text' as const,
-                            text: `[用户附带了文件：${p.filename || '未命名'}（${p.mediaType || '未知类型'}）]`,
-                        };
-                    }
-                    return part;
-                });
-
+            const modelPartsByMessage = await resolveWindowModelParts(optimizedWindow, session.user.id);
             const modelMessages = await convertToModelMessages(
-                optimizedWindow.map((m) => ({ id: '', role: m.role as UIMessage['role'], parts: toModelParts(m.parts as unknown[]) as UIMessage['parts'] })),
+                optimizedWindow.map((m, idx) => ({
+                    id: '',
+                    role: m.role as UIMessage['role'],
+                    parts: (modelPartsByMessage[idx] ?? []) as UIMessage['parts'],
+                })),
                 { ignoreIncompleteToolCalls: true },
             );
             const maxSteps = agent.maxSteps ?? 6;
@@ -368,6 +508,7 @@ export const chatRoutes: ApiRouteMap = {
                 maxOutputTokens: agent.maxTokens ?? undefined,
                 stopWhen: stepCountIs(maxSteps),
                 timeout: { toolMs: TOOL_TIMEOUT_MS, firstChunkMs: FIRST_CHUNK_TIMEOUT_MS, chunkMs: CHUNK_TIMEOUT_MS },
+                abortSignal: c.req.raw.signal,
             });
 
             const responseStream = createUIMessageStream({
@@ -376,7 +517,7 @@ export const chatRoutes: ApiRouteMap = {
                 },
                 onError: (error) => {
                     void closeMcpOnce();
-                    console.error('[chat] 生成失败:', error);
+                    logger.error('chat.generate_failed', { conversationId: conversation.id, ...errorLogFields(error) });
                     return '生成回复时出错，请稍后重试';
                 },
                 onFinish: async ({ messages: responseMessages, isAborted }) => {
@@ -393,11 +534,11 @@ export const chatRoutes: ApiRouteMap = {
                                 })
                                 .onConflictDoNothing();
                             if (isAborted) {
-                                console.info(`[chat] 用户中断生成，已保存已产出的部分回复（conversation=${conversation.id}）`);
+                                logger.info('chat.aborted_partial_saved', { conversationId: conversation.id });
                             }
                         }
                     } catch (error) {
-                        console.error('[chat] 助手消息持久化失败（流已正常结束）:', error);
+                        logger.error('chat.assistant_persist_failed', { conversationId: conversation.id, ...errorLogFields(error) });
                     } finally {
                         await closeMcpOnce();
                     }

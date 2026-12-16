@@ -34,16 +34,16 @@ const ENTITY_MAP: Record<string, string> = {
     nbsp: ' ',
 };
 
+function decodeCodePoint(code: number): string {
+    if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return '';
+    if (code >= 0xd800 && code <= 0xdfff) return '';
+    return String.fromCodePoint(code);
+}
+
 function decodeEntities(input: string): string {
     return input
-        .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
-            const code = Number.parseInt(hex, 16);
-            return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-        })
-        .replace(/&#(\d+);/g, (_, dec: string) => {
-            const code = Number.parseInt(dec, 10);
-            return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-        })
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => decodeCodePoint(Number.parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, dec: string) => decodeCodePoint(Number.parseInt(dec, 10)))
         .replace(/&([a-z]+);/gi, (full, name: string) => ENTITY_MAP[name.toLowerCase()] ?? full);
 }
 
@@ -57,6 +57,8 @@ function getExtension(filename?: string): string {
               .trim()
         : '';
 }
+
+const MAX_DECOMPRESSED_BYTES = 8 * 1024 * 1024;
 
 function extractZipEntry(zip: Buffer, targetName: string): Buffer | null {
     // 从文件末尾定位 End of Central Directory (0x06054b50)
@@ -92,8 +94,12 @@ function extractZipEntry(zip: Buffer, targetName: string): Buffer | null {
         const localExtraLen = zip.readUInt16LE(localHeaderOffset + 28);
         const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
         const compressedData = zip.subarray(dataStart, dataStart + compressedSize);
-        if (compression === 0) return Buffer.from(compressedData);
-        if (compression === 8) return inflateRawSync(compressedData);
+        if (compression === 0) {
+            if (compressedData.length > MAX_DECOMPRESSED_BYTES) throw new Error('DOCX entry exceeds decompression limit');
+            return Buffer.from(compressedData);
+        }
+        // 限制解压输出上限，防 zip bomb 把 word/document.xml 解压成数百 MB 撑爆进程内存
+        if (compression === 8) return inflateRawSync(compressedData, { maxOutputLength: MAX_DECOMPRESSED_BYTES });
         return null;
     }
     return null;
@@ -224,6 +230,9 @@ function extractTextTokensFromPdfContent(content: string): string[] {
     return out;
 }
 
+const MAX_PDF_STREAMS = 2000;
+const MAX_PDF_TOTAL_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
+
 function extractPdfText(buffer: Buffer): string {
     const raw = buffer.toString('latin1');
     if (!raw.startsWith('%PDF-')) {
@@ -233,12 +242,24 @@ function extractPdfText(buffer: Buffer): string {
     const segments: string[] = [];
     const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
     let match: RegExpExecArray | null;
+    let streamCount = 0;
+    let totalDecompressedBytes = 0;
     while ((match = streamRegex.exec(raw)) !== null) {
+        streamCount += 1;
+        if (streamCount > MAX_PDF_STREAMS) {
+            throw createApiError({ statusCode: 400, statusMessage: 'PDF 内容流数量过多，请拆分后上传' });
+        }
         const streamSlice = Buffer.from(match[1] ?? '', 'latin1');
         let decodedStream: string | null = null;
         try {
-            decodedStream = inflateSync(streamSlice).toString('latin1');
-        } catch {
+            const inflated = inflateSync(streamSlice, { maxOutputLength: MAX_DECOMPRESSED_BYTES });
+            totalDecompressedBytes += inflated.byteLength;
+            if (totalDecompressedBytes > MAX_PDF_TOTAL_DECOMPRESSED_BYTES) {
+                throw createApiError({ statusCode: 400, statusMessage: 'PDF 解压总体积过大，请拆分后上传' });
+            }
+            decodedStream = inflated.toString('latin1');
+        } catch (error) {
+            if (error && typeof error === 'object' && 'statusCode' in error) throw error;
             decodedStream = match[1] ?? null;
         }
         if (!decodedStream) continue;

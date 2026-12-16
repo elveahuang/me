@@ -31,3 +31,5 @@ deploy/.env
 **/*.log
 *.tsbuildinfo
 .wrangler
+
+packages/webapp/.data/

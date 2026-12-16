@@ -1,5 +1,12 @@
-import { ATTACHMENT_MAX_SIZE_MB, extractApiError, validateAttachmentFile, type AttachmentFileIssue } from '@commons/contract';
-import { apiUrl, getToken } from '../api/client';
+import {
+    ATTACHMENT_MAX_SIZE_MB,
+    extractApiError,
+    validateAttachmentFile,
+    type AttachmentFileIssue,
+    type AttachmentRecord,
+    type UploadConfigResponse,
+} from '@commons/contract';
+import { api, apiUrl, getToken } from '../api/client';
 import { i18n } from '../i18n';
 
 /**
@@ -146,21 +153,58 @@ export async function pickFiles(options: PickOptions = {}): Promise<UploadFile[]
     return pickViaInput(options);
 }
 
+/** 服务端上传策略缓存：真实单文件上限由默认存储配置决定，ATTACHMENT_MAX_SIZE_MB 仅作兜底 */
+let cachedUploadConfig: UploadConfigResponse | null = null;
+let inflightUploadConfig: Promise<UploadConfigResponse> | null = null;
+
+function fallbackUploadConfig(): UploadConfigResponse {
+    return { maxFileSizeMb: ATTACHMENT_MAX_SIZE_MB, relayMaxMb: ATTACHMENT_MAX_SIZE_MB, allowedMimeTypes: [] };
+}
+
+async function fetchUploadConfig(): Promise<UploadConfigResponse> {
+    if (cachedUploadConfig) return cachedUploadConfig;
+    if (inflightUploadConfig) return inflightUploadConfig;
+    inflightUploadConfig = api<UploadConfigResponse>('/api/attachments/upload-config')
+        .then((config) => {
+            const maxFileSizeMb = Number(config?.maxFileSizeMb);
+            const relayMaxMb = Number(config?.relayMaxMb);
+            const normalized: UploadConfigResponse = {
+                maxFileSizeMb: Number.isFinite(maxFileSizeMb) && maxFileSizeMb > 0 ? maxFileSizeMb : ATTACHMENT_MAX_SIZE_MB,
+                relayMaxMb: Number.isFinite(relayMaxMb) && relayMaxMb > 0 ? relayMaxMb : ATTACHMENT_MAX_SIZE_MB,
+                allowedMimeTypes: Array.isArray(config?.allowedMimeTypes) ? config.allowedMimeTypes : [],
+            };
+            cachedUploadConfig = normalized;
+            return normalized;
+        })
+        .catch(() => fallbackUploadConfig())
+        .finally(() => {
+            inflightUploadConfig = null;
+        });
+    return inflightUploadConfig;
+}
+
+export function resetUploadConfigCache(): void {
+    cachedUploadConfig = null;
+}
+
 /** 契约只回错误代码，文案在这里按当前语言取——commons 里不硬编码中文，英文界面不再露出中文提示 */
-function localValidationError(issue: AttachmentFileIssue): string {
+function localValidationError(issue: AttachmentFileIssue, maxMb: number, mimeType: string): string {
     if (issue === 'nameRequired') return i18n.global.t('common.uploadFileNoName');
     if (issue === 'fileEmpty') return i18n.global.t('common.uploadFileEmpty');
-    return i18n.global.t('common.uploadFileTooLarge', { maxMb: ATTACHMENT_MAX_SIZE_MB });
+    if (issue === 'mimeTypeNotAllowed') return i18n.global.t('common.uploadFileMimeNotAllowed', { mimeType });
+    return i18n.global.t('common.uploadFileTooLarge', { maxMb });
 }
 
 /**
- * 上传单个文件。
+ * 上传单个文件。大小上限取服务端下发的上传策略，而非客户端硬编码常量。
  * @param onProgress 0-100 的进度回调
  * @returns 服务端返回的附件记录
  */
-export function uploadAttachment(fileItem: UploadFile, category = 'other', onProgress?: (percent: number) => void): Promise<unknown> {
-    const localError = validateAttachmentFile(fileItem);
-    if (localError) return Promise.reject(new Error(localValidationError(localError)));
+export async function uploadAttachment(fileItem: UploadFile, category = 'other', onProgress?: (percent: number) => void): Promise<AttachmentRecord> {
+    const config = await fetchUploadConfig();
+    const mimeType = fileItem.type || 'application/octet-stream';
+    const localError = validateAttachmentFile({ ...fileItem, type: mimeType }, config.maxFileSizeMb, config.allowedMimeTypes);
+    if (localError) throw new Error(localValidationError(localError, config.maxFileSizeMb, mimeType));
 
     return new Promise((resolve, reject) => {
         const form = new FormData();
@@ -190,7 +234,7 @@ export function uploadAttachment(fileItem: UploadFile, category = 'other', onPro
                 payload = null;
             }
             if (xhr.status >= 200 && xhr.status < 300) {
-                resolve(payload);
+                resolve(payload as AttachmentRecord);
                 return;
             }
             // 与 api() 同一错误归一化：401/402/429 给出站内文案，而不是裸服务端消息或状态码

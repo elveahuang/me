@@ -299,7 +299,11 @@ export const conversations = pgTable(
         createdAt: timestamp('created_at').notNull().defaultNow(),
         updatedAt: timestamp('updated_at').notNull().defaultNow(),
     },
-    (table) => [index('conversations_user_id_idx').on(table.userId), index('conversations_agent_id_idx').on(table.agentId)],
+    (table) => [
+        index('conversations_user_id_idx').on(table.userId),
+        index('conversations_agent_id_idx').on(table.agentId),
+        index('conversations_user_updated_idx').on(table.userId, table.updatedAt),
+    ],
 );
 
 export const messages = pgTable(
@@ -313,10 +317,15 @@ export const messages = pgTable(
             .references(() => conversations.id, { onDelete: 'cascade' }),
         role: text('role').notNull(), // 'user' | 'assistant'
         parts: jsonb('parts').$type<unknown[]>().notNull().default([]),
+        // 客户端消息幂等键（仅用于用户消息去重，不暴露/不信任为主键）；NULL 不参与唯一冲突
+        clientMessageId: text('client_message_id'),
         createdAt: timestamp('created_at').notNull().defaultNow(),
     },
     // 会话内消息按 seq 排序读取（窗口历史 / 分页），复合索引同时覆盖 conversation_id 等值过滤
-    (table) => [index('messages_conversation_seq_idx').on(table.conversationId, table.seq)],
+    (table) => [
+        index('messages_conversation_seq_idx').on(table.conversationId, table.seq),
+        uniqueIndex('messages_conversation_client_message_idx').on(table.conversationId, table.clientMessageId),
+    ],
 );
 
 export const conversationsRelations = relations(conversations, ({ one, many }) => ({
@@ -375,7 +384,7 @@ export const orders = pgTable(
         createdAt: timestamp('created_at').notNull().defaultNow(),
         updatedAt: timestamp('updated_at').notNull().defaultNow(),
     },
-    (t) => [index('orders_user_id_idx').on(t.userId), index('orders_status_idx').on(t.status)],
+    (t) => [index('orders_user_id_idx').on(t.userId), index('orders_status_idx').on(t.status), index('orders_user_created_idx').on(t.userId, t.createdAt)],
 );
 
 export const userMemberships = pgTable(
@@ -474,7 +483,12 @@ export const attachments = pgTable(
         category: text('category').notNull().default('other'),
         createdAt: timestamp('created_at').notNull().defaultNow(),
     },
-    (t) => [index('attachments_user_id_idx').on(t.userId), index('attachments_created_at_idx').on(t.createdAt)],
+    (t) => [
+        index('attachments_user_id_idx').on(t.userId),
+        index('attachments_created_at_idx').on(t.createdAt),
+        index('attachments_user_created_idx').on(t.userId, t.createdAt),
+        uniqueIndex('attachments_user_object_key_idx').on(t.userId, t.objectKey),
+    ],
 );
 
 // ==========================================
@@ -566,6 +580,28 @@ export const notificationRecipients = pgTable(
 );
 
 // ==========================================
+// 后台任务（文档嵌入 / 知识库重建等持久化任务）
+// ==========================================
+export const backgroundJobs = pgTable(
+    'background_jobs',
+    {
+        id: text('id').primaryKey(),
+        type: text('type').notNull(),
+        payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+        status: text('status').notNull().default('pending'), // pending | running | succeeded | failed
+        attempts: integer('attempts').notNull().default(0),
+        maxAttempts: integer('max_attempts').notNull().default(3),
+        leaseUntil: timestamp('lease_until'),
+        leaseToken: text('lease_token'),
+        lastError: text('last_error'),
+        result: jsonb('result').$type<Record<string, unknown> | null>(),
+        createdAt: timestamp('created_at').notNull().defaultNow(),
+        updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    },
+    (t) => [index('background_jobs_status_lease_idx').on(t.status, t.leaseUntil), index('background_jobs_type_idx').on(t.type)],
+);
+
+// ==========================================
 // 系统基础设置（单行）
 // ==========================================
 // 平台级默认值：系统标题、新访客首访默认语言/主题。始终只有 id='default' 一行，
@@ -604,3 +640,4 @@ export type Bulletin = typeof bulletins.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type NotificationRecipient = typeof notificationRecipients.$inferSelect;
 export type SystemSetting = typeof systemSettings.$inferSelect;
+export type BackgroundJob = typeof backgroundJobs.$inferSelect;

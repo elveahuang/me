@@ -1,6 +1,6 @@
 # AGENTS.md — ME 智能体平台
 
-> 项目知识核实日期：2026-12-15（全栈服务端位于 `packages/webapp`，包名 `@repo/webapp`，已迁移为 TanStack Start + Vue 3 + 原生 TanStack Start Server Routes API、PostgreSQL `pgvector` RAG、以及完整计费退款闭环）。本文是后续代理的工作入口，不是运行验证报告。
+> 项目知识核实日期：2026-12-16（全栈服务端位于 `packages/webapp`，包名 `@repo/webapp`，已迁移为 TanStack Start + Vue 3 + 原生 TanStack Start Server Routes API、PostgreSQL `pgvector` RAG、持久化后台任务 `background_jobs` 与完整计费退款闭环）。本文是后续代理的工作入口，不是运行验证报告。
 > 优先使用本文定位相关模块，再读本次修改涉及的实现；不要每次重新扫描整个仓库。
 > 当代码与本文或 README 冲突时，以当前源码、包脚本和配置为准，并在相关任务中更新本文。
 
@@ -52,9 +52,9 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 | `pnpm webapp:build`                             | 生产构建（`vite build && vue-tsc --noEmit` → `packages/webapp/dist`；会更新 `routeTree.gen.ts`）            |
 | `pnpm --filter @repo/webapp start`              | 生产运行 `node scripts/serve.mjs`（服务已构建的 `dist/`，不自动读取 `.env`）                                |
 | `pnpm mobile:start` / `pnpm mobile:build`       | 启动移动端 Vite dev / 执行 `vue-tsc && vite build`                                                          |
-| `pnpm typecheck`                                | 依次执行 `@repo/webapp` → `@repo/mobile` → `@repo/console` 类型检查                                         |
-| `pnpm lint`                                     | ESLint（覆盖 `packages/webapp/src`、`packages/mobile/src`、`packages/commons/src`）                         |
-| `pnpm test`                                     | 执行 `smoke-test.ts`（45 项）+ `integration-test.ts`（API 路由/鉴权/计费退款/pgvector 等，需本地 PG/Redis） |
+| `pnpm typecheck`                                | 依次执行 `@repo/commons` → `@repo/webapp` → `@repo/mobile` → `@repo/console` 类型检查                       |
+| `pnpm lint`                                     | ESLint（覆盖 webapp src/scripts、mobile、commons、console、根 scripts）                                     |
+| `pnpm test`                                     | 执行 `smoke-test.ts`（64 项）+ `integration-test.ts`（API 路由/鉴权/计费退款/pgvector 等，需本地 PG/Redis） |
 | `pnpm --filter @repo/webapp smoke-test`         | 仅运行冒烟测试（DB 不可用时自动跳过库查询段，适合无 DB CI 环境）                                            |
 | `pnpm --filter @repo/webapp test:integration`   | 仅运行 API 路由/鉴权/计费退款/pgvector SQL 集成测试（需要 PostgreSQL 含 pgvector）                          |
 | `pnpm --filter @repo/webapp icons`              | 重新生成 `src/utils/app-icons.ts` 内联图标表                                                                |
@@ -74,14 +74,16 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 ### 环境变量与启动闸门
 
 - 配置示例见 `packages/webapp/.env.example` 与 `packages/mobile/.env.example`。
-- 核心环境变量：`POSTGRES_URL`、`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`REDIS_URL`、`NUXT_DEEPSEEK_API_KEY`（兼容 `DEEPSEEK_API_KEY`）、`ADMIN_EMAIL`、`ADMIN_INITIAL_PASSWORD`、`CORS_ORIGINS`、`ALLOW_PRIVATE_OUTBOUND`、`WECHAT_OAUTH_*`、`WECHAT_PAY_*`、`MOCK_PAY_ENABLED`、`MOBILE_APP_URL`。
-- 生产入口 `pnpm --filter @repo/webapp start`（`packages/webapp/scripts/serve.mjs`）**不会自动读取 `.env`**；`serve.mjs` 会把 `req.socket.remoteAddress` 通过 `Symbol.for('me.remoteAddress')` 附着在 Web `Request` 上供 `client-ip.ts` 读取。
+- 核心环境变量：`POSTGRES_URL`、`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`REDIS_URL`、`NUXT_DEEPSEEK_API_KEY`（兼容 `DEEPSEEK_API_KEY`）、`ADMIN_EMAIL`、`ADMIN_INITIAL_PASSWORD`、`CORS_ORIGINS`、`TRUSTED_PROXIES`（可选，Better Auth 反代 IP/CIDR 白名单）、`ALLOW_PRIVATE_OUTBOUND`、`WECHAT_OAUTH_*`、`WECHAT_PAY_*`、`MOCK_PAY_ENABLED`、`MOBILE_APP_URL`；调优项：`DB_POOL_MAX`、`DB_IDLE_TIMEOUT_SEC`、`DB_CONNECT_TIMEOUT_SEC`、`DB_STATEMENT_TIMEOUT_MS`、`LOG_LEVEL`（`debug|info|warn|error`，默认 `info`；test 环境 `warn`）。
+- 生产入口 `pnpm --filter @repo/webapp start`（`packages/webapp/scripts/serve.mjs`）**不会自动读取 `.env`**；`serve.mjs` 会把 `req.socket.remoteAddress` 通过 `Symbol.for('me.remoteAddress')` 附着在 Web `Request` 上供 `client-ip.ts` 读取，并在缺少 `x-forwarded-for`/`cf-connecting-ip`/`x-real-ip` 时用 socket 地址补齐 `x-forwarded-for` 供 Better Auth 限流按真实客户端分桶；静态文件仅对 `/assets/*` 用一年 immutable 缓存（根路径文件 5 分钟缓存），并做 URL 解码、NUL 检查与带分隔符的根目录前缀校验；同时在 `globalThis[Symbol.for('me.shutdownHooks')]` 注册 `http:server` 关闭钩子（先关 HTTP 再关 DB/Redis）。
 - `packages/webapp/src/server.ts` 在模块初始化时执行：
     1. `runBootstrap()`（`src/server/bootstrap.ts`）：
         - `runEnvGuard()` 调用 `auditEnv()`（`src/server/utils/env-guard.ts`）。`seed.ts` 同样校验 `ADMIN_INITIAL_PASSWORD`：若未设或属于 `isPlaceholderEnvValue()` 占位符，会忽略并生成随机初始密码后打印一次。
-        - `startProcessGuards()`：监听未捕获异常与优雅退出；`ensureSystemSettingsLoaded()` 加载 `system_settings`；`startOrderCleanupSchedule()` 每 15 分钟关闭过期未支付订单。
-    2. `installServerGlobals()`（`src/server/request-context.ts`）：基于 `AsyncLocalStorage` 暴露 `__ME_SSR_HEADERS__`。
-    3. `installServerFetcher()`（`src/lib/server-fetch.ts`）：SSR 中将 `$fetch('/api/...')` 直接分发到 `handleApiRequest`（`src/server/api-runtime.ts` → `src/server/api-dispatcher.ts`，与 Start Server Routes 共用同一份 route handler 表，不经过回环 HTTP）。
+        - `startProcessGuards()`：监听未捕获异常与优雅退出并注册 `db:close` / `redis:close` 资源关闭钩子；`ensureSystemSettingsLoaded()` 加载 `system_settings`；`startOrderCleanupSchedule()` 每 15 分钟关闭过期未支付订单。
+        - `startJobWorkerSchedule()` 每 30 秒 drain `background_jobs`；启动 5 秒后执行 `recoverExpiredJobs()` + `drainJobs()` 恢复租约过期任务；`registerKnowledgeJobHandlers()` 注册知识库任务处理器。
+        - 统一优雅关闭由 `runGracefulShutdown(signal)` 按 `http` → `resource` 阶段执行钩子，`installShutdownSignalHandlers()` 全局只安装一次 SIGTERM/SIGINT 处理。
+    2. `installServerGlobals()`（`src/server/request-context.ts`）：基于 `AsyncLocalStorage` 暴露 `__ME_SSR_HEADERS__`；`withRequestContextless()` 让后台任务脱离请求上下文。
+    3. `installServerFetcher()`（`src/lib/server-fetch.ts`）：SSR 中将 `$fetch('/api/...')` 直接分发到 `handleApiRequest`（`src/server/api-runtime.ts` → `src/server/api-dispatcher.ts`，与 Start Server Routes 共用同一份 route handler 表，不经过回环 HTTP）；`lib/http.ts` 在进程内路径上用 `raceWithSignal()` 兜底超时/取消，并将声明为 `application/json` 但解析失败的响应体保留为文本交由错误分支归一。
     4. `fetchHandler` 将所有请求（含 `/api/**` 与页面）交给 TanStack Start `createStartHandler(defaultStreamHandler)`，API 由 `src/routes/api/**` 的 server route handlers 原生处理。
 
 ### 原生 TanStack Start Server Routes（`src/routes/api/**` & `src/server/routes/`）
@@ -89,18 +91,18 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 - 已移除 Hono 与旧 `h3` 兼容层：`packages/webapp/src/routes/api/**` 下每个文件都用 `createFileRoute('/api/...')({ server: { handlers } })` 声明 server route，client 路由树会由 Start 插件自动裁剪仅含 `server` 的子树。
 - 业务 handler 以 `ApiRouteMap`（`"METHOD /full/path"` → `(c: ApiContext) => Response | Promise<Response>`）定义在 `src/server/routes/{auth,public,chat,conversations,attachments,billing}.ts` 与 `routes/admin/*.ts`；`src/server/api-registry.ts` 聚合成唯一 `apiRouteMap`。
 - `src/server/utils/api-route.ts` 负责把 handler 表适配为 Start handlers（`routeHandlers` / `apiHandlers`）：按方法匹配、`OPTIONS` 直接返回 CORS 预检 204、未匹配方法返回统一 JSON 404；`src/server/utils/api-context.ts` 提供 `ApiContext`（`req.raw/method/url/header/query/param`、`json/text/html/redirect/header`），不依赖框架上下文。
-    - **CORS**：`src/server/utils/cors.ts` 显式校验 `Origin` 白名单（`CORS_ORIGINS` 剔除 `*` + `BETTER_AUTH_URL` + 默认开发/原生壳来源），仅匹配白名单才返回 `Access-Control-Allow-Origin`；`OPTIONS` 直接 204；暴露 `set-auth-token` 和 `x-conversation-id`。
-    - **Better Auth**：`/api/auth/wechat{,/callback,/status}` 静态 server route 优先于 `/api/auth/$` 通配；`/api/auth` 与 `/api/auth/$` 通过 `routes/auth.ts` 的 `betterAuthHandlers` 转发到 `auth.handler(c.req.raw)`，确保微信 OAuth 扩展端点不被 Better Auth 通配接管。
-    - **错误契约**：所有业务与校验异常通过 `src/server/utils/errors.ts` 构造 `ApiError`（带 `.statusCode` / `.statusMessage`），由 `api-route.ts` 的 `executeApiHandler` / `errorResponse` 统一返回 `{ statusCode, statusMessage, stack: [], data? }` JSON；未匹配的 `/api/**` 由 `src/routes/api/$.ts`（及 `index.ts`）调用 `apiNotFoundHandlers()` 返回 404 JSON。
+    - **CORS 与 Origin 校验**：`src/server/utils/cors.ts` 的 `buildOriginAllowList()` 统一生成白名单（`CORS_ORIGINS` 剔除 `*` 并去掉尾斜杠 + `BETTER_AUTH_URL` + 默认开发/原生壳来源），CORS 与 Better Auth `trustedOrigins` 共用；仅匹配白名单才返回 `Access-Control-Allow-Origin`；`OPTIONS` 直接 204；暴露 `set-auth-token`、`x-conversation-id`、`x-request-id`。`isAuthOriginAllowed()` 校验认证类写请求 Origin（无 Origin 的移动端/非浏览器放行，有 Origin 必须命中白名单），在 `routes/auth.ts` 的 `betterAuthHandlers` 与进程内分发器中统一执行。
+    - **Better Auth**：`/api/auth/wechat{,/callback,/status}` 静态 server route 优先于 `/api/auth/$` 通配；`/api/auth` 与 `/api/auth/$` 通过 `routes/auth.ts` 的 `betterAuthHandlers` 转发到 `auth.handler(c.req.raw)`，确保微信 OAuth 扩展端点不被 Better Auth 通配接管。`resolveAuthSecret()` 在 production 缺失 `BETTER_AUTH_SECRET` 时抛错，开发/测试环境生成进程级随机密钥。`advanced.ipAddress` 固定按 `cf-connecting-ip` → `x-real-ip` → `x-forwarded-for` 读取客户端 IP，可选 `TRUSTED_PROXIES` 配置可信反代 CIDR。
+    - **错误契约与访问日志**：所有业务与校验异常通过 `src/server/utils/errors.ts` 构造 `ApiError`（带 `.statusCode` / `.statusMessage`），由 `api-route.ts` 的 `executeApiHandler` / `errorResponse` 统一返回 `{ statusCode, statusMessage, stack: [], data? }` JSON；未匹配的 `/api/**` 由 `src/routes/api/$.ts`（及 `index.ts`）调用 `apiNotFoundHandlers()` 返回 404 JSON。`executeApiHandler` 为每个请求生成 `x-request-id`，并通过 `src/server/utils/logger.ts` 输出结构化 JSON 访问日志（`requestId/method/path/status/durationMs`，按 `LOG_LEVEL` 过滤）；服务端除 `seed.ts` 外统一使用 `logger`。
     - **请求体与真实 IP**：`src/server/utils/request-body.ts` 基于 `WeakMap<Request, Buffer>` 封顶并缓存原始字节流（`readCappedBodyBytes` / `readCappedJsonBody` / `readOptionalJsonBody` / `readCappedMultipart`），防止 chunked 大请求内存溢出或流重复消费；`client-ip.ts` 统一从代理头与 socket `remoteAddress` 提取客户端 IP。
     - **路由分布**（domain handler 表，由 `src/routes/api/**` 对应文件暴露为 Start server routes）：
         - `routes/auth.ts`：`/api/auth/wechat{,/callback,/status}` 以及 Better Auth `/api/auth`、`/api/auth/*` 转发
-        - `routes/public.ts`：`/api/{health,system-settings,plans,me,agents,agents/:id,bulletins,news,news/:id,notifications*}`
+        - `routes/public.ts`：`/api/{health,system-settings,plans,me,agents,agents/:id,bulletins,news,news/:id,notifications*}`（`/api/health` 数据库不可用返回 503，模型未配置返回 200 + `degraded`；四项探测并发执行且经 `probeHealth()` 各自 2s 超时兜底，防止慢/挂起依赖超出 Docker 5s 探针）
         - `routes/chat.ts`：`/api/chat`、`/api/completion`
         - `routes/conversations.ts`：`/api/conversations{,/:id,/:id/messages}`
-        - `routes/attachments.ts`：`/api/attachments{,/presign,/complete,/chat-parts,/:id,/:id/raw,/:id/url}`
+        - `routes/attachments.ts`：`/api/attachments{,/upload-config,/presign,/complete,/chat-parts,/:id,/:id/raw,/:id/url}`
         - `routes/billing.ts`：`/api/billing/{membership,orders,orders/:orderNo,orders/:orderNo/mock-pay}` 及 `/api/pay/notify/wechat`
-        - `routes/admin/*.ts`：`/api/admin/*`（含静态路由 `agents/auto-config`、`users/action`、`orders/clean-stale` 及动态路由 `orders/:orderNo/refund` 等，静态文件路由优先于 `$param` 动态段）
+        - `routes/admin/*.ts`：`/api/admin/*`（含静态路由 `agents/auto-config`、`users/action`、`orders/clean-stale` 及动态路由 `orders/:orderNo/refund` 等，静态文件路由优先于 `$param` 动态段）；知识库文档上传大文档返回 202 + `jobId`、`POST .../reindex` 默认异步入队 202，`GET .../reindex?jobId=` 查询任务状态（校验 kbId 归属）
 
 ### 危险脚本
 
@@ -120,14 +122,15 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 以下路径均相对于 `packages/webapp/`：
 
-| 域 / 任务              | 首选入口文件                                                                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API 分发与模块化路由   | `src/routes/api/**`、`src/server/api-{registry,dispatcher,runtime}.ts`、`src/server/routes/{auth,public,chat,conversations,attachments,billing}.ts`、`src/server/utils/{api-context,api-route,cors}.ts` |
-| 管理端模块化路由与归一 | `src/server/routes/admin/{index,agents,knowledge-bases,storage,content}.ts`、`src/server/utils/admin-*.ts`                                                                                              |
-| 数据库 Schema 与迁移   | `src/server/db/schema.ts`、`src/server/db/migrations/`（含 `0002_first_blockbuster.sql`）、`src/server/db/seed.ts`                                                                                      |
-| RAG 向量检索与文档解析 | `src/server/utils/embedding.ts`、`src/server/utils/document-parser.ts`                                                                                                                                  |
-| 计费、支付与退款闭环   | `src/server/utils/billing.ts`、`src/server/utils/payments/{index,types,wechat,mock}.ts`                                                                                                                 |
-| 存储、安全与运行时防线 | `src/server/utils/{storage,raw-attachment,outbound,tools,mcp,providers,guard,request-body,client-ip,errors,env-guard}.ts`                                                                               |
+| 域 / 任务              | 首选入口文件                                                                                                                                                                                                                                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API 分发与模块化路由   | `src/routes/api/**`、`src/server/api-{registry,dispatcher,runtime}.ts`、`src/server/routes/{auth,public,chat,conversations,attachments,billing}.ts`、`src/server/utils/{api-context,api-route,cors}.ts`                                                                                             |
+| 管理端模块化路由与归一 | `src/server/routes/admin/{index,agents,knowledge-bases,storage,content}.ts`、`src/server/utils/admin-*.ts`                                                                                                                                                                                          |
+| 数据库 Schema 与迁移   | `src/server/db/schema.ts`、`src/server/db/migrations/`（含 `0002_first_blockbuster.sql`、`0003_single_route_hardening.sql` 新增 `background_jobs` / 索引 / `messages.client_message_id`；`meta/` 下每个迁移均有对应 snapshot，冒烟测试校验最新快照与 schema 无待生成差异）、`src/server/db/seed.ts` |
+| 持久后台任务           | `src/server/utils/jobs.ts`（租约 + `leaseToken`、`FOR UPDATE SKIP LOCKED` 领取、重试/恢复/结果）、`src/server/utils/knowledge-jobs.ts`（文档嵌入 / 重建索引处理器）                                                                                                                                 |
+| RAG 向量检索与文档解析 | `src/server/utils/embedding.ts`、`src/server/utils/document-parser.ts`                                                                                                                                                                                                                              |
+| 计费、支付与退款闭环   | `src/server/utils/billing.ts`、`src/server/utils/payments/{index,types,wechat,mock}.ts`                                                                                                                                                                                                             |
+| 存储、安全与运行时防线 | `src/server/utils/{storage,raw-attachment,outbound,tools,mcp,providers,guard,request-body,client-ip,errors,env-guard,logger}.ts`                                                                                                                                                                    |
 
 ### 关键业务不变量
 
@@ -140,8 +143,11 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
     - 小文档（≤16 块）同步完成向量化（200）；大文档先落库为 `status = 'processing'`（202）并异步批量嵌入完成后置为 `ready`，管理端文档列表自动轮询状态。
 3. **计费与商业退款闭环（`billing.ts` / `payments/*` / `routes/admin/index.ts` / `routes/billing.ts`）**：
     - `orders` 含 `refund_no`、`refund_reason`、`refunded_at`；`PaymentProvider` 定义可选 `refund()` 与 `queryRefund()`（`WechatPayProvider` 接入 `better-wechatpay` 退款与 `REFUND.SUCCESS`/`REFUND.CLOSED` 回调；`MockPayProvider` 同步退款）。
-    - `POST /api/admin/orders/:orderNo/refund` 调用 `requestOrderRefund()`：校验仅 `paid` 订单可退、复用 `refundNo` 做渠道幂等，退款成功后经用户级 `pg_advisory_xact_lock` 执行 `finalizeRefundedOrder()` 将订单置为 `refunded`、对应 `user_memberships` 置为 `revoked`，并同步回拨后续基于其有效期叠加延期的会员记录。
-4. **存储与出站安全**：S3/SSRF/2GB 用户配额锁不变量保持不变；文件上传统一使用 `readCappedMultipart`。
+    - `POST /api/admin/orders/:orderNo/refund` 调用 `requestOrderRefund()`：校验仅 `paid` 订单可退、复用 `refundNo` 做渠道幂等（先原子写入 `refundNo`：无旧值用 `isNull(refundNo)`，渠道已 CLOSED/ABNORMAL 时允许以 `refund_no = 旧值` 为条件替换新号；Redis `SET NX PX` + token 校验释放做并发保护），退款成功后经用户级 `pg_advisory_xact_lock` 执行 `finalizeRefundedOrder()` 将订单置为 `refunded`、对应 `user_memberships` 置为 `revoked`，并沿会员生效时间链回拨后续叠加延期的会员记录。
+    - `activateMembership` 仅以 `status = 'active'` 的当前会员记录作为续期基线；过期/已撤销记录不再被续期。
+4. **存储与出站安全**：S3/SSRF/2GB 用户配额锁不变量保持不变；`outbound.ts` 的 `isPrivateAddress` 对 IPv6 先展开为 8 组再判定，覆盖回环、链路本地、唯一本地、组播及 IPv4 映射/兼容/NAT64/6to4 内嵌私网地址（防止 `::ffff:7f00:1` 等十六进制写法绕过），域名后缀检查同时拒绝 `localhost` / `.internal` / `.local` / `.home.arpa`；文件上传统一使用 `readCappedMultipart`，大小上限与 MIME 白名单经 `GET /api/attachments/upload-config` 下发（`maxFileSizeMb` / `relayMaxMb` / `allowedMimeTypes`），服务端 `isMimeAllowed` 与 `@commons/contract` 的 `isAttachmentMimeAllowed` / `validateAttachmentFile` 保持同一大小写/通配符规则，Web 与移动端上传前本地校验；`registerAttachmentWithinQuota` 在用户级 advisory lock 内结合 `(user_id, object_key)` 唯一索引幂等登记，S3 客户端按配置指纹缓存并在配置变更时销毁，强制删除存储配置时按该配置登记的附件 objectKey 精确批量删除（`deleteStorageObjectsByKeys` 并校验 `DeleteObjects` 的 `Errors`，不提供按桶/前缀清空的函数；删除事务内 `FOR UPDATE` 锁定配置后重查附件，force 模式补删并发新增的对象与元数据，非 force 模式有新附件则以 409 中止）；下载代理返回 `nosniff` 与 CSP `sandbox`。
+5. **输入边界与附件上下文（`routes/chat.ts`）**：客户端消息只采信最近 20 条用户消息且主键由服务端生成，客户端 id 仅合法格式保留为 `clientMessageId` 幂等键；会话不存在返回 404；仅最新用户消息内联图片/文档正文，历史附件一律转确定性文本占位摘要（不读取并发解析中的缓存），总读取预算 8MB；`streamText` 绑定请求 `abortSignal`。
+6. **知识库后台任务与文档管理**：大文档（>16 块）异步入队 `kb:embed-document`，`POST .../reindex` 默认异步入队 `kb:reindex`（`sync=1` 才同步），任务在 `background_jobs` 持久化，领取使用 `attempts < maxAttempts` + 租约过期条件，续租返回 false 时停止并避免覆盖文档/任务状态；`GET .../reindex?jobId=` 同时校验任务类型与 `payload.kbId` 归属；`DELETE .../documents/:documentId` 的 `WHERE` 同时限定 `id` 与 `kbId`，跨知识库请求返回 404 且不删除文档；DOCX 解析对 ZIP 条目解压设 8MB 输出上限防 zip bomb。
 
 ## 7. 快速导航与最小阅读范围
 
@@ -149,4 +155,5 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 - SSR / 主题 / 路由：`packages/webapp/src/server.ts` → `src/routes/__root.{ts,component.vue}` → `src/lib/{app-state,guards,http,theme}.ts`。
 - 对话与 RAG：`src/server/routes/chat.ts` → `src/server/utils/{providers,tools,mcp,embedding,document-parser}.ts`。
 - 计费与退款：`src/server/utils/billing.ts` → `src/server/utils/payments/*` → `src/server/routes/{billing,admin/index}.ts` → `src/routes/_admin/admin/orders.component.vue`。
+- 日志与后台任务：`src/server/utils/{logger,jobs,knowledge-jobs}.ts` → `src/server/bootstrap.ts`；测试/冒烟：`packages/webapp/scripts/{smoke-test,integration-test}.ts`。
 - 维护本文仅记录稳定事实、入口路径、真实约束，不写入临时报错或密钥；文档修改后执行 `git diff --check`。

@@ -1,5 +1,6 @@
 import {
     DeleteObjectCommand,
+    DeleteObjectsCommand,
     GetObjectCommand,
     HeadBucketCommand,
     HeadObjectCommand,
@@ -12,6 +13,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { attachments, storageConfigs, type StorageConfig } from '../db/schema';
 import { db } from './db';
 import { createApiError as createError } from './errors';
+import { errorLogFields, logger } from './logger';
 
 /**
  * 对象存储（S3 协议）适配层。
@@ -29,8 +31,19 @@ const DEFAULT_PRESIGN_EXPIRES = 3600;
 let defaultConfigCache: { value: StorageConfig | null; at: number } | null = null;
 const CONFIG_CACHE_TTL = 10_000;
 
+/** 按配置指纹缓存 S3Client，避免列表页为每条附件预签名时重复创建连接池 */
+const s3ClientCache = new Map<string, S3Client>();
+
 export function invalidateStorageConfigCache() {
     defaultConfigCache = null;
+    for (const client of s3ClientCache.values()) {
+        try {
+            client.destroy();
+        } catch {
+            // ignore destroy errors
+        }
+    }
+    s3ClientCache.clear();
 }
 
 /** 取默认（或指定）存储配置；enabled=false 的配置不可用于新上传 */
@@ -197,6 +210,61 @@ export function createS3Client(config: StorageConfig, options: S3ClientOptions =
     });
 }
 
+/**
+ * 复用 S3Client：以配置 id + 连接指纹 + 超时选项为 key 缓存。
+ * 配置更新/删除时会通过 invalidateStorageConfigCache() 销毁并清空。
+ */
+export function getS3Client(config: StorageConfig, options: S3ClientOptions = {}): S3Client {
+    const key = [
+        config.id,
+        config.endpoint,
+        config.region,
+        config.bucket,
+        config.forcePathStyle ? '1' : '0',
+        config.accessKeyId,
+        config.secretAccessKey,
+        options.requestTimeoutMs ?? S3_REQUEST_TIMEOUT_MS,
+        options.maxAttempts ?? S3_MAX_ATTEMPTS,
+    ].join('\u0000');
+    const cached = s3ClientCache.get(key);
+    if (cached) return cached;
+    const client = createS3Client(config, options);
+    s3ClientCache.set(key, client);
+    return client;
+}
+
+/**
+ * 按明确的对象 key 列表删除对象（强制删除存储配置前清理该配置登记过的附件对象）。
+ * - 只删除传入的 key，不按 prefix 扫桶：多个存储配置可能共用同一桶甚至同一前缀，按前缀清空会误删其他配置的对象；
+ * - 每批最多 1000 个 key（DeleteObjects 上限），并检查响应中的 Errors，部分失败必须抛出而不是静默计数。
+ * 不提供按前缀清空整个桶的函数，避免调用方误用造成跨配置误删。
+ */
+export async function deleteStorageObjectsByKeys(config: StorageConfig, keys: string[]): Promise<{ deletedCount: number }> {
+    const uniqueKeys = [...new Set(keys.filter((key) => Boolean(key)))];
+    if (!uniqueKeys.length) return { deletedCount: 0 };
+    const client = getS3Client(config);
+    let deletedCount = 0;
+    for (let i = 0; i < uniqueKeys.length; i += 1000) {
+        const batch = uniqueKeys.slice(i, i + 1000);
+        const result = await client.send(
+            new DeleteObjectsCommand({
+                Bucket: config.bucket,
+                Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: false },
+            }),
+        );
+        const failed = (result.Errors ?? []).filter((item) => item.Key);
+        if (failed.length) {
+            const summary = failed
+                .slice(0, 3)
+                .map((item) => `${item.Key}(${item.Code ?? 'unknown'})`)
+                .join(', ');
+            throw new Error(`对象存储删除失败 ${failed.length} 个对象: ${summary}`);
+        }
+        deletedCount += batch.length;
+    }
+    return { deletedCount };
+}
+
 /** 生成对象 key：`{prefix}/{category}/{yyyy}/{mm}/{uuid}-{安全文件名}` */
 export function buildObjectKey(config: Pick<StorageConfig, 'prefix'>, filename: string, category = 'other'): string {
     const now = new Date();
@@ -241,7 +309,7 @@ export function buildPublicUrl(config: Pick<StorageConfig, 'publicBaseUrl' | 'en
  * 因此 attacker 即使直传了超大对象，也无法把它变成可用附件或长期占用配额。
  */
 export async function presignUpload(config: StorageConfig, key: string, mimeType: string, expiresIn = 900): Promise<string> {
-    const client = createS3Client(config);
+    const client = getS3Client(config);
     return getSignedUrl(
         client,
         new PutObjectCommand({
@@ -267,7 +335,7 @@ export interface PresignedPost {
  * 由对象存储**在写入前**强制拒绝超限上传，适合希望完全避免超大对象落盘的场景。
  */
 export async function presignUploadPolicy(config: StorageConfig, key: string, mimeType: string, expiresIn = 900): Promise<PresignedPost> {
-    const client = createS3Client(config);
+    const client = getS3Client(config);
     // 用配置值而不是 relayLimitBytes：中转通道的 64MB 是给 Node 内存兜底的，直传不经过 Node。
     // 取错上限会让 maxFileSizeMb>64 的存储上 mode=post（推荐通道）在 64MB 就被桶拒绝，
     // 而同一份配置下 PUT 直传 + 登记能正常收到 200MB —— 两条直传通道口径不一致。
@@ -286,7 +354,7 @@ export async function presignUploadPolicy(config: StorageConfig, key: string, mi
 
 /** 读取对象元数据（直传登记时校验真实大小用） */
 export async function headObject(config: StorageConfig, key: string) {
-    const client = createS3Client(config);
+    const client = getS3Client(config);
     return client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
 }
 
@@ -302,13 +370,13 @@ export function warnPresignFailure(configId: string, key: string, error: unknown
     const now = Date.now();
     if (now - (presignWarnedAt.get(configId) ?? 0) < 60_000) return;
     presignWarnedAt.set(configId, now);
-    console.warn(`[storage] 预签名失败（config=${configId} key=${key}）:`, (error as Error)?.message || error);
+    logger.warn('storage.presign_failed', { configId, key, ...errorLogFields(error) });
 }
 
 export async function presignDownload(config: StorageConfig, key: string, options: { filename?: string; expiresIn?: number } = {}): Promise<string> {
     const publicUrl = buildPublicUrl(config, key);
     if (publicUrl) return publicUrl;
-    const client = createS3Client(config);
+    const client = getS3Client(config);
     const command = new GetObjectCommand({
         Bucket: config.bucket,
         Key: key,
@@ -321,7 +389,7 @@ export async function presignDownload(config: StorageConfig, key: string, option
 export async function putObject(config: StorageConfig, key: string, body: Uint8Array, mimeType: string): Promise<void> {
     // 这一条要把整个正文推给桶（最大 64MB），超时按写入档给；只试一次，
     // 免得挂死的网关带着已缓冲的正文再重来一遍。
-    const client = createS3Client(config, { requestTimeoutMs: S3_UPLOAD_REQUEST_TIMEOUT_MS, maxAttempts: 1 });
+    const client = getS3Client(config, { requestTimeoutMs: S3_UPLOAD_REQUEST_TIMEOUT_MS, maxAttempts: 1 });
     await client.send(
         new PutObjectCommand({
             Bucket: config.bucket,
@@ -335,12 +403,12 @@ export async function putObject(config: StorageConfig, key: string, body: Uint8A
 
 /** 服务端读取对象（私有桶下载代理用） */
 export async function getObject(config: StorageConfig, key: string) {
-    const client = createS3Client(config);
+    const client = getS3Client(config);
     return client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
 }
 
 export async function deleteObject(config: StorageConfig, key: string): Promise<void> {
-    const client = createS3Client(config);
+    const client = getS3Client(config);
     await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }));
 }
 
@@ -354,7 +422,7 @@ export interface StorageTestResult {
 export async function testStorageConnection(config: StorageConfig): Promise<StorageTestResult> {
     const started = Date.now();
     try {
-        const client = createS3Client(config);
+        const client = getS3Client(config);
         await client.send(new HeadBucketCommand({ Bucket: config.bucket }));
         await client.send(new ListObjectsV2Command({ Bucket: config.bucket, MaxKeys: 1 }));
         return { ok: true, message: `连接成功，存储桶 ${config.bucket} 可读写`, latencyMs: Date.now() - started };
@@ -376,11 +444,15 @@ export function sanitizeStorageConfig(row: StorageConfig) {
 
 export type SanitizedStorageConfig = ReturnType<typeof sanitizeStorageConfig>;
 
-/** 允许的 MIME 前缀校验；列表为空表示不限制 */
+/**
+ * 允许的 MIME 前缀校验；列表为空或包含整体通配符（`*` 或 `*` 斜杠 `*`）表示不限制。
+ * 规则与服务端下发后 Web/Mobile 本地校验保持同一语义：规则与输入统一 trim + 小写，`type/*` 按前缀匹配。
+ */
 export function isMimeAllowed(config: Pick<StorageConfig, 'allowedMimeTypes'>, mimeType: string): boolean {
-    const allowed = config.allowedMimeTypes ?? [];
-    if (!allowed.length) return true;
-    return allowed.some((rule) => (rule.endsWith('/') ? mimeType.startsWith(rule) : mimeType === rule));
+    const rules = (config.allowedMimeTypes ?? []).map((rule) => String(rule).trim().toLowerCase()).filter(Boolean);
+    if (!rules.length || rules.includes('*/*') || rules.includes('*')) return true;
+    const normalized = mimeType.trim().toLowerCase();
+    return rules.some((rule) => (rule.endsWith('/*') ? normalized.startsWith(rule.slice(0, -1)) : normalized === rule));
 }
 
 /** maxFileSizeMb 的允许上限：2048MB 折算字节已超出 attachments.size（int4）范围 1 字节 */
@@ -522,8 +594,70 @@ export async function registerAttachmentWithinQuota(
             .from(attachments)
             .where(eq(attachments.userId, userId));
         checkUserStorageQuota(incomingBytes, used?.used);
-        await tx.insert(attachments).values(row);
+        const [inserted] = await tx
+            .insert(attachments)
+            .values(row)
+            .onConflictDoNothing({ target: [attachments.userId, attachments.objectKey] })
+            .returning({ id: attachments.id });
+        if (!inserted) {
+            // 唯一索引兜底：并发的同 objectKey 请求已有一方落库，命中即幂等返回
+            const [existingAfter] = await tx
+                .select()
+                .from(attachments)
+                .where(and(eq(attachments.userId, userId), eq(attachments.objectKey, row.objectKey)))
+                .limit(1);
+            if (existingAfter) return { id: existingAfter.id, duplicateOf: existingAfter };
+            throw createError({ statusCode: 409, statusMessage: '附件登记冲突，请稍后重试' });
+        }
         return { id: row.id, duplicateOf: null };
+    });
+}
+
+/**
+ * 有界读取对象存储内容（带总字节上限与读取超时）。
+ * 超限或超时立即销毁上游流并返回 null；监听 close/error 避免流提前关闭时 Promise 悬挂。
+ */
+export async function getObjectBounded(
+    config: StorageConfig,
+    key: string,
+    maxBytes: number,
+    timeoutMs = 15_000,
+): Promise<{ buffer: Buffer; contentType?: string } | null> {
+    const object = await getObject(config, key);
+    const body = object.Body as unknown as
+        (NodeJS.ReadableStream & { destroy?: () => void; on: (event: string, listener: (...args: unknown[]) => void) => void }) | undefined;
+    if (!body) return null;
+
+    return new Promise((resolve) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        let settled = false;
+        const finish = (result: { buffer: Buffer; contentType?: string } | null) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(result);
+        };
+        const timer = setTimeout(() => {
+            body.destroy?.();
+            finish(null);
+        }, timeoutMs);
+        timer.unref?.();
+
+        body.on('data', (chunk: Buffer | Uint8Array) => {
+            if (settled) return;
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            if (size + buf.byteLength > maxBytes) {
+                body.destroy?.();
+                finish(null);
+                return;
+            }
+            chunks.push(buf);
+            size += buf.byteLength;
+        });
+        body.on('end', () => finish({ buffer: Buffer.concat(chunks), contentType: object.ContentType }));
+        body.on('close', () => finish(null));
+        body.on('error', () => finish(null));
     });
 }
 

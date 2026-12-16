@@ -22,6 +22,13 @@
             "when": 1797318829063,
             "tag": "0002_first_blockbuster",
             "breakpoints": true
+        },
+        {
+            "idx": 3,
+            "version": "7",
+            "when": 1797400000000,
+            "tag": "0003_single_route_hardening",
+            "breakpoints": true
         }
     ]
 }

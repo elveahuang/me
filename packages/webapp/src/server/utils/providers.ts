@@ -4,6 +4,7 @@ import type { Provider } from '../db/schema';
 import { providers } from '../db/schema';
 import { db } from './db';
 import { createApiError as createError } from './errors';
+import { logger } from './logger';
 
 /**
  * 模型供应商解析：所有供应商按 OpenAI 兼容协议接入
@@ -53,7 +54,7 @@ export async function ensureDefaultProvider() {
             .where(and(eq(providers.apiKey, ''), eq(providers.isDefault, true)));
         for (const row of emptyKeyDefaults) {
             await db.update(providers).set({ apiKey: usableKey, updatedAt: new Date() }).where(eq(providers.id, row.id));
-            console.info(`[providers] 已用环境变量回填供应商「${row.name}」的 API Key`);
+            logger.info('providers.api_key_backfilled', { providerId: row.id, name: row.name });
         }
         return;
     }

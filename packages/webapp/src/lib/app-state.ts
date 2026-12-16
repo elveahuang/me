@@ -53,8 +53,17 @@ export function provideAppState(state: AppState) {
     provide(APP_STATE_KEY, state);
 }
 
+/**
+ * SSR 阶段取不到注入时绝不返回共享可写 fallbackState（跨请求状态泄漏风险）；
+ * 仅客户端兜底返回只读默认值，服务端直接抛错暴露调用点问题。
+ */
 export function useAppState(): AppState {
-    return inject(APP_STATE_KEY, fallbackState);
+    const state = inject(APP_STATE_KEY, null);
+    if (state) return state;
+    if (typeof window === 'undefined') {
+        throw new Error('useAppState() 必须在 SSR 请求组件树内的 provideAppState() 之后调用');
+    }
+    return fallbackState;
 }
 
 function isRejectedByAuth(error: unknown): boolean {

@@ -50,7 +50,9 @@ export async function readCappedBodyBytes(c: ApiContext, maxBytes: number): Prom
                 exceeded = true;
                 chunks.length = 0;
                 size = 0;
-                continue;
+                // 立即取消上游流，停止继续接收无界数据
+                await reader.cancel('Body limit exceeded').catch(() => undefined);
+                break;
             }
             chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
             size += value.byteLength;

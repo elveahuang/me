@@ -8,6 +8,34 @@ on:
 jobs:
     verify:
         runs-on: ubuntu-26.04
+        services:
+            postgres:
+                image: pgvector/pgvector:pg17
+                env:
+                    POSTGRES_USER: postgres
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: me
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+            redis:
+                image: redis:7-alpine
+                ports:
+                    - 6379:6379
+                options: >-
+                    --health-cmd "redis-cli ping"
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+        env:
+            POSTGRES_URL: postgresql://postgres:postgres@127.0.0.1:5432/me
+            REDIS_URL: redis://127.0.0.1:6379/0
+            BETTER_AUTH_SECRET: ci-test-secret-key-at-least-32-characters-long
+            BETTER_AUTH_URL: http://127.0.0.1:3000
         permissions:
             contents: read
         steps:
@@ -23,18 +51,22 @@ jobs:
               run: pnpm install --frozen-lockfile
             - name: Lint
               run: pnpm lint
+            - name: Format check
+              run: pnpm format:check
+            - name: Stylelint
+              run: pnpm exec stylelint "**/*.css"
             - name: Icons check
               run: pnpm --filter @repo/webapp icons:check
-            - name: Typecheck Webapp
-              run: pnpm --filter @repo/webapp typecheck
-            - name: Smoke test Webapp
-              run: pnpm --filter @repo/webapp smoke-test
+            - name: Typecheck
+              run: pnpm typecheck
+            - name: Migrate database
+              run: pnpm webapp:db:migrate
+            - name: Run tests (smoke + integration)
+              run: pnpm test
             - name: Build Webapp
               run: pnpm --filter @repo/webapp build
-            - name: Typecheck Mobile
-              run: pnpm --filter @repo/mobile typecheck
-            - name: Typecheck console
-              run: pnpm --filter @repo/console typecheck
+            - name: Build Mobile
+              run: pnpm --filter @repo/mobile build
             - name: Check console locales
               run: pnpm console:i18n:check
 

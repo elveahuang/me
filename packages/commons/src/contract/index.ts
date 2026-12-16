@@ -30,6 +30,29 @@ export interface MeResponse {
 }
 
 // ============================================================
+// 健康检查（GET /api/health）
+// ============================================================
+export type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
+export type HealthCheckStatus = 'up' | 'down' | 'degraded' | 'not_configured';
+
+export interface HealthResponse {
+    /** unhealthy 必为 HTTP 503；存活（DB 可用）时 HTTP 200，模型未配置为 degraded。 */
+    status: HealthStatus;
+    ready: boolean;
+    timestamp: string;
+    totalLatencyMs: number;
+    checks: Record<string, { status: HealthCheckStatus }>;
+}
+
+/** 健康检查响应契约校验：调用方（测试/探针）与服务端共用同一判定。 */
+export function isHealthStatusConsistent(res: { status: number; body: Pick<HealthResponse, 'status' | 'ready' | 'checks'> }): boolean {
+    const dbUp = res.body.checks.database?.status === 'up';
+    const modelUp = res.body.checks.modelProvider?.status === 'up';
+    const expectedStatus: HealthStatus = !dbUp ? 'unhealthy' : modelUp ? 'healthy' : 'degraded';
+    return res.body.status === expectedStatus && res.body.ready === (dbUp && modelUp) && res.status === (dbUp ? 200 : 503);
+}
+
+// ============================================================
 // 智能体
 // ============================================================
 
@@ -314,17 +337,45 @@ export interface AttachmentsResponse {
     };
 }
 
-/** 单文件上传上限（MB）。导出是为了让调用方的文案能带上同一个数字，不再各写一份 */
+/** 单文件上传上限（MB）。无服务端配置时的兜底值，真实上限以 GET /api/attachments/upload-config 为准 */
 export const ATTACHMENT_MAX_SIZE_MB = 20;
 
-/** 本地校验失败的原因代码。契约只给代码，文案由调用方按当前语言翻译 */
-export type AttachmentFileIssue = 'nameRequired' | 'fileEmpty' | 'fileTooLarge';
+/** 当前生效的上传策略（GET /api/attachments/upload-config） */
+export interface UploadConfigResponse {
+    /** 单文件上限（MB），来自默认存储配置 maxFileSizeMb */
+    maxFileSizeMb: number;
+    /** 服务端中转通道硬上限（MB），超过需走预签名直传 */
+    relayMaxMb: number;
+    /** 允许的 MIME 类型规则；空数组表示不限制 */
+    allowedMimeTypes: string[];
+}
 
-/** 上传前的本地校验：返回错误代码，通过返回 null（两端共用同一套规则） */
-export function validateAttachmentFile(file: { name: string; size: number; type: string }, maxSizeMb = ATTACHMENT_MAX_SIZE_MB): AttachmentFileIssue | null {
+/** 本地校验失败的原因代码。契约只给代码，文案由调用方按当前语言翻译 */
+export type AttachmentFileIssue = 'nameRequired' | 'fileEmpty' | 'fileTooLarge' | 'mimeTypeNotAllowed';
+
+/**
+ * MIME 白名单匹配（服务端 `isMimeAllowed` 与两端本地校验共用）：
+ * - 空列表或包含整体通配符规则（任意类型）表示不限制；
+ * - `image/*` 这类主类型通配规则按前缀匹配；
+ * - 其余按完整类型精确匹配；规则与输入统一 trim + 小写，避免大小写差异造成前后端判定不一致。
+ */
+export function isAttachmentMimeAllowed(allowedMimeTypes: readonly string[] | null | undefined, mimeType: string): boolean {
+    const rules = (allowedMimeTypes ?? []).map((rule) => String(rule).trim().toLowerCase()).filter(Boolean);
+    if (!rules.length || rules.includes('*/*') || rules.includes('*')) return true;
+    const normalized = mimeType.trim().toLowerCase();
+    return rules.some((rule) => (rule.endsWith('/*') ? normalized.startsWith(rule.slice(0, -1)) : normalized === rule));
+}
+
+/** 上传前的本地校验：返回错误代码，通过返回 null（两端与服务端共用同一套规则） */
+export function validateAttachmentFile(
+    file: { name: string; size: number; type: string },
+    maxSizeMb = ATTACHMENT_MAX_SIZE_MB,
+    allowedMimeTypes: readonly string[] = [],
+): AttachmentFileIssue | null {
     if (!file.name) return 'nameRequired';
     if (file.size <= 0) return 'fileEmpty';
     if (file.size > maxSizeMb * 1024 * 1024) return 'fileTooLarge';
+    if (!isAttachmentMimeAllowed(allowedMimeTypes, file.type || 'application/octet-stream')) return 'mimeTypeNotAllowed';
     return null;
 }
 

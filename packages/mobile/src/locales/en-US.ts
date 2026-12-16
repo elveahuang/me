@@ -15,6 +15,7 @@ export default {
         uploadFileNoName: 'File name is required.',
         uploadFileEmpty: 'File is empty.',
         uploadFileTooLarge: 'File exceeds the {maxMb}MB limit.',
+        uploadFileMimeNotAllowed: 'The storage does not allow uploading {mimeType} files.',
         cameraSourceHeader: 'Image source',
         cameraFromGallery: 'From gallery',
         cameraTakePhoto: 'Take photo',

@@ -1,6 +1,7 @@
 import WeChatPay from 'better-wechatpay';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { errorLogFields, logger } from '../logger';
 import type { CreatePaymentResult, PaymentContext, PaymentProvider, RefundChannelResult, RefundRequest } from './types';
 
 /**
@@ -76,7 +77,7 @@ export class WechatPayProvider implements PaymentProvider {
      * 不能再用 `new WeChatPay(...)`：构造器会发起 `GET /v3/certificates` 预取平台证书，
      * 但**没有任何人 await 那个 promise**，而 `CertificateManager.fetchCertificates` 在记录之后
      * 原样 `throw`。于是商户号/证书不匹配、微信侧 5xx 或一次网络抖动都会以 unhandledRejection
-     * 落到 `server/plugins/error-guard.ts` 的 `process.exit(1)`——一次下单请求就能把整台 Nitro
+     * 落到 `server/bootstrap.ts` 的 `process.exit(1)`——一次下单请求就能把整个服务
      * 进程连同所有在途流式会话带走。第二个坑是冷启动竞态：证书还没到货时，第一条真实回调会在
      * `Verifier.verify()` 里因为 `platformCertificates` 仍为空而验签失败。
      *
@@ -88,7 +89,7 @@ export class WechatPayProvider implements PaymentProvider {
         if (!this.client) {
             this.client = this.createClient().catch((error) => {
                 this.client = null;
-                console.error('[wechat-pay] SDK 初始化失败（平台证书预取）:', error);
+                logger.error('wechat_pay.sdk_init_failed', errorLogFields(error));
                 return null;
             });
         }
@@ -201,7 +202,7 @@ export class WechatPayProvider implements PaymentProvider {
             await client.native.close(orderNo);
             return true;
         } catch (e) {
-            console.warn('[wechat-pay] 关单失败（可能已支付）:', orderNo, e instanceof Error ? e.message : e);
+            logger.warn('wechat_pay.close_order_failed', { orderNo, ...errorLogFields(e) });
             return false;
         }
     }

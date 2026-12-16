@@ -6,7 +6,7 @@ import { closeStalePendingOrders } from '../../utils/billing';
  * 任务本身幂等（只关渠道确认 NOTPAY/CLOSED 的单），
  * 多实例部署下重复执行不会造成状态错乱。
  *
- * 原 Nitro scheduledTasks 已由 server/bootstrap.ts 的进程内定时调度替代。
+ * 周期调度由 server/bootstrap.ts 的 startOrderCleanupSchedule() 负责。
  */
 export const ORDERS_CLOSE_STALE_TASK_NAME = 'orders:close-stale';
 

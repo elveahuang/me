@@ -1,4 +1,5 @@
 import { createClient, type RedisClientType } from 'redis';
+import { errorLogFields, logger } from './logger';
 
 /**
  * node-redis 客户端与高层缓存工具层。
@@ -30,15 +31,15 @@ function createSafeRedisClient(): RedisClientType {
 
     client.on('error', (err) => {
         // 避免未捕获异常导致 Node 进程退出
-        console.warn('[redis] 连接或操作异常 (自动降级生效):', (err as Error)?.message || err);
+        logger.warn('redis.connection_error', errorLogFields(err));
     });
 
     client.on('connect', () => {
-        console.log('[redis] 正在连接 Redis 服务...');
+        logger.info('redis.connecting');
     });
 
     client.on('ready', () => {
-        console.log('[redis] Redis 客户端已就绪');
+        logger.info('redis.ready');
     });
 
     return client as RedisClientType;
@@ -77,7 +78,7 @@ export async function getRedisClient(): Promise<RedisClientType | null> {
         }
         return redisClient.isReady ? redisClient : null;
     } catch (err) {
-        console.warn('[redis] 连接失败，将降级为内存模式:', (err as Error)?.message || err);
+        logger.warn('redis.connect_failed_degrade_memory', errorLogFields(err));
         if (redisClient) {
             try {
                 await redisClient.disconnect();
@@ -103,7 +104,7 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
         if (!val) return null;
         return JSON.parse(val) as T;
     } catch (err) {
-        console.warn(`[redis] cacheGet 失败 (${key}):`, (err as Error)?.message);
+        logger.warn('redis.cache_get_failed', { key, ...errorLogFields(err) });
         return null;
     }
 }
@@ -126,7 +127,7 @@ export async function cacheSet(key: string, value: unknown, ttlSeconds?: number)
             await client.set(key, serialized);
         }
     } catch (err) {
-        console.warn(`[redis] cacheSet 失败 (${key}):`, (err as Error)?.message);
+        logger.warn('redis.cache_set_failed', { key, ...errorLogFields(err) });
     }
 }
 
@@ -142,7 +143,7 @@ export async function cacheDel(keys: string | string[]): Promise<void> {
             await client.del(list);
         }
     } catch (err) {
-        console.warn(`[redis] cacheDel 失败:`, (err as Error)?.message);
+        logger.warn('redis.cache_del_failed', errorLogFields(err));
     }
 }
 
@@ -166,10 +167,4 @@ export async function closeRedisClient(): Promise<void> {
     }
 }
 
-if (typeof process !== 'undefined' && typeof process.on === 'function') {
-    const onExit = () => {
-        void closeRedisClient();
-    };
-    process.once('SIGINT', onExit);
-    process.once('SIGTERM', onExit);
-}
+// 进程信号与优雅关闭由 server/bootstrap.ts 的 shutdown hook 统一处理，避免重复注册造成提前关闭

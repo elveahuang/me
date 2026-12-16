@@ -2,6 +2,7 @@ import { ensureSystemSettingsLoaded, resetSystemSettingsLoadState } from '../boo
 import { ApiContext, type ApiMethod, type ApiRouteHandler, type ApiRouteHandlers, type ApiRouteMap } from './api-context';
 import { preflightResponse, withCors } from './cors';
 import { ApiError } from './errors';
+import { errorLogFields, logApiRequest, logger } from './logger';
 
 export type { ApiContext, ApiMethod, ApiRouteHandler, ApiRouteHandlers, ApiRouteMap } from './api-context';
 export { resetSystemSettingsLoadState };
@@ -34,7 +35,7 @@ function serializeError(error: unknown): { statusCode: number; payload: Record<s
     const statusMessage = isExpectedHttpError && typeof err?.statusMessage === 'string' && err.statusMessage ? err.statusMessage : '服务器内部错误';
 
     if (!isExpectedHttpError) {
-        console.error('[api] unhandled error:', error);
+        logger.error('api.unhandled_error', errorLogFields(error));
     }
 
     return {
@@ -57,17 +58,36 @@ export function errorResponse(error: unknown): Response {
     });
 }
 
-/** 在已匹配的 API 路由内执行 handler：统一加载系统设置、错误序列化与 CORS 响应头。 */
+function requestPathOf(request: Request): string {
+    try {
+        return new URL(request.url).pathname;
+    } catch {
+        return request.url;
+    }
+}
+
+/** 在已匹配的 API 路由内执行 handler：统一加载系统设置、错误序列化、CORS 响应头与结构化访问日志。 */
 export async function executeApiHandler(handler: ApiRouteHandler, request: Request, params: Record<string, string> = {}): Promise<Response> {
     if (request.method.toUpperCase() === 'OPTIONS') return preflightResponse(request);
+    const startedAt = Date.now();
+    const requestId = crypto.randomUUID();
     await ensureSystemSettingsLoaded();
     const c = new ApiContext(request, params);
+    let response: Response;
     try {
-        const response = await handler(c);
-        return withCors(response, request);
+        response = withCors(await handler(c), request);
     } catch (error) {
-        return withCors(errorResponse(error), request);
+        response = withCors(errorResponse(error), request);
     }
+    response.headers.set('x-request-id', requestId);
+    logApiRequest({
+        requestId,
+        method: request.method.toUpperCase(),
+        path: requestPathOf(request),
+        status: response.status,
+        durationMs: Date.now() - startedAt,
+    });
+    return response;
 }
 
 export type ApiRouteContext = { request: Request; params?: Record<string, string> };

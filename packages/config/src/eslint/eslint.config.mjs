@@ -16,6 +16,14 @@ export default defineConfig(
         name: 'app/js',
         extends: [eslint.configs.recommended],
         files: ['**/*.{mjs,js,cjs}'],
+        languageOptions: {
+            ecmaVersion: 'latest',
+            sourceType: 'module',
+            globals: {
+                ...globals.node,
+                ...globals.es2026,
+            },
+        },
     },
     {
         name: 'app/vue',
@@ -39,10 +47,18 @@ export default defineConfig(
         },
         rules: {
             'no-console': 'off',
-            'no-debugger': 'off',
+            'no-debugger': 'warn',
             '@typescript-eslint/ban-types': 'off',
-            '@typescript-eslint/no-explicit-any': 'off',
-            '@typescript-eslint/no-unused-vars': 'off',
+            '@typescript-eslint/no-explicit-any': 'warn',
+            '@typescript-eslint/no-unused-vars': [
+                'warn',
+                {
+                    argsIgnorePattern: '^_',
+                    varsIgnorePattern: '^_',
+                    caughtErrorsIgnorePattern: '^_',
+                },
+            ],
+            '@typescript-eslint/consistent-type-imports': ['warn', { prefer: 'type-imports', fixStyle: 'inline-type-imports' }],
             '@typescript-eslint/ban-ts-comment': 'off',
             '@typescript-eslint/no-require-imports': 'off',
             '@typescript-eslint/no-var-requires': 'off',

@@ -1,8 +1,9 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { KnowledgeBase, Provider } from '../db/schema';
 import { kbChunks, knowledgeBases, providers } from '../db/schema';
 import { db } from './db';
 import { createApiError as createError } from './errors';
+import { errorLogFields, logger } from './logger';
 import { readCappedResponseText } from './outbound';
 
 /** RAG：嵌入 + PostgreSQL pgvector 余弦相似度检索（不可比/无向量时平滑回退 Bigram 检索）。 */
@@ -123,24 +124,6 @@ async function queryVectorChunksForKb(
     const dim = queryVector.length;
     const vecLiteral = toPgVectorLiteral(queryVector);
 
-    const [stats] = await db
-        .select({
-            comparable: sql<number>`count(*) filter (where ${kbChunks.embedding} is not null and vector_dims(${kbChunks.embedding}) = ${dim})::int`,
-            mismatched: sql<number>`count(*) filter (where ${kbChunks.embedding} is not null and vector_dims(${kbChunks.embedding}) <> ${dim})::int`,
-        })
-        .from(kbChunks)
-        .where(eq(kbChunks.kbId, kbId));
-
-    const mismatchedCount = Number(stats?.mismatched ?? 0);
-    if (mismatchedCount > 0) {
-        console.warn(`[rag] 知识库 ${kbId} 有 ${mismatchedCount} 个分块的向量维度与当前查询向量 ${dim} 不一致，已排除比较；可在管理端点击「重建索引」对齐维度`);
-    }
-
-    const comparableCount = Number(stats?.comparable ?? 0);
-    if (comparableCount === 0) {
-        return { hits: [], hasComparableVectors: false };
-    }
-
     const limit = Math.max(1, Math.min(topK, 50));
     let rows: { content: string; documentId: string; kbId: string; score: number }[];
 
@@ -188,6 +171,26 @@ async function queryVectorChunksForKb(
             .limit(limit);
     }
 
+    if (rows.length === 0) {
+        // 仅在 0 命中时才用 LIMIT 1 探测是否存在可比较向量，避免每次检索都全量 count(*) 聚合
+        const [anyComparable] = await db
+            .select({ id: kbChunks.id })
+            .from(kbChunks)
+            .where(and(eq(kbChunks.kbId, kbId), sql`${kbChunks.embedding} is not null and vector_dims(${kbChunks.embedding}) = ${dim}`))
+            .limit(1);
+        if (!anyComparable) {
+            const [anyMismatched] = await db
+                .select({ id: kbChunks.id })
+                .from(kbChunks)
+                .where(and(eq(kbChunks.kbId, kbId), sql`${kbChunks.embedding} is not null and vector_dims(${kbChunks.embedding}) <> ${dim}`))
+                .limit(1);
+            if (anyMismatched) {
+                logger.warn('rag.embedding_dimension_mismatch', { kbId, queryDim: dim });
+            }
+            return { hits: [], hasComparableVectors: false };
+        }
+    }
+
     return {
         hasComparableVectors: true,
         hits: rows.map((r) => ({
@@ -206,18 +209,15 @@ export async function retrieveContext(kbIds: string[], query: string, topK = 5, 
     const kbs = await db.select().from(knowledgeBases).where(inArray(knowledgeBases.id, kbIds));
     if (!kbs.length) return { context: '', hits: [] };
 
-    // 先聚合各知识库是否有任何分块，避免对空库发无谓的查询向量请求
-    const nonEmptyCounts = await db
-        .select({ kbId: kbChunks.kbId, n: sql<number>`count(*)::int` })
-        .from(kbChunks)
-        .where(
-            inArray(
-                kbChunks.kbId,
-                kbs.map((k) => k.id),
-            ),
-        )
-        .groupBy(kbChunks.kbId);
-    const nonEmptyKbSet = new Set(nonEmptyCounts.filter((r) => r.n > 0).map((r) => r.kbId));
+    // 先探测各知识库是否有任何分块（LIMIT 1 走 kb_id 索引），避免对空库发无谓的查询向量请求；
+    // 不再用 count(*) groupBy 全量聚合，避免大知识库每次检索都扫描全部 chunk。
+    const probeResults = await Promise.all(
+        kbs.map(async (kb) => {
+            const [row] = await db.select({ id: kbChunks.id }).from(kbChunks).where(eq(kbChunks.kbId, kb.id)).limit(1);
+            return row ? kb.id : null;
+        }),
+    );
+    const nonEmptyKbSet = new Set(probeResults.filter((id): id is string => Boolean(id)));
     if (!nonEmptyKbSet.size) return { context: '', hits: [] };
 
     const providerRows = await db.select().from(providers);
@@ -259,7 +259,11 @@ export async function retrieveContext(kbIds: string[], query: string, topK = 5, 
                 const [vector = []] = await embedTexts(group.provider, group.model, [searchQuery], deadline);
                 queryVectors[index] = vector;
             } catch (e) {
-                console.warn(`[rag] 供应商「${group.provider.name}」(${group.model}) 生成查询向量失败，相关知识库降级为关键词检索:`, e);
+                logger.warn('rag.query_embedding_failed', {
+                    provider: group.provider.name,
+                    model: group.model,
+                    ...errorLogFields(e),
+                });
             }
         }
     };

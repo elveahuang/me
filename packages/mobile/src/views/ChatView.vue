@@ -14,7 +14,7 @@ import {
     type ChatMessage,
     type ConversationSummary,
 } from '@commons/contract';
-import { formatConversationMarkdown } from '@commons/markdown-export';
+import { formatConversationMarkdown, type ExportMessage } from '@commons/markdown-export';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
@@ -101,21 +101,26 @@ function mediaUrl(seg: Extract<ChatSegment, { kind: 'file' }>): string {
 
 const asText = (v: unknown) => (typeof v === 'string' ? v : '');
 
+/** UIMessage 的 part 字段在不同版本/来源间结构不稳，统一按 unknown 读取 */
+type LooseMessagePart = { type?: unknown; text?: unknown; reasoning?: unknown; url?: unknown; filename?: unknown; mediaType?: unknown; attachmentId?: unknown };
+
 const segmentsOf = (message: UIMessage): ChatSegment[] => {
     const out: ChatSegment[] = [];
-    for (const part of message.parts ?? []) {
-        if (part.type === 'text') {
-            const text = asText((part as any).text);
+    for (const rawPart of message.parts ?? []) {
+        const part = rawPart as unknown as LooseMessagePart;
+        const type = typeof part.type === 'string' ? part.type : '';
+        if (type === 'text') {
+            const text = asText(part.text);
             if (text.trim()) out.push({ kind: 'text', value: text });
-        } else if (part.type === 'reasoning') {
-            const rText = asText((part as any).reasoning) || asText((part as any).text);
+        } else if (type === 'reasoning') {
+            const rText = asText(part.reasoning) || asText(part.text);
             if (rText.trim()) {
                 out.push({ kind: 'reasoning', value: rText });
             }
-        } else if (part.type === 'file') {
-            // AI SDK 7 里图片也走 file part（靠 mediaType 区分），没有独立的 image 类型。
+        } else if (type === 'file') {
+            // AI SDK 7 里图片也走 file part（靠 mediaType 区分），没有独立 image 类型。
             // 此前不处理 file，只发附件的消息会渲染成空白。
-            const filePart = part as { url?: unknown; filename?: unknown; mediaType?: unknown; attachmentId?: unknown };
+            const filePart = part;
             const url = typeof filePart.url === 'string' ? filePart.url : '';
             if (!url) continue;
             const mediaType = typeof filePart.mediaType === 'string' ? filePart.mediaType : 'application/octet-stream';
@@ -135,7 +140,12 @@ const segmentsOf = (message: UIMessage): ChatSegment[] => {
 /** 提取本轮调用的工具名（去重），用于气泡顶部的工具标记 */
 const toolNamesOf = (message: UIMessage) =>
     [
-        ...new Set((message.parts ?? []).filter((p: any) => typeof p.type === 'string' && p.type.startsWith('tool-')).map((p: any) => String(p.type).slice(5))),
+        ...new Set(
+            (message.parts ?? [])
+                .map((part) => (part as unknown as LooseMessagePart).type)
+                .filter((type): type is string => typeof type === 'string' && type.startsWith('tool-'))
+                .map((type) => type.slice(5)),
+        ),
     ] as string[];
 
 // json-render 插件：把 Markdown 中的 ```json-render 代码块渲染成生成式 UI 组件
@@ -294,7 +304,12 @@ async function deleteConv(id: string, event: Event) {
     }
 }
 
-const contentRef = ref<any>(null);
+/** IonContent 实例（scrollToBottom 方法由 Ionic 组件提供） */
+interface IonContentHandle {
+    $el?: { scrollToBottom?: (duration?: number) => void };
+    scrollToBottom?: (duration?: number) => void;
+}
+const contentRef = ref<IonContentHandle | null>(null);
 const showScrollBottom = ref(false);
 const hasNewMessage = ref(false);
 const copiedId = ref<string | null>(null);
@@ -307,8 +322,8 @@ onUnmounted(() => {
     chat.value?.stop();
 });
 
-function onScroll(event: any) {
-    const detail = event.detail;
+function onScroll(event: Event) {
+    const detail = (event as CustomEvent<{ scrollTop?: unknown }>).detail;
     if (detail && typeof detail.scrollTop === 'number') {
         showScrollBottom.value = detail.scrollTop > 260;
         if (!showScrollBottom.value) {
@@ -318,9 +333,10 @@ function onScroll(event: any) {
 }
 
 function scrollToBottom() {
-    const el = contentRef.value?.$el || contentRef.value;
-    if (el?.scrollToBottom) {
-        el.scrollToBottom(300);
+    const handle = contentRef.value;
+    const scrollToBottomFn = handle?.$el?.scrollToBottom ?? handle?.scrollToBottom;
+    if (scrollToBottomFn) {
+        scrollToBottomFn.call(handle?.$el ?? handle, 300);
     }
     showScrollBottom.value = false;
     hasNewMessage.value = false;
@@ -343,9 +359,10 @@ function flashCopy(id: string, ok: boolean) {
 
 async function copyMessage(m: UIMessage) {
     const texts: string[] = [];
-    for (const p of m.parts ?? []) {
+    for (const rawPart of m.parts ?? []) {
+        const p = rawPart as unknown as LooseMessagePart;
         if (p.type === 'text') {
-            const text = asText((p as any).text);
+            const text = asText(p.text);
             if (text) texts.push(text);
         }
     }
@@ -511,7 +528,7 @@ async function attachFromDevice(source: 'file' | 'photo') {
         const file = picked[0];
         if (!file) return;
         attachUploading.value = true;
-        const created = (await uploadAttachment(file, 'chat')) as AttachmentRecord;
+        const created = await uploadAttachment(file, 'chat');
         pendingAttachments.value.push(created);
     } catch (e) {
         attachError.value = extractApiError(e, t('common.error'));
@@ -565,7 +582,14 @@ async function copyConversationMarkdown() {
         agentName: agentInfo.value?.name || t('chat.welcomeTitle'),
         model: agentInfo.value?.model || 'default',
         exportTime: formatDateTime(new Date().toISOString(), locale.value),
-        messages: chat.value.messages as any,
+        messages: chat.value.messages.map((message): ExportMessage => ({
+            id: message.id,
+            role: message.role,
+            parts: (message.parts ?? []).map((part) => {
+                const raw = part as unknown as Record<string, unknown>;
+                return { ...raw, type: typeof raw.type === 'string' ? raw.type : '' };
+            }),
+        })),
         labels: {
             doc: t('chat.exportDoc'),
             untitled: t('chat.exportUntitled'),

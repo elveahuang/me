@@ -8,6 +8,7 @@ import { getClientIp } from '../utils/client-ip';
 import { db } from '../utils/db';
 import { createApiError } from '../utils/errors';
 import { requireUser } from '../utils/guard';
+import { errorLogFields, logger } from '../utils/logger';
 import { getPaymentProvider, resolvePaymentProviderCode } from '../utils/payments';
 import { WechatPayProvider } from '../utils/payments/wechat';
 import { rateLimit } from '../utils/rate-limit';
@@ -91,7 +92,7 @@ export const billingRoutes: ApiRouteMap = {
                 .update(orders)
                 .set({ status: 'closed', closedAt: new Date(), updatedAt: new Date() })
                 .where(and(eq(orders.id, order.id), eq(orders.status, 'pending')));
-            console.error('[billing] 支付渠道下单失败:', error);
+            logger.error('billing.create_payment_failed', { orderNo: order.orderNo, provider: providerCode, ...errorLogFields(error) });
             throw createApiError({ statusCode: 502, statusMessage: '支付渠道暂时不可用，请稍后重试' });
         }
 
@@ -228,7 +229,7 @@ export const payNotifyRoutes: ApiRouteMap = {
             });
 
             if (!result.success) {
-                console.error('[wechat-pay] 回调验签失败:', JSON.stringify(result));
+                logger.error('wechat_pay.webhook_verify_failed', { result: JSON.stringify(result) });
                 return c.json({ code: 'FAIL', message: '验签失败' }, 500);
             }
 
@@ -238,15 +239,22 @@ export const payNotifyRoutes: ApiRouteMap = {
                 if (data?.out_trade_no) {
                     const [order] = await db.select({ amountCents: orders.amountCents }).from(orders).where(eq(orders.orderNo, data.out_trade_no));
                     if (!order) {
-                        console.error('[wechat-pay] 收到未知订单的支付通知:', data.out_trade_no, data.transaction_id);
+                        logger.error('wechat_pay.unknown_order_payment_notify', {
+                            orderNo: data.out_trade_no,
+                            transactionId: data.transaction_id,
+                        });
                         return c.json({ code: 'SUCCESS', message: '已忽略未知订单' });
                     }
                     if (typeof data.amount?.total !== 'number') {
-                        console.error('[wechat-pay] 回调缺少 amount.total，拒绝入账:', data.out_trade_no);
+                        logger.error('wechat_pay.notify_missing_amount', { orderNo: data.out_trade_no });
                         return c.json({ code: 'FAIL', message: '金额字段缺失' }, 500);
                     }
                     if (order.amountCents !== data.amount.total) {
-                        console.error('[wechat-pay] 回调金额不一致:', data.out_trade_no, data.amount.total, '!=', order.amountCents);
+                        logger.error('wechat_pay.notify_amount_mismatch', {
+                            orderNo: data.out_trade_no,
+                            notifiedTotal: data.amount.total,
+                            orderAmountCents: order.amountCents,
+                        });
                         return c.json({ code: 'FAIL', message: '金额不一致' }, 500);
                     }
                     await activateMembership(data.out_trade_no, data.transaction_id);
@@ -263,23 +271,27 @@ export const payNotifyRoutes: ApiRouteMap = {
                 if (data?.out_trade_no && data.refund_status === 'SUCCESS') {
                     const [order] = await db.select({ amountCents: orders.amountCents }).from(orders).where(eq(orders.orderNo, data.out_trade_no));
                     if (!order) {
-                        console.error('[wechat-pay] 收到未知订单的退款通知:', data.out_trade_no, data.out_refund_no);
+                        logger.error('wechat_pay.unknown_order_refund_notify', { orderNo: data.out_trade_no, refundNo: data.out_refund_no });
                         return c.json({ code: 'SUCCESS', message: '已忽略未知订单' });
                     }
                     if (typeof data.amount?.refund === 'number' && data.amount.refund > order.amountCents) {
-                        console.error('[wechat-pay] 退款回调金额异常:', data.out_trade_no, data.amount.refund, '>', order.amountCents);
+                        logger.error('wechat_pay.refund_notify_amount_out_of_range', {
+                            orderNo: data.out_trade_no,
+                            refundAmount: data.amount.refund,
+                            orderAmountCents: order.amountCents,
+                        });
                         return c.json({ code: 'FAIL', message: '退款金额异常' }, 500);
                     }
                     await finalizeRefundedOrder(data.out_trade_no, { refundNo: data.out_refund_no });
                 }
             } else if (result.eventType === 'REFUND.CLOSED') {
                 const data = result.decryptedData as { out_trade_no?: string; out_refund_no?: string } | undefined;
-                console.warn('[wechat-pay] 微信退款已关闭:', data?.out_trade_no, data?.out_refund_no);
+                logger.warn('wechat_pay.refund_closed', { orderNo: data?.out_trade_no, refundNo: data?.out_refund_no });
             }
 
             return c.json({ code: 'SUCCESS', message: '成功' });
         } catch (e) {
-            console.error('[wechat-pay] 回调处理异常:', e);
+            logger.error('wechat_pay.webhook_failed', errorLogFields(e));
             return c.json({ code: 'FAIL', message: '处理失败' }, 500);
         }
     },

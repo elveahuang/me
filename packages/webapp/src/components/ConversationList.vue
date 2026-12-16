@@ -72,6 +72,14 @@ function startRename(c: ConversationSummary) {
     editTitleOriginal = c.title;
 }
 
+/** 改名输入框挂载后自动获焦（@vue:mounted 传入 VNode） */
+function focusRenameInput(vnode: unknown) {
+    const el = (vnode as { el?: unknown } | null)?.el;
+    if (el && typeof el === 'object' && 'focus' in el && typeof (el as { focus?: unknown }).focus === 'function') {
+        (el as { focus: () => void }).focus();
+    }
+}
+
 /** 改名/删除失败的就地提示：侧栏常驻，靠 showTransient 的超时自动清除 */
 const { error: actionError, show: showActionError } = useTransientError();
 
@@ -140,7 +148,7 @@ async function removeConversation(id: string) {
                         class="app-input !px-2.5 !py-1.5 !text-xs"
                         @keyup.enter="saveRename(c.id)"
                         @blur="saveRename(c.id)"
-                        @vue:mounted="(vnode: any) => vnode.el.focus()"
+                        @vue:mounted="focusRenameInput"
                     />
                 </template>
                 <template v-else>

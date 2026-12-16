@@ -2,7 +2,8 @@ import { apiRouteMap } from './api-registry';
 import type { ApiMethod, ApiRouteHandler } from './utils/api-context';
 import { apiNotFoundResponse, executeApiHandler } from './utils/api-route';
 import { auth } from './utils/auth';
-import { preflightResponse } from './utils/cors';
+import { isAuthOriginAllowed, preflightResponse } from './utils/cors';
+import { createApiError } from './utils/errors';
 
 interface CompiledRoute {
     method: string;
@@ -87,7 +88,17 @@ export async function dispatchApiRequest(request: Request): Promise<Response> {
     if (match) return executeApiHandler(match.handler, request, match.params);
 
     if (isBetterAuthPath(pathname)) {
-        return executeApiHandler(async (c) => auth.handler(c.req.raw), request, {});
+        return executeApiHandler(
+            async (c) => {
+                const method = c.req.method.toUpperCase();
+                if ((method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') && !isAuthOriginAllowed(c.req.raw)) {
+                    throw createApiError({ statusCode: 403, statusMessage: '请求来源不受信任' });
+                }
+                return auth.handler(c.req.raw);
+            },
+            request,
+            {},
+        );
     }
 
     return executeApiHandler(async () => apiNotFoundResponse(pathname), request, {});

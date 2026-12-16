@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import { attachments } from '../db/schema';
 import { auth } from './auth';
 import { db } from './db';
+import { errorLogFields, logger } from './logger';
 import { getObject, resolveStoredStorageConfig } from './storage';
 
 const BODY_STALL_TIMEOUT_MS = 30_000;
@@ -17,8 +18,8 @@ function jsonError(statusCode: number, statusMessage: string): Response {
 /**
  * 附件下载代理（直接返回 Web Response 流）。
  *
- * h3 的 sendStream 走 node-mock-http 的 ServerResponse 会把流完整缓冲进内存；
- * 这里用 Readable.toWeb 直接桥接为 ReadableStream，保持下载流式与内存有界。
+ * 用 Readable.toWeb 直接桥接为 ReadableStream，保持下载流式与内存有界，
+ * 避免整文件先缓冲进内存再返回。
  */
 export async function streamAttachmentRaw(request: Request, id: string): Promise<Response> {
     try {
@@ -43,7 +44,7 @@ export async function streamAttachmentRaw(request: Request, id: string): Promise
         try {
             object = await getObject(config, row.objectKey);
         } catch (error) {
-            console.error('[attachments] 下载代理读取对象失败:', error);
+            logger.error('attachments.raw_read_failed', { attachmentId: row.id, ...errorLogFields(error) });
             return jsonError(502, '文件暂时无法读取，请稍后重试');
         }
 
@@ -56,16 +57,18 @@ export async function streamAttachmentRaw(request: Request, id: string): Promise
         if (object.ContentLength) headers.set('Content-Length', String(Number(object.ContentLength)));
         headers.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.filename)}`);
         headers.set('Cache-Control', 'private, max-age=300');
+        headers.set('X-Content-Type-Options', 'nosniff');
+        headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
 
         nodeBody.setTimeout?.(BODY_STALL_TIMEOUT_MS, () => {
-            console.error(`[attachments] 下载代理 ${row.id} 响应体停摆超时，中断本次下载`);
+            logger.error('attachments.raw_body_stalled', { attachmentId: row.id });
             nodeBody.destroy?.();
         });
 
         const webStream = Readable.toWeb(nodeBody as unknown as Readable) as ReadableStream<Uint8Array>;
         return new Response(webStream, { status: 200, headers });
     } catch (error) {
-        console.error('[attachments] 下载代理异常:', error);
+        logger.error('attachments.raw_proxy_failed', errorLogFields(error));
         return jsonError(500, '服务器内部错误');
     }
 }

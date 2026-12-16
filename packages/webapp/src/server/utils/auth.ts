@@ -1,11 +1,35 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, bearer } from 'better-auth/plugins';
+import crypto from 'node:crypto';
+import { buildOriginAllowList } from './cors';
 import { db } from './db';
+
+/**
+ * 会话签名密钥：生产环境必须由 BETTER_AUTH_SECRET 提供（env-guard 会拒绝启动）；
+ * 开发/测试环境缺失时生成进程级随机值，避免使用硬编码默认密钥。构建阶段可能不执行到此处，故保留兜底。
+ */
+function resolveAuthSecret(): string {
+    const fromEnv = process.env.BETTER_AUTH_SECRET?.trim();
+    if (fromEnv) return fromEnv;
+    if (process.env.NODE_ENV === 'production') {
+        throw new Error('BETTER_AUTH_SECRET is required in production');
+    }
+    return crypto.randomBytes(32).toString('hex');
+}
+
+/** 可选反代 IP/CIDR 白名单（逗号分隔，如 `10.0.0.0/8`）；配置后 Better Auth 会按 trustedProxies 从右向左剥离可信跳 */
+function trustedProxiesFromEnv(): string[] | undefined {
+    const list = (process.env.TRUSTED_PROXIES ?? '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+    return list.length ? list : undefined;
+}
 
 export const auth = betterAuth({
     database: drizzleAdapter(db, { provider: 'pg' }),
-    secret: process.env.BETTER_AUTH_SECRET || 'ee-platform-secret-build-fallback-key-32ch',
+    secret: resolveAuthSecret(),
     baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3000',
     trustedOrigins: trustedOrigins(),
     advanced: {
@@ -15,6 +39,11 @@ export const auth = betterAuth({
         // - 跨域访问由 trustedOrigins 与部署层反向代理控制
         disableOriginCheck: true,
         disableCSRFCheck: true,
+        ipAddress: {
+            // 反代透传头顺序：Cloudflare / Nginx 常见的真实 IP 头优先于 x-forwarded-for
+            ipAddressHeaders: ['cf-connecting-ip', 'x-real-ip', 'x-forwarded-for'],
+            trustedProxies: trustedProxiesFromEnv(),
+        },
     },
     emailAndPassword: {
         enabled: true,
@@ -33,24 +62,9 @@ export const auth = betterAuth({
 });
 
 /**
- * 受信来源：CORS_ORIGINS（逗号分隔）+ BETTER_AUTH_URL + 本地开发与原生壳默认地址。
- * 新增部署域名只需要配置环境变量，不必改代码。
+ * 受信来源：与 CORS 白名单共用 `buildOriginAllowList()`，避免 `CORS_ORIGINS=*` 在
+ * Better Auth 侧被原样信任、而在 CORS 侧被忽略造成两套口径。
  */
 function trustedOrigins(): string[] {
-    const fromEnv = (process.env.CORS_ORIGINS ?? '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-    const base = process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL.replace(/\/+$/, '')] : [];
-    return [
-        ...new Set([
-            ...fromEnv,
-            ...base,
-            'http://localhost:3000',
-            'http://localhost:4173',
-            'http://localhost:5173', // mobile dev server
-            'capacitor://localhost', // iOS 原生壳
-            'https://localhost', // Android 原生壳
-        ]),
-    ];
+    return buildOriginAllowList().allowList;
 }

@@ -1,3 +1,4 @@
+import { errorLogFields, logger } from './logger';
 import { getRedisClient } from './redis';
 
 /**
@@ -110,7 +111,7 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
 
         return { ok: true, retryAfterSec: 0 };
     } catch (err) {
-        console.warn(`[rate-limit] Redis 限流操作异常，自动降级内存限流:`, (err as Error)?.message);
+        logger.warn('rate_limit.redis_failed_degrade_memory', errorLogFields(err));
         return memoryRateLimit(key, limit, windowMs);
     }
 }

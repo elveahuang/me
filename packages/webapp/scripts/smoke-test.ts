@@ -52,7 +52,7 @@ async function runSmokeTests() {
     // 3. 测试系统提示词注入器
     console.log('\n3. 测试 System Prompt 变量替换');
     const { buildSystemPrompt } = await import('../src/server/utils/system-prompt');
-    const mockAgent: any = {
+    const mockAgent = {
         name: '测试智能体',
         systemPrompt: '你好 {{user_name}}，今天是 {{current_date}}。',
     };
@@ -174,8 +174,8 @@ async function runSmokeTests() {
         assert(Number(userCount?.count ?? 0) >= 0, 'User 表可正常查询');
         assert(Number(agentCount?.count ?? 0) >= 0, 'Agents 表可正常查询');
         assert(Number(planCount?.count ?? 0) >= 0, 'MembershipPlans 表可正常查询');
-    } catch (e: any) {
-        console.warn('  ⚠️ 数据库未运行或无法连接，跳过真实 DB 查询:', e?.message);
+    } catch (e: unknown) {
+        console.warn('  ⚠️ 数据库未运行或无法连接，跳过真实 DB 查询:', (e as Error)?.message);
     }
 
     // 9. 测试入参与内容归一化纯函数（LIKE 转义、参数夹逼、链接/时间/排序/标签归一）
@@ -195,8 +195,8 @@ async function runSmokeTests() {
         try {
             fn();
             return false;
-        } catch (e: any) {
-            return e?.statusCode === 400;
+        } catch (e: unknown) {
+            return (e as { statusCode?: number })?.statusCode === 400;
         }
     };
     assert(
@@ -253,6 +253,255 @@ async function runSmokeTests() {
         isoToDateInput('bad') === '' && isoToDateInput(null) === '' && /^\d{4}-\d{2}-\d{2}$/.test(isoToDateInput('2026-09-24T15:00:00.000Z')),
         'ISO 转日期输入：无效回退空串、有效输出 YYYY-MM-DD',
     );
+
+    // 11. 健康检查 HTTP 状态码与 ready/status 字段契约一致
+    console.log('\n11. 测试 /api/health 响应契约');
+    const { isHealthStatusConsistent } = await import('../../commons/src/contract/index');
+    const { dispatchApiRequest } = await import('../src/server/api-dispatcher');
+    const healthRes = await dispatchApiRequest(new Request('http://localhost/api/health'));
+    const healthBody = (await healthRes.json()) as {
+        status: 'healthy' | 'degraded' | 'unhealthy';
+        ready: boolean;
+        checks: Record<string, { status: 'up' | 'down' | 'degraded' | 'not_configured' }>;
+    };
+    assert(
+        isHealthStatusConsistent({ status: healthRes.status, body: healthBody }),
+        `健康检查 status/ready/HTTP 状态码一致（HTTP ${healthRes.status} / ${healthBody.status}）`,
+    );
+    assert(healthRes.headers.get('cache-control') === 'no-store', '健康检查响应禁止缓存');
+    const { probeHealth } = await import('../src/server/routes/public');
+    const slowProbe = await probeHealth(new Promise(() => {}), 20);
+    const fastProbe = await probeHealth(Promise.resolve(42), 100);
+    assert(!slowProbe.ok && fastProbe.ok && fastProbe.value === 42, '健康检查单项探测超时兜底：挂起依赖在超时后判失败，正常探测保留结果');
+
+    // 12. 单接口 Server Route 与领域路由表一致性 + routeHandlers 适配行为
+    console.log('\n12. 测试单接口路由表一致性与适配行为');
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join, resolve } = await import('node:path');
+    const { apiRouteMap } = await import('../src/server/api-registry');
+    const { apiHandlers, routeHandlers } = await import('../src/server/utils/api-route');
+    // 脚本由 tsx 从项目根或 webapp 目录执行，按 cwd 定位 src/routes/api 避免依赖 import.meta.url 解析方式
+    const apiRoutesDir = resolve(process.cwd(), 'src/routes/api');
+
+    function collectRouteFiles(dir: string, prefix = ''): string[] {
+        const out: string[] = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (entry.isDirectory()) out.push(...collectRouteFiles(join(dir, entry.name), rel));
+            else if (entry.name.endsWith('.ts')) out.push(rel.replace(/\.ts$/, ''));
+        }
+        return out;
+    }
+    const routeFiles = collectRouteFiles(apiRoutesDir);
+    const handlerPatterns = new Set<string>();
+    for (const key of Object.keys(apiRouteMap)) {
+        const sep = key.indexOf(' ');
+        if (sep <= 0) continue;
+        handlerPatterns.add(key.slice(sep + 1).replace(/:([A-Za-z0-9_]+)/g, '$$$1'));
+    }
+    const missingRouteFiles = [...handlerPatterns].filter((pattern) => !routeFiles.includes(pattern.replace(/^\/?api\//, '')));
+    assert(missingRouteFiles.length === 0, `每个领域路由键都有对应单接口 route 文件（缺失: ${missingRouteFiles.join(', ') || '无'}）`);
+
+    const extraRouteFiles: string[] = [];
+    for (const rel of routeFiles) {
+        if (rel === 'index' || rel === '$' || rel === 'auth' || rel === 'auth/$') continue;
+        const text = readFileSync(join(apiRoutesDir, `${rel}.ts`), 'utf8');
+        if (!text.includes('routeHandlers(')) continue;
+        const matched = /routeHandlers\([^,]+,\s*'([^']+)'\)/.exec(text);
+        if (!matched) {
+            extraRouteFiles.push(`${rel}（缺少 routeHandlers 路径绑定）`);
+            continue;
+        }
+        const pattern = matched[1]!.replace(/\$([A-Za-z0-9_]+)/g, ':$1');
+        const hasHandler = Object.keys(apiRouteMap).some((k) => {
+            const sep = k.indexOf(' ');
+            return sep > 0 && k.slice(sep + 1) === pattern;
+        });
+        if (!hasHandler) extraRouteFiles.push(`${rel}（路径无对应领域处理器: ${pattern}）`);
+    }
+    assert(extraRouteFiles.length === 0, `不存在无主或路径不一致的单接口 route 文件（异常: ${extraRouteFiles.join(', ') || '无'}）`);
+
+    const adapted = apiHandlers({
+        GET: () => Promise.resolve(new Response('ok', { status: 200 })),
+    });
+    const adaptedGet = await adapted.GET!({ request: new Request('http://localhost/api/any') });
+    const adaptedOptions = await adapted.OPTIONS!({ request: new Request('http://localhost/api/any', { method: 'OPTIONS' }) });
+    const adaptedUnknown = await adapted.ANY!({ request: new Request('http://localhost/api/any', { method: 'PATCH' }) });
+    assert(adaptedGet.status === 200, 'apiHandlers 正确包装已声明方法处理器');
+    assert(adaptedOptions.status === 204, 'apiHandlers 对 OPTIONS 返回 204 预检');
+    assert(adaptedUnknown.status === 404, 'apiHandlers 对未声明方法返回统一 404');
+
+    const specific = routeHandlers(
+        {
+            'GET /api/x/:id': () => Promise.resolve(new Response('a', { status: 200 })),
+            'POST /api/x/:id': () => Promise.resolve(new Response('b', { status: 200 })),
+        },
+        '/api/x/$id',
+    );
+    const routeGet = await specific.GET!({ request: new Request('http://localhost/api/x/1') });
+    const routePost = await specific.POST!({ request: new Request('http://localhost/api/x/1', { method: 'POST' }) });
+    assert(routeGet.status === 200 && routePost.status === 200, 'routeHandlers 按路径绑定领域方法并保留对应处理器');
+
+    // 13. 安全与输入解析边界（Origin 校验、文档解析、模板注入、向量字面量）
+    console.log('\n13. 测试安全与输入解析边界');
+    const { isAuthOriginAllowed, isAllowedOrigin } = await import('../src/server/utils/cors');
+    assert(isAuthOriginAllowed(new Request('http://localhost/api/auth/sign-in/email', { method: 'POST' })), '无 Origin 的移动端/非浏览器认证请求放行');
+    assert(
+        isAuthOriginAllowed(new Request('http://localhost/api/auth/sign-in/email', { method: 'POST', headers: { origin: 'http://localhost:5173' } })) &&
+            isAllowedOrigin('http://localhost:3000'),
+        '白名单内 Origin 的认证请求放行',
+    );
+    assert(
+        !isAuthOriginAllowed(new Request('http://localhost/api/auth/sign-in/email', { method: 'POST', headers: { origin: 'https://evil.example.com' } })),
+        '非白名单 Origin 的认证写请求被拒绝',
+    );
+
+    const blockedAuthRes = await dispatchApiRequest(
+        new Request('http://localhost/api/auth/sign-in/email', {
+            method: 'POST',
+            headers: { origin: 'https://evil.example.com', 'content-type': 'application/json' },
+            body: JSON.stringify({ email: 'a@b.c', password: 'whatever' }),
+        }),
+    );
+    assert(blockedAuthRes.status === 403, '进程内分发器同样拦截非白名单 Origin 的认证写请求');
+
+    const okAuthRes = await dispatchApiRequest(
+        new Request('http://localhost/api/auth/sign-in/email', {
+            method: 'POST',
+            headers: { origin: 'http://localhost:5173', 'content-type': 'application/json' },
+            body: JSON.stringify({ email: 'a@b.c', password: 'whatever' }),
+        }),
+    );
+    assert(okAuthRes.status !== 403, '白名单 Origin 的认证写请求不被 Origin 校验拦截');
+
+    const { extractDocumentText } = await import('../src/server/utils/document-parser');
+    const htmlParsed = extractDocumentText(Buffer.from('<p>A&#99999999;B&#x110000;C</p>', 'utf8'), { filename: 'x.html', mimeType: 'text/html' });
+    assert(htmlParsed.text === 'ABC', 'HTML 越界/代理区数字实体被安全丢弃而不抛 RangeError');
+    let binaryRejected = false;
+    try {
+        extractDocumentText(Buffer.from([0x41, 0x00, 0x42]), { filename: 'bin.txt', mimeType: 'text/plain' });
+    } catch (e: unknown) {
+        binaryRejected = (e as { statusCode?: number })?.statusCode === 400;
+    }
+    assert(binaryRejected, '含 NUL 字节的伪文本文件被 400 拒绝');
+    let badPdfRejected = false;
+    try {
+        extractDocumentText(Buffer.from('not a pdf', 'latin1'), { filename: 'bad.pdf', mimeType: 'application/pdf' });
+    } catch (e: unknown) {
+        badPdfRejected = (e as { statusCode?: number })?.statusCode === 400;
+    }
+    assert(badPdfRejected, '非法 PDF 文件头被 400 拒绝');
+
+    const { fillTemplate } = await import('../src/server/utils/tools');
+    const filledJson = fillTemplate('{"q":"{{q}}","n":{{n}}}', { q: 'a", "injected": true, "z": "', n: 3 });
+    const parsedJson = JSON.parse(filledJson) as { q: string; n: number; injected?: boolean };
+    assert(
+        parsedJson.q === 'a", "injected": true, "z": "' && parsedJson.n === 3 && parsedJson.injected === undefined,
+        'HTTP 工具 JSON 模板替换不会注入额外字段',
+    );
+    const { fillAndPinOrigin, isPrivateAddress } = await import('../src/server/utils/outbound');
+    assert(
+        isPrivateAddress('127.0.0.1') &&
+            isPrivateAddress('10.1.2.3') &&
+            isPrivateAddress('::1') &&
+            isPrivateAddress('fe80::1') &&
+            isPrivateAddress('fd00::1') &&
+            !isPrivateAddress('8.8.8.8') &&
+            !isPrivateAddress('2001:4860:4860::8888'),
+        'SSRF 私网判断覆盖 IPv4 回环/内网与 IPv6 回环/链路本地/唯一本地及公网反例',
+    );
+    assert(
+        isPrivateAddress('::ffff:127.0.0.1') &&
+            isPrivateAddress('::ffff:7f00:1') &&
+            isPrivateAddress('0:0:0:0:0:ffff:7f00:1') &&
+            isPrivateAddress('64:ff9b::7f00:1') &&
+            isPrivateAddress('2002:7f00:1::') &&
+            isPrivateAddress('::7f00:1'),
+        'SSRF 私网判断识别 IPv4 映射/兼容/NAT64/6to4 的十六进制与二进制 IP 段变体',
+    );
+    const normalFilled = fillAndPinOrigin('https://api.example.com/{{path}}', { path: 'v1/items' });
+    assert(normalFilled === 'https://api.example.com/v1/items', '工具 URL 模板正常路径参数可填充');
+    let originChangedRejected = false;
+    try {
+        fillAndPinOrigin('https://{{host}}/v1/items', { host: 'evil.com' });
+    } catch (e: unknown) {
+        originChangedRejected = (e as { statusCode?: number })?.statusCode === 400;
+    }
+    assert(originChangedRejected, '工具 URL 模板参数位于主机段时被拒绝（origin 已锁定）');
+    const { toPgVectorLiteral } = await import('../src/server/utils/embedding');
+    assert(toPgVectorLiteral([1, NaN, Infinity, -Infinity]) === '[1,0,0,0]', '向量字面量将 NaN/Infinity 归一为 0');
+
+    // 14. 配置归一化、上传校验契约与结构化日志字段
+    console.log('\n14. 测试配置归一化、上传校验与日志字段');
+    const { buildOriginAllowList } = await import('../src/server/utils/cors');
+    const allow = buildOriginAllowList({ CORS_ORIGINS: 'https://app.example.com/, *, https://app.example.com', BETTER_AUTH_URL: 'https://api.example.com/' });
+    assert(
+        !allow.allowList.includes('*') &&
+            allow.wildcardConfigured &&
+            allow.allowList.includes('https://app.example.com') &&
+            allow.allowList.includes('https://api.example.com') &&
+            !allow.allowList.includes('https://app.example.com/'),
+        'Origin 白名单剔除通配符、去尾斜杠并去重，且记录 wildcardConfigured 告警标记',
+    );
+
+    const { validateAttachmentFile, isAttachmentMimeAllowed } = await import('../../commons/src/contract/index');
+    assert(
+        validateAttachmentFile({ name: '', size: 1, type: 'text/plain' }, 10) === 'nameRequired' &&
+            validateAttachmentFile({ name: 'a.txt', size: 0, type: 'text/plain' }, 10) === 'fileEmpty' &&
+            validateAttachmentFile({ name: 'a.txt', size: 10 * 1024 * 1024 + 1, type: 'text/plain' }, 10) === 'fileTooLarge' &&
+            validateAttachmentFile({ name: 'a.txt', size: 10 * 1024 * 1024, type: 'text/plain' }, 10) === null,
+        '附件本地校验按服务端 maxFileSizeMb 边界判定（空名/空文件/超限）',
+    );
+    assert(
+        isAttachmentMimeAllowed([], 'application/pdf') &&
+            isAttachmentMimeAllowed(['*/*'], 'application/pdf') &&
+            isAttachmentMimeAllowed(['image/*'], 'IMAGE/PNG') &&
+            isAttachmentMimeAllowed([' application/pdf ', 'image/*'], 'application/pdf') &&
+            !isAttachmentMimeAllowed(['image/*'], 'application/pdf') &&
+            validateAttachmentFile({ name: 'a.pdf', size: 10, type: 'application/pdf' }, 10, ['image/*']) === 'mimeTypeNotAllowed',
+        'MIME 白名单匹配支持通配符/大小写/裁剪，并在本地校验返回 mimeTypeNotAllowed',
+    );
+
+    const { isMimeAllowed } = await import('../src/server/utils/storage');
+    assert(
+        isMimeAllowed({ allowedMimeTypes: ['image/*'] }, 'image/webp') &&
+            isMimeAllowed({ allowedMimeTypes: [] }, 'text/plain') &&
+            isMimeAllowed({ allowedMimeTypes: ['*'] }, 'text/plain') &&
+            !isMimeAllowed({ allowedMimeTypes: ['image/*'] }, 'text/plain') &&
+            !isMimeAllowed({ allowedMimeTypes: ['application/pdf'] }, 'text/plain'),
+        '服务端 isMimeAllowed 与前端契约规则一致',
+    );
+
+    const { errorLogFields, logger } = await import('../src/server/utils/logger');
+    const errFields = errorLogFields(new Error('boom'));
+    assert(
+        errFields.errorName === 'Error' && errFields.errorMessage === 'boom' && typeof logger.warn === 'function',
+        '结构化日志错误字段可序列化且 logger 导出完整',
+    );
+
+    // 15. 迁移快照完整性：journal 每个迁移都要有对应 snapshot，且最新快照链与当前 schema 无差异
+    console.log('\n15. 测试数据库迁移快照完整性');
+    const { existsSync } = await import('node:fs');
+    const migrationDir = resolve(process.cwd(), 'src/server/db/migrations');
+    const journal = JSON.parse(readFileSync(resolve(migrationDir, 'meta/_journal.json'), 'utf8')) as {
+        entries: { idx: number; tag: string }[];
+    };
+    const missingSnapshots = journal.entries.filter((entry) => {
+        const prefix = entry.tag.split('_')[0];
+        return !existsSync(resolve(migrationDir, 'meta', `${prefix}_snapshot.json`));
+    });
+    assert(missingSnapshots.length === 0, `journal 中每个迁移都有对应 snapshot 文件（缺失: ${missingSnapshots.map((e) => e.tag).join(', ') || '无'}）`);
+    const latestEntry = journal.entries[journal.entries.length - 1];
+    const latestPrefix = latestEntry ? latestEntry.tag.split('_')[0] : '';
+    const latestSnapshotPath = resolve(migrationDir, 'meta', `${latestPrefix}_snapshot.json`);
+    if (existsSync(latestSnapshotPath)) {
+        const { generateDrizzleJson, generateMigration } = await import('drizzle-kit/api');
+        const currentSchema = await import('../src/server/db/schema');
+        const prevSnapshot = JSON.parse(readFileSync(latestSnapshotPath, 'utf8')) as { id: string };
+        const currentSnapshot = generateDrizzleJson(currentSchema as unknown as Record<string, unknown>, prevSnapshot.id);
+        const pendingStatements = await generateMigration(prevSnapshot as never, currentSnapshot as never);
+        assert(pendingStatements.length === 0, `最新迁移快照与当前 schema.ts 无待生成变更（实际 ${pendingStatements.length} 条）`);
+    }
 
     console.log(`\n========================================`);
     console.log(`🏁 冒烟测试完成: 通过 ${passed} 项，失败 ${failed} 项`);

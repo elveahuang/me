@@ -1,13 +1,21 @@
-import { and, asc, count, eq, sql } from 'drizzle-orm';
-import type { Provider } from '../../db/schema';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { kbChunks, kbDocuments, knowledgeBases, providers } from '../../db/schema';
 import type { ApiRouteMap } from '../../utils/api-context';
 import { assertContentLen } from '../../utils/content-ops';
 import { db } from '../../utils/db';
 import { extractDocumentText } from '../../utils/document-parser';
-import { chunkText, embedTexts, INDEX_EMBED_BUDGET_MS, retrieveContext, toPgVectorLiteral } from '../../utils/embedding';
+import { chunkText, retrieveContext } from '../../utils/embedding';
 import { createApiError } from '../../utils/errors';
 import { requireAdmin } from '../../utils/guard';
+import { getJob } from '../../utils/jobs';
+import {
+    EMBED_BATCH_SIZE,
+    enqueueEmbedDocumentJob,
+    enqueueReindexJob,
+    registerKnowledgeJobHandlers,
+    resolveKbEmbeddingProvider,
+    runKbReindex,
+} from '../../utils/knowledge-jobs';
 import { assertProviderExists } from '../../utils/providers';
 import { intParam } from '../../utils/query';
 import { readCappedMultipart, readOptionalJsonBody } from '../../utils/request-body';
@@ -15,60 +23,10 @@ import { readCappedMultipart, readOptionalJsonBody } from '../../utils/request-b
 const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
 const MAX_REQUEST_BYTES = 2 * MAX_DOCUMENT_BYTES + 64 * 1024;
 const DOCUMENT_TITLE_MAX = 200;
-const EMBED_BATCH_SIZE = 16;
 const INSERT_BATCH_SIZE = 200;
-const SCAN_PAGE_SIZE = 200;
 
-async function writeEmbeddings(rows: { id: string; embedding: number[] }[]) {
-    const valid = rows.filter((r) => r.embedding.length > 0);
-    if (!valid.length) return;
-    await db.execute(sql`
-        update ${kbChunks} as t
-        set embedding = v.embedding
-        from (values ${sql.join(
-            valid.map((r) => sql`(${r.id}::text, ${toPgVectorLiteral(r.embedding)}::vector)`),
-            sql`, `,
-        )}) as v(id, embedding)
-        where t.id = v.id
-    `);
-}
-
-async function embedDocumentChunks(docId: string, kbId: string, model: string, provider: Provider, chunks: { id: string; content: string }[]) {
-    const embedDeadline = AbortSignal.timeout(INDEX_EMBED_BUDGET_MS);
-    try {
-        for (let i = 0; i < chunks.length; i += EMBED_BATCH_SIZE) {
-            if (embedDeadline.aborted) {
-                console.warn(`[documents] 嵌入总预算（${INDEX_EMBED_BUDGET_MS}ms）用尽（doc=${docId}），offset=${i} 之后分块保持 Bigram 检索可用`);
-                break;
-            }
-            const batch = chunks.slice(i, i + EMBED_BATCH_SIZE);
-            try {
-                const batchVectors = await embedTexts(
-                    provider,
-                    model,
-                    batch.map((b) => b.content),
-                    embedDeadline,
-                );
-                await writeEmbeddings(
-                    batch.map((item, j) => ({
-                        id: item.id,
-                        embedding: batchVectors[j] ?? [],
-                    })),
-                );
-            } catch (error) {
-                console.warn(`[documents] 批次向量生成失败（kb=${kbId}, doc=${docId}, offset=${i}），降级保留 Bigram 索引:`, error);
-            }
-        }
-        await db.update(kbDocuments).set({ status: 'ready' }).where(eq(kbDocuments.id, docId));
-    } catch (error) {
-        console.error(`[documents] 后台向量索引异常（doc=${docId}）:`, error);
-        await db
-            .update(kbDocuments)
-            .set({ status: 'failed' })
-            .where(eq(kbDocuments.id, docId))
-            .catch(() => {});
-    }
-}
+// 模块加载即注册后台任务处理器，确保 HTTP 入队后的进程内 drain 与启动恢复都能找到处理器
+registerKnowledgeJobHandlers();
 
 export const adminKnowledgeBaseRoutes: ApiRouteMap = {
     'GET /api/admin/knowledge-bases': async (c) => {
@@ -208,15 +166,7 @@ export const adminKnowledgeBaseRoutes: ApiRouteMap = {
             throw createApiError({ statusCode: 400, statusMessage: '文档内容为空' });
         }
 
-        let provider: Provider | undefined;
-        if (kb.embeddingProviderId) {
-            [provider] = await db.select().from(providers).where(eq(providers.id, kb.embeddingProviderId));
-        }
-        if (!provider) {
-            const rows = await db.select().from(providers).where(eq(providers.enabled, true));
-            provider = rows.find((p) => p.isDefault) ?? rows[0];
-        }
-
+        const provider = await resolveKbEmbeddingProvider(kb);
         const chunkTexts = chunkText(content);
         const chunkEntries = chunkTexts.map((chunkContent) => ({ id: crypto.randomUUID(), content: chunkContent }));
         const providerName = provider?.apiKey ? provider.name : '离线 Bigram 索引';
@@ -247,21 +197,26 @@ export const adminKnowledgeBaseRoutes: ApiRouteMap = {
             }
         });
 
+        let jobId: string | null = null;
         if (provider?.apiKey) {
             if (useAsync) {
-                void embedDocumentChunks(docId, kbId, kb.embeddingModel, provider, chunkEntries);
+                // 异步入队：HTTP 只返回任务标识，worker 在无请求上下文的持久任务中执行
+                jobId = await enqueueEmbedDocumentJob(kbId, docId);
             } else {
+                // 小文档同步嵌入（仍走同一条嵌入实现，不额外开请求上下文）
+                const { embedDocumentChunks } = await import('../../utils/knowledge-jobs');
                 await embedDocumentChunks(docId, kbId, kb.embeddingModel, provider, chunkEntries);
             }
         }
 
         const [row] = await db.select().from(kbDocuments).where(eq(kbDocuments.id, docId));
-        return c.json({ ...row, format, provider: providerName }, useAsync ? 202 : 200);
+        return c.json({ ...row, format, provider: providerName, jobId }, useAsync ? 202 : 200);
     },
     'DELETE /api/admin/knowledge-bases/:kbId/documents/:documentId': async (c) => {
         await requireAdmin(c);
         const kbId = c.req.param('kbId');
         const documentId = c.req.param('documentId');
+        // kbId 必须进入 WHERE：只在删除后校验返回行的 kbId 会在跨知识库请求时先真实删掉文档再报 404
         const deleted = await db
             .delete(kbDocuments)
             .where(and(eq(kbDocuments.id, documentId), eq(kbDocuments.kbId, kbId)))
@@ -275,89 +230,65 @@ export const adminKnowledgeBaseRoutes: ApiRouteMap = {
 
         const [kb] = await db.select().from(knowledgeBases).where(eq(knowledgeBases.id, kbId));
         if (!kb) throw createApiError({ statusCode: 404, statusMessage: '知识库不存在' });
-
-        let provider: Provider | undefined;
-        if (kb.embeddingProviderId) {
-            [provider] = await db.select().from(providers).where(eq(providers.id, kb.embeddingProviderId));
-        }
-        if (!provider) {
-            const rows = await db.select().from(providers).where(eq(providers.enabled, true));
-            provider = rows.find((p) => p.isDefault) ?? rows[0];
-        }
+        const provider = await resolveKbEmbeddingProvider(kb);
         if (!provider) {
             throw createApiError({ statusCode: 400, statusMessage: '没有可用的嵌入供应商，请先在「模型供应商」中配置' });
         }
 
-        const [totalRow] = await db.select({ n: count() }).from(kbChunks).where(eq(kbChunks.kbId, kbId));
-        const total = Number(totalRow?.n ?? 0);
-
-        let updated = 0;
-        let failed = 0;
-        let lastError: string | null = null;
-        const embedDeadline = AbortSignal.timeout(INDEX_EMBED_BUDGET_MS);
-        let outOfBudget = false;
-        let cursor: { createdAt: string; id: string } | null = null;
-
-        while (!outOfBudget) {
-            const conditions = [eq(kbChunks.kbId, kbId)];
-            if (cursor) conditions.push(sql`(${kbChunks.createdAt}, ${kbChunks.id}) > (${cursor.createdAt}::timestamptz, ${cursor.id}::text)`);
-
-            const page = await db
-                .select({ id: kbChunks.id, content: kbChunks.content, createdAt: kbChunks.createdAt })
-                .from(kbChunks)
-                .where(and(...conditions))
-                .orderBy(asc(kbChunks.createdAt), asc(kbChunks.id))
-                .limit(SCAN_PAGE_SIZE);
-            if (!page.length) break;
-            const last = page[page.length - 1]!;
-            cursor = { createdAt: last.createdAt.toISOString(), id: last.id };
-
-            for (let i = 0; i < page.length; i += EMBED_BATCH_SIZE) {
-                if (embedDeadline.aborted) {
-                    outOfBudget = true;
-                    break;
-                }
-                const batch = page.slice(i, i + EMBED_BATCH_SIZE);
-                try {
-                    const vectors = await embedTexts(
-                        provider,
-                        kb.embeddingModel,
-                        batch.map((chunk) => chunk.content),
-                        embedDeadline,
-                    );
-                    const rows: { id: string; embedding: number[] }[] = [];
-                    for (let j = 0; j < batch.length; j++) {
-                        const vector = vectors[j];
-                        if (!vector?.length) {
-                            failed++;
-                            continue;
-                        }
-                        rows.push({ id: batch[j]!.id, embedding: vector });
-                    }
-                    await writeEmbeddings(rows);
-                    updated += rows.length;
-                } catch (error) {
-                    console.error(`[reindex] 批次失败（kb=${kbId} after=${batch[batch.length - 1]?.id}）:`, error);
-                    failed += batch.length;
-                    lastError = error instanceof Error ? error.message : String(error);
-                }
-            }
-
-            if (outOfBudget || page.length < SCAN_PAGE_SIZE) break;
+        // 同步模式（小库/运维手动指定 sync=1）仍等待完成；默认异步入队，避免长任务阻塞 HTTP
+        if (c.req.query('sync') === '1') {
+            const result = await runKbReindex(kb);
+            return c.json({
+                ok: result.ok,
+                knowledgeBase: { id: kb.id, name: kb.name, embeddingModel: kb.embeddingModel, provider: result.providerName },
+                total: result.total,
+                updated: result.updated,
+                failed: result.failed,
+                lastError: result.lastError,
+            });
         }
 
-        if (outOfBudget) {
-            failed += Math.max(0, total - updated - failed);
-            lastError = `嵌入总预算（${INDEX_EMBED_BUDGET_MS}ms）用尽，本次只处理完 ${updated} 个分块`;
+        const jobId = await enqueueReindexJob(kbId);
+        const job = await getJob(jobId);
+        return c.json(
+            {
+                ok: true,
+                async: true,
+                jobId,
+                status: job?.status ?? 'pending',
+                knowledgeBase: { id: kb.id, name: kb.name, embeddingModel: kb.embeddingModel, provider: provider.name },
+                total: 0,
+                updated: 0,
+                failed: 0,
+                lastError: null,
+            },
+            202,
+        );
+    },
+    'GET /api/admin/knowledge-bases/:kbId/reindex': async (c) => {
+        await requireAdmin(c);
+        const kbId = c.req.param('kbId');
+        const jobId = c.req.query('jobId') ?? '';
+        if (!jobId) return c.json({ ok: true, status: 'idle', jobId: null });
+        const job = await getJob(jobId);
+        // 同时按 jobId 与知识库归属校验：避免借其他知识库的 jobId 查询到无关任务状态
+        if (!job || job.type !== 'kb:reindex' || String(job.payload?.kbId ?? '') !== kbId) {
+            return c.json({ ok: false, status: 'not_found', jobId }, 404);
         }
-
+        const result = (job.result ?? {}) as { ok?: boolean; providerName?: string; total?: number; updated?: number; failed?: number };
+        const succeeded = job.status === 'succeeded';
+        const resultOk = succeeded && (result.ok ?? true);
         return c.json({
-            ok: failed === 0,
-            knowledgeBase: { id: kb.id, name: kb.name, embeddingModel: kb.embeddingModel, provider: provider.name },
-            total,
-            updated,
-            failed,
-            lastError,
+            ok: resultOk,
+            status: job.status,
+            jobId: job.id,
+            attempts: job.attempts,
+            lastError: job.lastError,
+            knowledgeBase: { provider: result.providerName ?? '' },
+            total: result.total ?? 0,
+            updated: result.updated ?? 0,
+            failed: result.failed ?? 0,
+            updatedAt: job.updatedAt.toISOString(),
         });
     },
     'GET /api/admin/knowledge-bases/:kbId/search': async (c) => {

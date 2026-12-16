@@ -1,7 +1,65 @@
 import { runCloseStaleOrdersTask } from './tasks/orders/close-stale';
 import { closeDbClient } from './utils/db';
 import { auditEnv } from './utils/env-guard';
+import { drainJobs, recoverExpiredJobs } from './utils/jobs';
+import { registerKnowledgeJobHandlers } from './utils/knowledge-jobs';
+import { errorLogFields, logger } from './utils/logger';
+import { closeRedisClient } from './utils/redis';
 import { readSystemSettings, setCurrentSystemSettings, SYSTEM_SETTINGS_DEFAULTS } from './utils/system-settings';
+
+const SHUTDOWN_HOOKS_KEY = Symbol.for('me.shutdownHooks');
+const SHUTDOWN_SIGNALS_KEY = Symbol.for('me.shutdownSignalsInstalled');
+const SHUTDOWN_PROMISE_KEY = Symbol.for('me.shutdownPromise');
+
+interface ShutdownHook {
+    phase: 'http' | 'resource';
+    fn: () => Promise<void> | void;
+}
+
+function getShutdownHooks(): Map<string, ShutdownHook> {
+    const g = globalThis as unknown as Record<symbol, Map<string, ShutdownHook> | undefined>;
+    if (!g[SHUTDOWN_HOOKS_KEY]) g[SHUTDOWN_HOOKS_KEY] = new Map();
+    return g[SHUTDOWN_HOOKS_KEY];
+}
+
+export function registerShutdownHook(name: string, hook: ShutdownHook): void {
+    getShutdownHooks().set(name, hook);
+}
+
+/** 统一优雅关闭：先关闭 HTTP 入口并排空连接，再释放数据库/Redis 等资源 */
+export function runGracefulShutdown(signal: string): Promise<void> {
+    const g = globalThis as unknown as Record<symbol, Promise<void> | undefined>;
+    if (g[SHUTDOWN_PROMISE_KEY]) return g[SHUTDOWN_PROMISE_KEY];
+    const promise = (async () => {
+        const hooks = [...getShutdownHooks().entries()];
+        const httpHooks = hooks.filter(([, hook]) => hook.phase === 'http');
+        const resourceHooks = hooks.filter(([, hook]) => hook.phase === 'resource');
+        await Promise.allSettled(httpHooks.map(([, hook]) => Promise.resolve(hook.fn())));
+        await Promise.allSettled(
+            resourceHooks.map(async ([name, hook]) => {
+                try {
+                    await hook.fn();
+                } catch (error) {
+                    logger.warn('shutdown.hook_failed', { hook: name, signal, ...errorLogFields(error) });
+                }
+            }),
+        );
+    })();
+    g[SHUTDOWN_PROMISE_KEY] = promise;
+    return promise;
+}
+
+/** 全局只安装一次信号处理；serve.mjs 仅需通过 registerShutdownHook 注册 HTTP 关闭 */
+export function installShutdownSignalHandlers(): void {
+    const g = globalThis as unknown as Record<symbol, boolean | undefined>;
+    if (g[SHUTDOWN_SIGNALS_KEY]) return;
+    g[SHUTDOWN_SIGNALS_KEY] = true;
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+        process.once(signal, () => {
+            void runGracefulShutdown(signal).finally(() => process.exit(0));
+        });
+    }
+}
 
 const BOOTSTRAPPED_KEY = '__ME_SERVER_BOOTSTRAPPED__';
 const IGNORABLE_CODES = new Set(['EPIPE', 'ECONNRESET', 'ERR_STREAM_PREMATURE_CLOSE', 'ERR_HTTP_HEADERS_SENT', 'ABORT_ERR', 'ERR_STREAM_DESTROYED']);
@@ -34,7 +92,7 @@ export async function ensureSystemSettingsLoaded(): Promise<void> {
                 settingsLoaded = true;
             })
             .catch((error) => {
-                console.warn('[site-settings] 载入系统设置失败，回退静态默认值', error);
+                logger.warn('settings.load_failed', errorLogFields(error));
             })
             .finally(() => {
                 settingsPromise = null;
@@ -51,53 +109,62 @@ export function resetSystemSettingsLoadState() {
 function runEnvGuard() {
     const isProduction = process.env.NODE_ENV === 'production';
     const { problems, warnings } = auditEnv(process.env);
-    for (const warning of warnings) console.warn(`[env-guard] ${warning}`);
+    for (const warning of warnings) logger.warn('env_guard.warning', { warning });
     if (!problems.length) {
         if (isProduction && process.env.MOCK_PAY_ENABLED === 'true') {
-            console.warn('[env-guard] 生产环境已开启 MOCK_PAY_ENABLED，模拟支付会绕过真实收款，请确认这是有意行为');
+            logger.warn('env_guard.mock_pay_enabled_in_production');
         }
         return;
     }
-    const message = `环境变量校验未通过：\n- ${problems.join('\n- ')}`;
     if (isProduction) {
-        console.error(message);
+        logger.error('env_guard.failed', { problems });
         throw new Error('Insecure environment configuration, refusing to start in production');
     }
-    console.warn(`[env-guard] ${message}\n（开发环境仅告警，生产环境会拒绝启动）`);
+    logger.warn('env_guard.failed_dev_only', { problems });
 }
 
 function startProcessGuards() {
     process.on('uncaughtException', (err) => {
         if (isIgnorable(err)) {
-            console.warn('[uncaughtException] 连接已断开，已忽略:', (err as { code?: string }).code);
+            logger.warn('process.ignorable_uncaught_exception', { code: (err as { code?: string }).code });
             return;
         }
-        console.error('[uncaughtException] 未预期异常，进程即将退出:', err);
+        logger.error('process.uncaught_exception', errorLogFields(err));
         process.exit(1);
     });
     process.on('unhandledRejection', (reason) => {
         if (isIgnorable(reason)) {
-            console.warn('[unhandledRejection] 连接已断开，已忽略:', (reason as { code?: string }).code);
+            logger.warn('process.ignorable_unhandled_rejection', { code: (reason as { code?: string }).code });
             return;
         }
-        console.error('[unhandledRejection] 未处理的 Promise 拒绝，进程即将退出:', reason);
+        logger.error('process.unhandled_rejection', errorLogFields(reason));
         process.exit(1);
     });
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-        process.once(signal, () => {
-            void closeDbClient()
-                .catch((error) => console.warn('Fail to Close DataSource Pool:', (error as Error)?.message || error))
-                .finally(() => process.exit(0));
-        });
-    }
+    registerShutdownHook('db:close', {
+        phase: 'resource',
+        fn: () => closeDbClient(),
+    });
+    registerShutdownHook('redis:close', {
+        phase: 'resource',
+        fn: () => closeRedisClient(),
+    });
+    installShutdownSignalHandlers();
 }
 
 function startOrderCleanupSchedule() {
-    // 原 Nitro scheduledTasks 每 15 分钟触发一次；Node 进程存活期间定时执行，多实例幂等。
+    // 每 15 分钟关闭一次超时未支付订单；Node 进程存活期间定时执行，多实例幂等。
     const intervalMs = 15 * 60 * 1000;
     const timer = setInterval(() => {
-        void runCloseStaleOrdersTask().catch((error) => console.error('[tasks] orders:close-stale 执行失败:', error));
+        void runCloseStaleOrdersTask().catch((error) => logger.error('tasks.orders_close_stale_failed', errorLogFields(error)));
     }, intervalMs);
+    timer.unref?.();
+}
+
+function startJobWorkerSchedule() {
+    // 周期领取持久任务（支持重启恢复后的待处理任务与多实例竞争领取）
+    const timer = setInterval(() => {
+        void drainJobs().catch((error) => logger.error('jobs.periodic_drain_failed', errorLogFields(error)));
+    }, 30_000);
     timer.unref?.();
 }
 
@@ -105,9 +172,17 @@ export function runBootstrap() {
     const g = globalThis as unknown as Record<string, unknown>;
     if (g[BOOTSTRAPPED_KEY]) return;
     g[BOOTSTRAPPED_KEY] = true;
+    registerKnowledgeJobHandlers();
     runEnvGuard();
     startProcessGuards();
     void ensureSystemSettingsLoaded();
     startOrderCleanupSchedule();
+    startJobWorkerSchedule();
+    const recoveryTimer = setTimeout(() => {
+        void recoverExpiredJobs()
+            .then(() => drainJobs())
+            .catch(() => undefined);
+    }, 5000);
+    recoveryTimer.unref?.();
     void SYSTEM_SETTINGS_DEFAULTS;
 }

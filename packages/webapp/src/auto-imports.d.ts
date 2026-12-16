@@ -10,6 +10,7 @@ export {}
 declare global {
   const $fetch: typeof import('./lib/http').$fetch
   const EffectScope: typeof import('vue').EffectScope
+  const MAX_CHAT_ATTACHMENTS: typeof import('./composables/useChatAttachments').MAX_CHAT_ATTACHMENTS
   const NuxtLink: typeof import('./lib/router-compat').NuxtLink
   const authClient: typeof import('./utils/auth-client').authClient
   const computed: typeof import('vue').computed
@@ -67,6 +68,7 @@ declare global {
   const useAppLocale: typeof import('./composables/useAppLocale').useAppLocale
   const useAppState: typeof import('./lib/app-state').useAppState
   const useAttrs: typeof import('vue').useAttrs
+  const useChatAttachments: typeof import('./composables/useChatAttachments').useChatAttachments
   const useCloseDrawerOnWide: typeof import('./composables/useCloseDrawerOnWide').useCloseDrawerOnWide
   const useContentSearch: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch').useContentSearch
   const useCssModule: typeof import('vue').useCssModule
@@ -120,6 +122,7 @@ declare module 'vue' {
   interface ComponentCustomProperties {
     readonly $fetch: UnwrapRef<typeof import('./lib/http')['$fetch']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly MAX_CHAT_ATTACHMENTS: UnwrapRef<typeof import('./composables/useChatAttachments')['MAX_CHAT_ATTACHMENTS']>
     readonly authClient: UnwrapRef<typeof import('./utils/auth-client')['authClient']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly createApp: UnwrapRef<typeof import('vue')['createApp']>
@@ -176,6 +179,7 @@ declare module 'vue' {
     readonly useAppLocale: UnwrapRef<typeof import('./composables/useAppLocale')['useAppLocale']>
     readonly useAppState: UnwrapRef<typeof import('./lib/app-state')['useAppState']>
     readonly useAttrs: UnwrapRef<typeof import('vue')['useAttrs']>
+    readonly useChatAttachments: UnwrapRef<typeof import('./composables/useChatAttachments')['useChatAttachments']>
     readonly useCloseDrawerOnWide: UnwrapRef<typeof import('./composables/useCloseDrawerOnWide')['useCloseDrawerOnWide']>
     readonly useContentSearch: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch')['useContentSearch']>
     readonly useCssModule: UnwrapRef<typeof import('vue')['useCssModule']>

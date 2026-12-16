@@ -21,11 +21,13 @@
         "console:start": "pnpm run --filter @repo/console start",
         "console:i18n": "pnpm run --filter @repo/console i18n",
         "console:i18n:check": "pnpm run --filter @repo/console i18n:check",
-        "typecheck": "pnpm run --filter @repo/webapp typecheck && pnpm run --filter @repo/mobile typecheck && pnpm run --filter @repo/console typecheck",
-        "lint": "eslint packages/webapp/src packages/mobile/src packages/commons/src --ext .ts,.vue",
-        "test": "pnpm run --filter @repo/webapp test",
+        "prepare": "husky",
+        "typecheck": "pnpm run --filter @repo/commons typecheck && pnpm run --filter @repo/webapp typecheck && pnpm run --filter @repo/mobile typecheck && pnpm run --filter @repo/console typecheck",
+        "lint": "eslint packages/webapp/src packages/webapp/scripts packages/mobile/src packages/commons/src packages/console/src scripts --ext .ts,.vue",
         "format": "prettier --write './**/*.{ts,tsx,mts,js,jsx,cjs,mjs,vue,json,md}'",
-        "stylelint": "stylelint \"./**/*.css\" --fix"
+        "format:check": "prettier --check './**/*.{ts,tsx,mts,js,jsx,cjs,mjs,vue,json,md}'",
+        "stylelint": "stylelint \"./**/*.css\" --fix",
+        "test": "pnpm run --filter @repo/webapp test"
     },
     "devDependencies": {
         "@commitlint/cli": "^21.3.0",

@@ -18,10 +18,8 @@ export const SYSTEM_SETTINGS_DEFAULTS: SystemSettings = {
 };
 
 /**
- * 进程内当前设置：启动插件从数据库载入，管理端 PATCH 后同步刷新。
- * Nitro 对共享 runtimeConfig 做了 deepFreeze，无法原地改写，SSR 侧由
- * server/plugins/site-settings.ts 的 request 钩子把这里的值注入每个请求的
- * event 级配置克隆；本进程的接口直接读这里。
+ * 进程内当前设置：启动时由 bootstrap.ts 的 ensureSystemSettingsLoaded() 从数据库载入，
+ * 管理端 PATCH 后同步刷新；本进程的接口与 SSR 引导数据直接读这里。
  */
 let currentSettings: SystemSettings = { ...SYSTEM_SETTINGS_DEFAULTS };
 

@@ -53,28 +53,50 @@ const savingKb = ref(false);
 const fileRef = ref<HTMLInputElement | null>(null);
 const reindexing = ref(false);
 
-/** 重建向量索引：修复嵌入接口故障期间入库的空向量分块 */
+interface ReindexStatusResponse {
+    ok: boolean;
+    status: string;
+    jobId?: string | null;
+    updated?: number;
+    failed?: number;
+    total?: number;
+    lastError?: string | null;
+    knowledgeBase?: { provider?: string };
+}
+
+function reindexDoneText(res: ReindexStatusResponse): string {
+    return (
+        t('adminForm.kbReindexDone', {
+            updated: res.updated ?? 0,
+            total: res.total ?? 0,
+            failed: res.failed ?? 0,
+            provider: res.knowledgeBase?.provider || '-',
+        }) + (res.lastError ? t('adminForm.kbReindexReason', { reason: res.lastError.slice(0, 160) }) : '')
+    );
+}
+
+/** 重建向量索引：服务端默认异步入队（202），前端轮询任务状态直到完成或失败 */
 async function reindex(kb: KbItem) {
     if (reindexing.value) return;
     if (!confirm(t('adminForm.kbReindexConfirm', { name: kb.name, chunks: kb.chunkCount }))) return;
     reindexing.value = true;
     message.value = t('adminForm.kbReindexing');
     try {
-        const res = await $fetch<{
-            ok: boolean;
-            updated: number;
-            failed: number;
-            total: number;
-            lastError?: string | null;
-            knowledgeBase: { provider: string };
-        }>(`/api/admin/knowledge-bases/${encodeURIComponent(kb.id)}/reindex`, { method: 'POST' });
-        message.value =
-            t('adminForm.kbReindexDone', {
-                updated: res.updated,
-                total: res.total,
-                failed: res.failed,
-                provider: res.knowledgeBase.provider,
-            }) + (res.lastError ? t('adminForm.kbReindexReason', { reason: res.lastError.slice(0, 160) }) : '');
+        let state = await $fetch<ReindexStatusResponse>(`/api/admin/knowledge-bases/${encodeURIComponent(kb.id)}/reindex`, { method: 'POST' });
+        const deadline = Date.now() + 5 * 60 * 1000;
+        while (state.jobId && (state.status === 'pending' || state.status === 'running') && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            state = await $fetch<ReindexStatusResponse>(
+                `/api/admin/knowledge-bases/${encodeURIComponent(kb.id)}/reindex?jobId=${encodeURIComponent(state.jobId)}`,
+            );
+        }
+        if (state.status === 'failed') {
+            message.value = extractApiError({ statusMessage: state.lastError || '' }, t('adminForm.kbReindexFailed'));
+        } else if (state.status === 'pending' || state.status === 'running') {
+            message.value = t('adminForm.kbReindexing');
+        } else {
+            message.value = reindexDoneText(state);
+        }
     } catch (e) {
         message.value = extractApiError(e, t('adminForm.kbReindexFailed'));
     } finally {

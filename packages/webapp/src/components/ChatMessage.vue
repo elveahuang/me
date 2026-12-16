@@ -7,7 +7,7 @@ import { uiComponents } from '~/utils/json-ui';
 
 const { t } = useI18n();
 
-const props = defineProps<{ message: { id?: string; role: string; parts: any[] } }>();
+const props = defineProps<{ message: { id?: string; role: string; parts?: unknown[] } }>();
 
 const isUser = computed(() => props.message.role === 'user');
 const reasoningExpanded = ref(false);
@@ -26,16 +26,30 @@ type Segment =
 
 const asText = (v: unknown) => (typeof v === 'string' ? v : '');
 
+interface RawMessagePart {
+    type?: unknown;
+    text?: unknown;
+    reasoning?: unknown;
+    url?: unknown;
+    mediaType?: unknown;
+    filename?: unknown;
+    toolName?: unknown;
+    state?: unknown;
+}
+
 const segments = computed<Segment[]>(() => {
     const out: Segment[] = [];
-    for (const part of props.message.parts ?? []) {
-        if (part?.type === 'text') {
+    for (const rawPart of props.message.parts ?? []) {
+        if (!rawPart || typeof rawPart !== 'object') continue;
+        const part = rawPart as RawMessagePart;
+        const type = typeof part.type === 'string' ? part.type : '';
+        if (type === 'text') {
             const text = asText(part.text);
             if (text.trim()) out.push({ kind: 'text', value: text });
-        } else if (part?.type === 'reasoning') {
+        } else if (type === 'reasoning') {
             const text = asText(part.reasoning) || asText(part.text);
             if (text.trim()) out.push({ kind: 'reasoning', value: text });
-        } else if (part?.type === 'file' || part?.type === 'image') {
+        } else if (type === 'file' || type === 'image') {
             // 用户发送的附件：历史里存的是稳定地址（公开桶公网地址或站内下载路径）。
             // 此前不处理 file/image，附件消息会渲染成空白。
             const url = typeof part.url === 'string' ? part.url : '';
@@ -48,8 +62,8 @@ const segments = computed<Segment[]>(() => {
                 mediaType,
                 isImage: mediaType.startsWith('image/'),
             });
-        } else if (typeof part?.type === 'string' && part.type.startsWith('tool-')) {
-            const name = part.toolName || part.type.slice(5);
+        } else if (type.startsWith('tool-')) {
+            const name = typeof part.toolName === 'string' && part.toolName ? part.toolName : type.slice(5);
             const failed = part.state === 'output-error' || part.state === 'error';
             out.push({ kind: 'tool', value: failed ? t('chat.toolFailed', { name }) : name });
         }
@@ -59,8 +73,6 @@ const segments = computed<Segment[]>(() => {
 
 const toolNames = computed(() => [...new Set(segments.value.filter((s) => s.kind === 'tool').map((s) => s.value))]);
 const hasText = computed(() => segments.value.some((s) => s.kind === 'text'));
-/** 仅有附件、没有文字时也要渲染消息体与操作栏 */
-const fileSegments = computed(() => segments.value.filter((s): s is Extract<Segment, { kind: 'file' }> => s.kind === 'file'));
 
 const imagePreview = ref('');
 /**

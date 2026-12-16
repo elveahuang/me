@@ -6,11 +6,13 @@ import type { ApiRouteMap } from '../../utils/api-context';
 import { db } from '../../utils/db';
 import { createApiError } from '../../utils/errors';
 import { requireAdmin } from '../../utils/guard';
+import { errorLogFields, logger } from '../../utils/logger';
 import { intParam, likePattern } from '../../utils/query';
 import { readOptionalJsonBody } from '../../utils/request-body';
 import {
     buildPublicUrl,
     deleteObject,
+    deleteStorageObjectsByKeys,
     invalidateStorageConfigCache,
     MAX_FILE_SIZE_MB_LIMIT,
     normalizeStorageEndpoint,
@@ -186,21 +188,59 @@ export const adminInfraRoutes: ApiRouteMap = {
         const rawForce = c.req.query('force');
         const force = rawForce === '1' || rawForce === 'true';
 
-        await db.transaction(async (tx) => {
-            const [locked] = await tx.select().from(storageConfigs).where(eq(storageConfigs.id, id)).for('update');
-            if (!locked) throw createApiError({ statusCode: 404, statusMessage: '存储配置不存在' });
+        const [locked] = await db.select().from(storageConfigs).where(eq(storageConfigs.id, id));
+        if (!locked) throw createApiError({ statusCode: 404, statusMessage: '存储配置不存在' });
+        if (locked.isDefault) {
+            throw createApiError({ statusCode: 409, statusMessage: '默认存储不可删除，请先将其他配置设为默认' });
+        }
+        const used = await db.select({ id: attachments.id }).from(attachments).where(eq(attachments.storageConfigId, id)).limit(1);
+        if (used.length && !force) {
+            throw createApiError({ statusCode: 409, statusMessage: '该存储下仍有附件，请先清理附件或使用强制删除' });
+        }
 
-            const used = await tx.select({ id: attachments.id }).from(attachments).where(eq(attachments.storageConfigId, id)).limit(1);
-            if (used.length && !force) {
+        let purgedObjects = 0;
+        const purgeKeys = async (keys: string[]) => {
+            if (!keys.length) return;
+            const purged = await deleteStorageObjectsByKeys(locked, keys);
+            purgedObjects += purged.deletedCount;
+        };
+        if (force) {
+            // 只删除该存储配置下已登记的附件对象，再删除元数据与配置：
+            // 避免按 bucket/prefix 清空误删同桶其他配置的对象，也避免留下无法访问的孤儿对象
+            try {
+                const rows = await db.select({ objectKey: attachments.objectKey }).from(attachments).where(eq(attachments.storageConfigId, id));
+                await purgeKeys(rows.map((row) => row.objectKey));
+            } catch (error) {
+                logger.error('admin_storage.purge_objects_failed', { storageConfigId: id, ...errorLogFields(error) });
+                throw createApiError({ statusCode: 502, statusMessage: '清理对象存储数据失败，已中止删除配置' });
+            }
+        }
+
+        await db.transaction(async (tx) => {
+            const [current] = await tx.select().from(storageConfigs).where(eq(storageConfigs.id, id)).for('update');
+            if (!current) throw createApiError({ statusCode: 404, statusMessage: '存储配置不存在' });
+            // 事务内重查：预检查与事务之间可能有并发上传/登记，force 删除也不能漏删新登记的行，
+            // 非 force 则必须因为新出现的附件中止删除
+            const remaining = await tx
+                .select({ id: attachments.id, objectKey: attachments.objectKey })
+                .from(attachments)
+                .where(eq(attachments.storageConfigId, id));
+            if (remaining.length && !force) {
                 throw createApiError({ statusCode: 409, statusMessage: '该存储下仍有附件，请先清理附件或使用强制删除' });
             }
-            if (locked.isDefault) {
-                throw createApiError({ statusCode: 409, statusMessage: '默认存储不可删除，请先将其他配置设为默认' });
+            if (remaining.length) {
+                try {
+                    await purgeKeys(remaining.map((row) => row.objectKey));
+                } catch (error) {
+                    logger.error('admin_storage.purge_objects_race_failed', { storageConfigId: id, ...errorLogFields(error) });
+                    throw createApiError({ statusCode: 502, statusMessage: '清理对象存储数据失败，已中止删除配置' });
+                }
+                await tx.delete(attachments).where(eq(attachments.storageConfigId, id));
             }
             await tx.delete(storageConfigs).where(eq(storageConfigs.id, id));
         });
         invalidateStorageConfigCache();
-        return c.json({ ok: true });
+        return c.json({ ok: true, purgedObjects });
     },
     'POST /api/admin/storage/:id/test': async (c) => {
         await requireAdmin(c);
@@ -326,7 +366,7 @@ export const adminInfraRoutes: ApiRouteMap = {
             }
         } catch (error) {
             storageDeleted = false;
-            console.error('[admin/attachments] 存储侧删除失败:', error);
+            logger.error('admin_storage.attachment_storage_delete_failed', { attachmentId: id, ...errorLogFields(error) });
             const detail = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim();
             storageError = detail.slice(0, 200);
         }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Chat } from '@ai-sdk/vue';
 import { extractApiError, formatBytes, formatDateTime, isQuotaError } from '@commons/contract';
-import type { AgentDetail, AgentSummary, AttachmentRecord, AttachmentsResponse } from '@commons/contract';
-import { DefaultChatTransport, type FileUIPart, type UIMessage } from 'ai';
+import type { AgentDetail, AgentSummary } from '@commons/contract';
+import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useI18n } from 'vue-i18n';
-import { downloadMarkdownFile, formatConversationMarkdown } from '@commons/markdown-export';
+import { downloadMarkdownFile, formatConversationMarkdown, type ExportMessage } from '@commons/markdown-export';
+import { useChatAttachments } from '~/composables/useChatAttachments';
 
 /**
  * 对话主视窗：首页（`/`）与智能体对话页（`/chat/:agentId`）共用。
@@ -48,6 +49,29 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+const {
+    pendingAttachments,
+    attachPickerOpen,
+    attachPickerPanel,
+    attachOptions,
+    attachLoading,
+    attachError,
+    chatFileInput,
+    uploadingInChat,
+    resolveChatParts,
+    openAttachPicker,
+    pickAttachment,
+    removePending,
+    onChatFileChange,
+    clearPending,
+} = useChatAttachments();
+useDrawerFocus(
+    () => attachPickerOpen.value,
+    attachPickerPanel,
+    () => {
+        attachPickerOpen.value = false;
+    },
+);
 
 const agent = ref<AgentDetail | null>(props.initialAgent);
 const chat = shallowRef<Chat<UIMessage> | null>(null);
@@ -282,7 +306,7 @@ async function handleSubmit(overrideText?: string) {
          */
         if (chat.value !== current) return;
         input.value = '';
-        pendingAttachments.value = [];
+        clearPending();
         submitError.value = '';
         // AI SDK 的 sendMessage 支持 { text, files }：files 会作为 file part 进入消息
         current.sendMessage(files.length ? { text, files } : { text });
@@ -351,106 +375,6 @@ function fillPrompt(prompt: string) {
     input.value = prompt;
 }
 
-/* ---------------- 附件 ---------------- */
-
-/** 待发送的附件（发送成功后清空；失败时保留，避免用户重选） */
-const pendingAttachments = ref<AttachmentRecord[]>([]);
-const attachPickerOpen = ref(false);
-/** 附件弹层的键盘可达性：Esc 关、Tab 圈闭、滚动锁与焦点归还（与 AdminDrawer 同一套行为） */
-const attachPickerPanel = ref<HTMLElement | null>(null);
-useDrawerFocus(
-    () => attachPickerOpen.value,
-    attachPickerPanel,
-    () => {
-        attachPickerOpen.value = false;
-    },
-);
-const attachOptions = ref<AttachmentRecord[]>([]);
-const attachLoading = ref(false);
-const attachError = ref('');
-const chatFileInput = ref<HTMLInputElement | null>(null);
-const uploadingInChat = ref(false);
-
-/**
- * 把待发送附件解析成 AI SDK 的 FileUIPart。
- *
- * 必须走服务端的 chat-parts 接口而不能直接用附件列表里的 url：
- * 列表返回的是**预签名地址**（默认 1 小时过期），写进消息历史后就成了死链。
- * chat-parts 对私有桶返回稳定的站内路径，公开桶返回公共地址。
- */
-async function resolveChatParts(items: AttachmentRecord[]): Promise<FileUIPart[]> {
-    if (!items.length) return [];
-    try {
-        const res = await $fetch<{ parts: FileUIPart[] }>('/api/attachments/chat-parts', {
-            method: 'POST',
-            body: { ids: items.map((a) => a.id) },
-        });
-        if (res.parts?.length) return res.parts;
-    } catch {
-        // 接口异常时回退站内路径：虽不如服务端权威，但不会写入会过期的签名地址
-    }
-    return items.map((item) => ({
-        type: 'file' as const,
-        mediaType: item.mimeType || 'application/octet-stream',
-        filename: item.filename,
-        url: `/api/attachments/${encodeURIComponent(item.id)}/raw`,
-    }));
-}
-
-/** 打开附件选择器：拉取最近上传的附件供选择 */
-async function openAttachPicker() {
-    attachPickerOpen.value = true;
-    attachLoading.value = true;
-    attachError.value = '';
-    try {
-        const res = await $fetch<AttachmentsResponse>('/api/attachments', { query: { pageSize: 25 } });
-        attachOptions.value = res.attachments;
-    } catch (e) {
-        attachError.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        attachLoading.value = false;
-    }
-}
-
-function pickAttachment(item: AttachmentRecord) {
-    if (pendingAttachments.value.some((a) => a.id === item.id)) return;
-    if (pendingAttachments.value.length >= 5) {
-        attachError.value = t('chat.attachLimit');
-        return;
-    }
-    pendingAttachments.value.push(item);
-    attachPickerOpen.value = false;
-}
-
-function removePending(id: string) {
-    pendingAttachments.value = pendingAttachments.value.filter((a) => a.id !== id);
-}
-
-/** 在聊天里直接选本地文件上传（无需先去附件页） */
-async function onChatFileChange(event: Event) {
-    const el = event.target as HTMLInputElement;
-    const file = el.files?.[0];
-    el.value = '';
-    if (!file) return;
-    uploadingInChat.value = true;
-    attachError.value = '';
-    try {
-        const form = new FormData();
-        form.append('file', file);
-        form.append('category', 'chat');
-        const created = await $fetch<AttachmentRecord>('/api/attachments', { method: 'POST', body: form });
-        if (pendingAttachments.value.length >= 5) {
-            attachError.value = t('chat.attachLimit');
-        } else {
-            pendingAttachments.value.push(created);
-        }
-    } catch (e) {
-        attachError.value = extractApiError(e, t('common.error'));
-    } finally {
-        uploadingInChat.value = false;
-    }
-}
-
 /* ---------------- 智能体切换与导出 ---------------- */
 
 const agentPickerOpen = ref(false);
@@ -484,6 +408,18 @@ function selectAgent(id: string) {
     emit('update:agentId', id);
 }
 
+/** 把 AI SDK 的 UIMessage 映射成导出契约结构，避免把整组消息强转成 any */
+function toExportMessages(messages: UIMessage[]): ExportMessage[] {
+    return messages.map((message) => ({
+        id: message.id,
+        role: message.role,
+        parts: (message.parts ?? []).map((part) => {
+            const raw = part as unknown as Record<string, unknown>;
+            return { ...raw, type: typeof raw.type === 'string' ? raw.type : '' };
+        }),
+    }));
+}
+
 // 导出当前对话为 Markdown 文件
 function exportMarkdown() {
     const messages = chat.value?.messages ?? [];
@@ -498,7 +434,7 @@ function exportMarkdown() {
         agentName: agentName.value,
         model: agent.value?.model || 'default',
         exportTime: formatDateTime(new Date().toISOString(), locale.value),
-        messages: messages as any,
+        messages: toExportMessages(messages),
         labels: {
             doc: t('chat.exportDoc'),
             untitled: t('chat.exportUntitled'),

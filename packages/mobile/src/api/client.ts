@@ -111,11 +111,11 @@ export const authClient = createAuthClient({
     fetchOptions: {
         credentials: 'include',
         // bearer 插件会回传 set-auth-token，原生壳下持久化后即可脱离 cookie 使用
-        onSuccess: (ctx: any) => {
-            const token = ctx?.response?.headers?.get?.('set-auth-token');
+        onSuccess: (ctx) => {
+            const token = ctx.response.headers.get('set-auth-token');
             if (token) setToken(token);
         },
-        onRequest: (ctx: any) => {
+        onRequest: (ctx) => {
             const token = getToken();
             if (token) ctx.headers.set('Authorization', `Bearer ${token}`);
         },

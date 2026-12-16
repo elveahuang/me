@@ -16,23 +16,77 @@ import { createApiError as createError } from './errors';
  */
 
 function isPrivateIpv4(ip: string): boolean {
-    const [a, b] = ip.split('.').map(Number) as [number, number];
+    const parts = ip.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+    const [a, b, c] = parts as [number, number, number, number];
     if (a === 0 || a === 10 || a === 127) return true;
     if (a === 169 && b === 254) return true; // link-local / 云元数据
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
     if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 192 && b === 0 && c === 0) return true; // IETF 协议保留
+    if (a === 198 && (b === 18 || b === 19)) return true; // 基准测试网段
+    if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+    if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+    if (a >= 224) return true; // 组播与保留段（含 255.255.255.255）
     return false;
 }
 
+/** 把 IPv6 文本展开为 8 个 16 位分组；支持 `::` 省略与末尾内嵌点分 IPv4，非法返回 null */
+function expandIpv6Groups(value: string): number[] | null {
+    let input = value.trim().toLowerCase();
+    if (!input) return null;
+    // 末尾内嵌 IPv4（如 ::ffff:127.0.0.1）转成两个 16 位分组
+    const dottedTail = /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(input);
+    if (dottedTail) {
+        const octets = dottedTail[2]!.split('.').map(Number);
+        if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        const hi = ((octets[0]! << 8) | octets[1]!).toString(16);
+        const lo = ((octets[2]! << 8) | octets[3]!).toString(16);
+        input = `${dottedTail[1]}${hi}:${lo}`;
+    }
+    const halves = input.split('::');
+    if (halves.length > 2) return null;
+    const parse = (part: string): number[] | null => {
+        if (!part) return [];
+        const groups: number[] = [];
+        for (const segment of part.split(':')) {
+            if (!/^[0-9a-f]{1,4}$/.test(segment)) return null;
+            groups.push(Number.parseInt(segment, 16));
+        }
+        return groups;
+    };
+    const head = parse(halves[0] ?? '');
+    if (!head) return null;
+    if (halves.length === 1) return head.length === 8 ? head : null;
+    const tail = parse(halves[1] ?? '');
+    if (!tail) return null;
+    const missing = 8 - head.length - tail.length;
+    if (missing < 1) return null;
+    return [...head, ...new Array<number>(missing).fill(0), ...tail];
+}
+
+function embeddedIpv4Private(high: number, low: number): boolean {
+    const ip = `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
+    return isPrivateIpv4(ip);
+}
+
 function isPrivateIpv6(ip: string): boolean {
-    const value = ip.toLowerCase();
-    if (value === '::' || value === '::1') return true;
-    if (value.startsWith('fe80')) return true; // link-local
-    if (value.startsWith('fc') || value.startsWith('fd')) return true; // unique local
-    // IPv4-mapped ::ffff:a.b.c.d
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
-    if (mapped) return isPrivateIpv4(mapped[1]!);
+    const groups = expandIpv6Groups(ip);
+    if (!groups) return false;
+    const [g0, g1, g2, g3, g4, g5, g6, g7] = groups as [number, number, number, number, number, number, number, number];
+    // :: 与 ::1（同时落在 IPv4 兼容段 ::/96 的 0.0.0.0 / 0.0.0.1）
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0 && g6 === 0 && (g7 === 0 || g7 === 1)) return true;
+    // IPv4 映射 ::ffff:0:0/96（如 ::ffff:7f00:1），socket 实际连接会落到 IPv4 目标
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) return embeddedIpv4Private(g6, g7);
+    // 已废弃的 IPv4 兼容 ::/96 与 NAT64 64:ff9b::/96：内嵌 IPv4 位于最后两个分组
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) return embeddedIpv4Private(g6, g7);
+    if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) return embeddedIpv4Private(g6, g7);
+    // 6to4 2002::/16：内嵌 IPv4 位于第 2~3 分组
+    if (g0 === 0x2002) return embeddedIpv4Private(g1, g2);
+    if ((g0 & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+    if ((g0 & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
+    if ((g0 & 0xff00) === 0xff00) return true; // 组播
     return false;
 }
 
@@ -122,8 +176,11 @@ export async function assertSafeOutboundUrl(raw: string): Promise<void> {
         throw createError({ statusCode: 400, statusMessage: '目标地址仅允许 http/https 协议' });
     }
 
-    const host = url.hostname.replace(/^\[|\]$/g, '');
-    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')) {
+    const host = url.hostname
+        .replace(/^\[|\]$/g, '')
+        .replace(/\.+$/, '')
+        .toLowerCase();
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local') || host.endsWith('.home.arpa')) {
         throw createError({ statusCode: 400, statusMessage: `出于安全考虑，HTTP 工具禁止访问内网地址（${host}）` });
     }
 
@@ -148,20 +205,31 @@ export async function assertSafeOutboundUrl(raw: string): Promise<void> {
  * assertSafeOutboundUrl 的 DNS 预检与 fetch 自带解析之间存在 TOCTOU 窗口
  * （两次解析可以返回不同 IP，即 DNS rebinding），经 lookup 建立的连接必须由本函数把关才算闭合。
  */
+type LookupReply = string | { address: string; family?: number }[];
+
+/**
+ * Node `dns.lookup` 的 callback 签名在 `all: true` 时返回地址数组；这里统一按 unknown 转发，
+ * 只有需要检查私网时读取地址列表，避免把外部回调类型硬塞进 any。
+ */
+type GuardedLookupCallback = (err: NodeJS.ErrnoException | null, address: LookupReply | undefined, family?: number) => void;
+
 function guardedLookup(allowPrivate: boolean): https.RequestOptions['lookup'] {
     return (hostname, options, callback) => {
         // Node 24 起 dns.promises.lookup 即使传 callback 也只回 promise，必须用 then/catch 衔接
-        const promise = (lookup as any)(hostname, options) as Promise<unknown>;
+        const lookupFn = lookup as unknown as (host: string, opts: unknown) => Promise<unknown>;
+        const promise = lookupFn(hostname, options);
+        const cb = callback as unknown as GuardedLookupCallback;
         promise.then(
             (value) => {
-                if (allowPrivate) return callback(null, value as any, 0);
-                const addresses: string[] = Array.isArray(value) ? (value as any[]).map((r) => r.address) : [String(value ?? '')];
+                const reply = value as LookupReply | undefined;
+                if (allowPrivate) return cb(null, reply ?? '', 0);
+                const addresses: string[] = Array.isArray(reply) ? reply.map((r) => r.address) : [String(reply ?? '')];
                 if (addresses.some((ip) => isPrivateAddress(ip))) {
-                    return callback(Object.assign(new Error(`出于安全考虑，HTTP 工具禁止访问内网地址（${hostname}）`), { code: 'ECONNREFUSED' }), '', 0);
+                    return cb(Object.assign(new Error(`出于安全考虑，HTTP 工具禁止访问内网地址（${hostname}）`), { code: 'ECONNREFUSED' }), '', 0);
                 }
-                return callback(null, value as any, 0);
+                return cb(null, reply ?? '', 0);
             },
-            (error: unknown) => callback(error as Error, '', 0),
+            (error: unknown) => (callback as unknown as GuardedLookupCallback)(error as Error, undefined, 0),
         );
     };
 }
@@ -184,7 +252,7 @@ export interface OutboundFetchResult {
  *
  * 与 safeOutboundFetch 的截断读取同一不变量：`res.text()` / `res.json()` 会先把**整个**
  * 响应体缓冲进内存，之后再 slice 只是丢弃副本——baseUrl 打错到一个大文件、或供应商端点
- * 被换成持续推送的流，一次「连通测试」就能把 Nitro 进程内存吃爆。
+ * 被换成持续推送的流，一次「连通测试」就能把服务进程内存吃爆。
  * 超过 maxBytes 即 cancel 底层流，让上游别再继续推。
  */
 export async function readCappedResponseText(res: Response, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
@@ -256,7 +324,7 @@ export async function safeOutboundFetch(raw: string, init: OutboundFetchInit): P
             res.on('end', finish);
             res.on('error', (error) => {
                 // IncomingMessage 的 'error' 必须有监听器：连接被重置/响应体被截断时它照样抛错，
-                // 未监听的 'error' 事件即 uncaughtException，plugins/error-guard 会 process.exit(1)——
+                // 未监听的 'error' 事件即 uncaughtException，bootstrap 的进程守卫会 process.exit(1)——
                 // 一个不稳定的第三方接口就能打死整个服务进程。
                 if (settled) return;
                 settled = true;

@@ -10,6 +10,9 @@
         "./contract": "./src/contract/index.ts",
         "./markdown-export": "./src/markdown-export.ts"
     },
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
     "dependencies": {
         "tailwindcss": "^4.3.5"
     },

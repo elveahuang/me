@@ -1,9 +1,10 @@
-import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import { membershipPlans, orders, usageCounters, userMemberships } from '../db/schema';
 import { db } from './db';
 import { createApiError as createError } from './errors';
+import { errorLogFields, logger } from './logger';
 import { getPaymentProvider } from './payments';
-import { cacheDel, cacheGetOrSet } from './redis';
+import { cacheDel, cacheGetOrSet, getRedisClient } from './redis';
 
 /**
  * 计费核心：会员解析、订单创建与支付成功后的开通、每日配额。
@@ -277,11 +278,11 @@ export async function activateMembership(orderNo: string, providerTradeNo?: stri
         // 用户级事务锁：串行化同一用户的开通
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${order.userId}, 0))`);
 
-        // 当前会员在锁内读取，保证续期基准一致
+        // 当前会员在锁内读取，保证续期基准一致；仅 active 记录可参与续期（排除 revoked/expired）
         const [current] = await tx
             .select()
             .from(userMemberships)
-            .where(and(eq(userMemberships.userId, order.userId), gt(userMemberships.expiresAt, now)))
+            .where(and(eq(userMemberships.userId, order.userId), eq(userMemberships.status, 'active'), gt(userMemberships.expiresAt, now)))
             .orderBy(desc(userMemberships.expiresAt))
             .limit(1);
 
@@ -358,7 +359,7 @@ export async function closeStalePendingOrders(olderThanMinutes = ORDER_TTL_MS / 
                 remote = await provider.queryOrder(ord.orderNo);
             } catch (error) {
                 // 渠道查询失败只能跳过本单，但必须留痕：否则渠道宕机时整轮任务表现为「0 关单 0 错误」
-                console.warn(`[billing] 查询订单 ${ord.orderNo} 失败，本单跳过:`, (error as Error)?.message || error);
+                logger.warn('billing.query_order_failed', { orderNo: ord.orderNo, ...errorLogFields(error) });
                 remote = null;
             }
 
@@ -375,7 +376,7 @@ export async function closeStalePendingOrders(olderThanMinutes = ORDER_TTL_MS / 
             try {
                 closed = await provider.closeOrder(ord.orderNo);
             } catch (error) {
-                console.warn(`[billing] 关闭订单 ${ord.orderNo} 失败:`, (error as Error)?.message || error);
+                logger.warn('billing.close_order_failed', { orderNo: ord.orderNo, ...errorLogFields(error) });
                 closed = false;
             }
             if (!closed) continue;
@@ -389,7 +390,7 @@ export async function closeStalePendingOrders(olderThanMinutes = ORDER_TTL_MS / 
                 .returning({ id: orders.id });
             if (updated.length) count++;
         } catch (error) {
-            console.error(`[billing] 订单 ${ord.orderNo} 关单处理失败，已跳过:`, (error as Error)?.message || error);
+            logger.error('billing.close_stale_order_failed', { orderNo: ord.orderNo, ...errorLogFields(error) });
         }
     }
     return count;
@@ -435,11 +436,26 @@ export async function finalizeRefundedOrder(orderNo: string, options: { refundNo
         if (granted) {
             await tx.update(userMemberships).set({ status: 'revoked', updatedAt: now }).where(eq(userMemberships.id, granted.id));
 
-            // 若用户此后有基于该笔会员有效期叠加延期的记录，同步回拨叠加周期
-            const stackedRows = await tx
+            // 只回拨真正基于该笔会员有效期链叠加的后续记录：
+            // 从被退订单的到期时间开始顺时间链追踪，遇到独立新购（startsAt 落在链末之后）立即停止，
+            // 避免把「本单已过期后用户另行新购」的独立周期误扣时长。
+            const candidateRows = await tx
                 .select()
                 .from(userMemberships)
-                .where(and(eq(userMemberships.userId, order.userId), eq(userMemberships.status, 'active'), gt(userMemberships.startsAt, granted.startsAt)));
+                .where(and(eq(userMemberships.userId, order.userId), eq(userMemberships.status, 'active'), gt(userMemberships.startsAt, granted.startsAt)))
+                .orderBy(asc(userMemberships.startsAt), asc(userMemberships.createdAt));
+
+            const stackedRows: (typeof userMemberships.$inferSelect)[] = [];
+            let chainEnd = granted.expiresAt;
+            for (const row of candidateRows) {
+                if (row.startsAt < chainEnd) {
+                    stackedRows.push(row);
+                    if (row.expiresAt > chainEnd) chainEnd = row.expiresAt;
+                } else {
+                    break;
+                }
+            }
+
             const period: BillingPeriod = order.period === 'yearly' ? 'yearly' : 'monthly';
             for (const row of stackedRows) {
                 const nextExpires = subtractPeriod(row.expiresAt, period);
@@ -467,86 +483,152 @@ export async function finalizeRefundedOrder(orderNo: string, options: { refundNo
     return updated;
 }
 
-/** 管理员主动发起全额退款 */
+const refundInFlight = new Set<string>();
+
+async function acquireRefundGuard(orderNo: string): Promise<() => Promise<void>> {
+    if (refundInFlight.has(orderNo)) {
+        throw createError({ statusCode: 409, statusMessage: '该订单退款请求正在处理中，请勿重复提交' });
+    }
+    refundInFlight.add(orderNo);
+    const lockKey = `lock:refund:${orderNo}`;
+    const lockToken = crypto.randomUUID();
+    const client = await getRedisClient().catch(() => null);
+    if (client) {
+        const acquired = await client.set(lockKey, lockToken, { NX: true, PX: 30_000 }).catch(() => null);
+        if (!acquired) {
+            refundInFlight.delete(orderNo);
+            throw createError({ statusCode: 409, statusMessage: '该订单退款请求正在处理中，请勿重复提交' });
+        }
+    }
+    return async () => {
+        refundInFlight.delete(orderNo);
+        if (client) {
+            await client
+                .eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", {
+                    keys: [lockKey],
+                    arguments: [lockToken],
+                })
+                .catch(() => undefined);
+        }
+    };
+}
+
+/** 管理员主动发起全额退款（同订单并发保护：进程内集合 + Redis 锁） */
 export async function requestOrderRefund(
     orderNo: string,
     rawReason?: string,
 ): Promise<{ ok: true; status: string; refundNo: string; refundStatus: string; order: typeof orders.$inferSelect }> {
-    const [order] = await db.select().from(orders).where(eq(orders.orderNo, orderNo));
-    if (!order) throw createError({ statusCode: 404, statusMessage: '订单不存在' });
-    if (order.status === 'refunded') {
-        return {
-            ok: true,
-            status: 'refunded',
-            refundNo: order.refundNo ?? '',
-            refundStatus: 'SUCCESS',
-            order,
-        };
-    }
-    if (order.status !== 'paid') {
-        throw createError({ statusCode: 400, statusMessage: `订单当前状态为 ${order.status}，仅已支付订单可发起退款` });
-    }
-
-    const provider = getPaymentProvider(order.provider);
-    if (typeof provider.refund !== 'function') {
-        throw createError({ statusCode: 400, statusMessage: `支付渠道 ${order.provider} 暂不支持原路退款` });
-    }
-
-    const reason = rawReason?.trim().slice(0, 80) || undefined;
-    // 若先前已向渠道提交过退款且尚在处理中，优先查一次状态并用同一退款单号做幂等重试
-    const refundNo = order.refundNo || generateRefundNo();
-    if (order.refundNo && typeof provider.queryRefund === 'function') {
-        const existingRefund = await provider.queryRefund(order.refundNo);
-        if (existingRefund?.status === 'SUCCESS') {
-            const finalized = await finalizeRefundedOrder(order.orderNo, { refundNo: existingRefund.refundNo, reason });
-            return { ok: true, status: 'refunded', refundNo: existingRefund.refundNo, refundStatus: 'SUCCESS', order: finalized };
-        }
-        if (existingRefund?.status === 'PROCESSING') {
-            return { ok: true, status: order.status, refundNo: existingRefund.refundNo, refundStatus: 'PROCESSING', order };
-        }
-    }
-
-    let channelRes;
+    const releaseGuard = await acquireRefundGuard(orderNo);
     try {
-        channelRes = await provider.refund({
-            orderNo: order.orderNo,
-            refundNo,
-            amountCents: order.amountCents,
-            reason,
-            providerTradeNo: order.providerTradeNo ?? undefined,
-        });
-    } catch (error) {
-        console.error('[billing] 支付渠道退款请求失败:', order.orderNo, error);
-        throw createError({ statusCode: 502, statusMessage: '支付渠道退款失败，请检查渠道配置或稍后重试' });
-    }
+        const [order] = await db.select().from(orders).where(eq(orders.orderNo, orderNo));
+        if (!order) throw createError({ statusCode: 404, statusMessage: '订单不存在' });
+        if (order.status === 'refunded') {
+            return {
+                ok: true,
+                status: 'refunded',
+                refundNo: order.refundNo ?? '',
+                refundStatus: 'SUCCESS',
+                order,
+            };
+        }
+        if (order.status !== 'paid') {
+            throw createError({ statusCode: 400, statusMessage: `订单当前状态为 ${order.status}，仅已支付订单可发起退款` });
+        }
 
-    if (channelRes.status === 'CLOSED' || channelRes.status === 'ABNORMAL') {
-        throw createError({ statusCode: 502, statusMessage: `支付渠道退款异常（${channelRes.status}）` });
-    }
+        const provider = getPaymentProvider(order.provider);
+        if (typeof provider.refund !== 'function') {
+            throw createError({ statusCode: 400, statusMessage: `支付渠道 ${order.provider} 暂不支持原路退款` });
+        }
 
-    if (channelRes.status === 'SUCCESS') {
-        const finalized = await finalizeRefundedOrder(order.orderNo, { refundNo: channelRes.refundNo, reason });
+        const reason = rawReason?.trim().slice(0, 80) || undefined;
+        let refundNo = order.refundNo || '';
+        /** 渠道侧已关闭/异常的旧退款单号：需要原子替换为新号，而不能被「refund_no IS NULL」条件挡住后继续沿用旧号 */
+        let staleRefundNo: string | null = null;
+        // 若先前已向渠道提交过退款且尚在处理中，优先查一次状态并用同一退款单号做幂等重试
+        if (refundNo && typeof provider.queryRefund === 'function') {
+            const existingRefund = await provider.queryRefund(refundNo);
+            if (existingRefund?.status === 'SUCCESS') {
+                const finalized = await finalizeRefundedOrder(order.orderNo, { refundNo: existingRefund.refundNo, reason });
+                return { ok: true, status: 'refunded', refundNo: existingRefund.refundNo, refundStatus: 'SUCCESS', order: finalized };
+            }
+            if (existingRefund?.status === 'PROCESSING') {
+                return { ok: true, status: order.status, refundNo: existingRefund.refundNo, refundStatus: 'PROCESSING', order };
+            }
+            // 先前退款单已关闭/异常时允许重新生成退款单号再试
+            if (existingRefund?.status === 'CLOSED' || existingRefund?.status === 'ABNORMAL') {
+                staleRefundNo = refundNo;
+                refundNo = '';
+            }
+        }
+
+        if (!refundNo) {
+            refundNo = generateRefundNo();
+            // 调用外部支付渠道前先原子写入 refundNo，防止进程抖动或重试导致生成多笔退款单号；
+            // 旧退款单已关闭时允许以「refund_no 仍等于旧值」为条件替换，否则 //isNull 条件永远失败、会误用旧单号重试
+            const refundNoCondition = staleRefundNo ? or(isNull(orders.refundNo), eq(orders.refundNo, staleRefundNo)) : isNull(orders.refundNo);
+            const [claimed] = await db
+                .update(orders)
+                .set({ refundNo, refundReason: reason ?? order.refundReason, updatedAt: new Date() })
+                .where(and(eq(orders.id, order.id), eq(orders.status, 'paid'), refundNoCondition))
+                .returning({ refundNo: orders.refundNo });
+            if (!claimed) {
+                const [latest] = await db.select().from(orders).where(eq(orders.id, order.id));
+                if (latest?.status === 'refunded') {
+                    return { ok: true, status: 'refunded', refundNo: latest.refundNo ?? refundNo, refundStatus: 'SUCCESS', order: latest };
+                }
+                if (latest?.refundNo) refundNo = latest.refundNo;
+            }
+        } else {
+            await db
+                .update(orders)
+                .set({ refundNo, refundReason: reason ?? order.refundReason, updatedAt: new Date() })
+                .where(and(eq(orders.id, order.id), eq(orders.status, 'paid')));
+        }
+
+        let channelRes;
+        try {
+            channelRes = await provider.refund({
+                orderNo: order.orderNo,
+                refundNo,
+                amountCents: order.amountCents,
+                reason,
+                providerTradeNo: order.providerTradeNo ?? undefined,
+            });
+        } catch (error) {
+            logger.error('billing.refund_request_failed', { orderNo: order.orderNo, refundNo, ...errorLogFields(error) });
+            throw createError({ statusCode: 502, statusMessage: '支付渠道退款失败，请检查渠道配置或稍后重试' });
+        }
+
+        if (channelRes.status === 'CLOSED' || channelRes.status === 'ABNORMAL') {
+            throw createError({ statusCode: 502, statusMessage: `支付渠道退款异常（${channelRes.status}）` });
+        }
+
+        if (channelRes.status === 'SUCCESS') {
+            const finalized = await finalizeRefundedOrder(order.orderNo, { refundNo: channelRes.refundNo, reason });
+            return {
+                ok: true,
+                status: 'refunded',
+                refundNo: channelRes.refundNo,
+                refundStatus: 'SUCCESS',
+                order: finalized,
+            };
+        }
+
+        // PROCESSING：记录商户退款单号并等待微信 REFUND.SUCCESS 回调（或再次查询收敛）
+        const [pendingRow] = await db
+            .update(orders)
+            .set({ refundNo: channelRes.refundNo, refundReason: reason ?? order.refundReason, updatedAt: new Date() })
+            .where(eq(orders.id, order.id))
+            .returning();
+
         return {
             ok: true,
-            status: 'refunded',
+            status: pendingRow?.status ?? order.status,
             refundNo: channelRes.refundNo,
-            refundStatus: 'SUCCESS',
-            order: finalized,
+            refundStatus: 'PROCESSING',
+            order: pendingRow ?? order,
         };
+    } finally {
+        await releaseGuard();
     }
-
-    // PROCESSING：记录商户退款单号并等待微信 REFUND.SUCCESS 回调（或再次查询收敛）
-    const [pendingRow] = await db
-        .update(orders)
-        .set({ refundNo: channelRes.refundNo, refundReason: reason ?? order.refundReason, updatedAt: new Date() })
-        .where(eq(orders.id, order.id))
-        .returning();
-
-    return {
-        ok: true,
-        status: pendingRow?.status ?? order.status,
-        refundNo: channelRes.refundNo,
-        refundStatus: 'PROCESSING',
-        order: pendingRow ?? order,
-    };
 }

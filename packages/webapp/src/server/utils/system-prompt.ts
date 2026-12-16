@@ -6,6 +6,11 @@ export interface UserPromptContext {
     role?: string | null;
 }
 
+/** 提示词组装只需 agent 的名称与人设，避免调用方把整行记录强转成 Agent */
+export type SystemPromptAgent = Pick<Agent, 'name' | 'systemPrompt'>;
+/** 挂载技能只需名称、指令与启用状态 */
+export type SystemPromptSkill = Pick<Skill, 'name' | 'instructions' | 'enabled'>;
+
 function interpolateVariables(template: string, vars: Record<string, string>): string {
     return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, key: string) => {
         return Object.prototype.hasOwnProperty.call(vars, key) ? (vars[key] ?? '') : match;
@@ -36,8 +41,8 @@ const BEIJING_DATETIME = new Intl.DateTimeFormat('zh-CN', {
  * 6. json-render 组件目录说明（教模型输出可渲染的 UI 代码块）
  */
 export function buildSystemPrompt(
-    agent: Agent,
-    agentSkillList: Skill[] = [],
+    agent: SystemPromptAgent,
+    agentSkillList: SystemPromptSkill[] = [],
     knowledgeContext: string | null = null,
     toolSummary: string | null = null,
     userContext?: UserPromptContext,

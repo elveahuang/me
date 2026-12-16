@@ -150,7 +150,8 @@ function startPolling(orderNo: string) {
 
 /** 微信内浏览器 JSAPI 支付 */
 function invokeWeixinJsapi(params: JsapiParams) {
-    const bridge = (window as any).WeixinJSBridge;
+    const bridge = (window as unknown as { WeixinJSBridge?: { invoke: (name: string, params: JsapiParams, cb: (res: { err_msg?: string }) => void) => void } })
+        .WeixinJSBridge;
     if (!bridge) {
         payError.value = t('billing.wechatOnlyInApp');
         return;

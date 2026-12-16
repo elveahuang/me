@@ -76,6 +76,7 @@ import { Route as ApiAttachmentsIdRouteImport } from './routes/api/attachments/$
 import { Route as ApiAttachmentsChatPartsRouteImport } from './routes/api/attachments/chat-parts'
 import { Route as ApiAttachmentsCompleteRouteImport } from './routes/api/attachments/complete'
 import { Route as ApiAttachmentsPresignRouteImport } from './routes/api/attachments/presign'
+import { Route as ApiAttachmentsUploadConfigRouteImport } from './routes/api/attachments/upload-config'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiAuthWechatRouteImport } from './routes/api/auth/wechat'
 import { Route as ApiBillingMembershipRouteImport } from './routes/api/billing/membership'
@@ -578,6 +579,12 @@ const ApiAttachmentsPresignRoute = ApiAttachmentsPresignRouteImport.update({
   path: '/presign',
   getParentRoute: () => ApiAttachmentsRoute,
 } as any)
+const ApiAttachmentsUploadConfigRoute =
+  ApiAttachmentsUploadConfigRouteImport.update({
+    id: '/upload-config',
+    path: '/upload-config',
+    getParentRoute: () => ApiAttachmentsRoute,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/$',
   path: '/$',
@@ -939,6 +946,7 @@ export interface FileRoutesByFullPath {
   '/api/attachments/chat-parts': typeof ApiAttachmentsChatPartsRoute
   '/api/attachments/complete': typeof ApiAttachmentsCompleteRoute
   '/api/attachments/presign': typeof ApiAttachmentsPresignRoute
+  '/api/attachments/upload-config': typeof ApiAttachmentsUploadConfigRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/auth/wechat': typeof ApiAuthWechatRouteWithChildren
   '/api/billing/membership': typeof ApiBillingMembershipRoute
@@ -1051,6 +1059,7 @@ export interface FileRoutesByTo {
   '/api/attachments/chat-parts': typeof ApiAttachmentsChatPartsRoute
   '/api/attachments/complete': typeof ApiAttachmentsCompleteRoute
   '/api/attachments/presign': typeof ApiAttachmentsPresignRoute
+  '/api/attachments/upload-config': typeof ApiAttachmentsUploadConfigRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/auth/wechat': typeof ApiAuthWechatRouteWithChildren
   '/api/billing/membership': typeof ApiBillingMembershipRoute
@@ -1168,6 +1177,7 @@ export interface FileRoutesById {
   '/api/attachments/chat-parts': typeof ApiAttachmentsChatPartsRoute
   '/api/attachments/complete': typeof ApiAttachmentsCompleteRoute
   '/api/attachments/presign': typeof ApiAttachmentsPresignRoute
+  '/api/attachments/upload-config': typeof ApiAttachmentsUploadConfigRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/auth/wechat': typeof ApiAuthWechatRouteWithChildren
   '/api/billing/membership': typeof ApiBillingMembershipRoute
@@ -1283,6 +1293,7 @@ export interface FileRouteTypes {
     | '/api/attachments/chat-parts'
     | '/api/attachments/complete'
     | '/api/attachments/presign'
+    | '/api/attachments/upload-config'
     | '/api/auth/$'
     | '/api/auth/wechat'
     | '/api/billing/membership'
@@ -1395,6 +1406,7 @@ export interface FileRouteTypes {
     | '/api/attachments/chat-parts'
     | '/api/attachments/complete'
     | '/api/attachments/presign'
+    | '/api/attachments/upload-config'
     | '/api/auth/$'
     | '/api/auth/wechat'
     | '/api/billing/membership'
@@ -1511,6 +1523,7 @@ export interface FileRouteTypes {
     | '/api/attachments/chat-parts'
     | '/api/attachments/complete'
     | '/api/attachments/presign'
+    | '/api/attachments/upload-config'
     | '/api/auth/$'
     | '/api/auth/wechat'
     | '/api/billing/membership'
@@ -2061,6 +2074,13 @@ declare module '@tanstack/vue-router' {
       preLoaderRoute: typeof ApiAttachmentsPresignRouteImport
       parentRoute: typeof ApiAttachmentsRoute
     }
+    '/api/attachments/upload-config': {
+      id: '/api/attachments/upload-config'
+      path: '/upload-config'
+      fullPath: '/api/attachments/upload-config'
+      preLoaderRoute: typeof ApiAttachmentsUploadConfigRouteImport
+      parentRoute: typeof ApiAttachmentsRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/$'
@@ -2538,6 +2558,7 @@ interface ApiAttachmentsRouteChildren {
   ApiAttachmentsChatPartsRoute: typeof ApiAttachmentsChatPartsRoute
   ApiAttachmentsCompleteRoute: typeof ApiAttachmentsCompleteRoute
   ApiAttachmentsPresignRoute: typeof ApiAttachmentsPresignRoute
+  ApiAttachmentsUploadConfigRoute: typeof ApiAttachmentsUploadConfigRoute
 }
 
 const ApiAttachmentsRouteChildren: ApiAttachmentsRouteChildren = {
@@ -2545,6 +2566,7 @@ const ApiAttachmentsRouteChildren: ApiAttachmentsRouteChildren = {
   ApiAttachmentsChatPartsRoute: ApiAttachmentsChatPartsRoute,
   ApiAttachmentsCompleteRoute: ApiAttachmentsCompleteRoute,
   ApiAttachmentsPresignRoute: ApiAttachmentsPresignRoute,
+  ApiAttachmentsUploadConfigRoute: ApiAttachmentsUploadConfigRoute,
 }
 
 const ApiAttachmentsRouteWithChildren = ApiAttachmentsRoute._addFileChildren(

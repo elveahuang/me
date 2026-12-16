@@ -3,7 +3,9 @@ import type { ApiRouteMap } from '../utils/api-context';
 import { apiHandlers, type ApiStartHandlers } from '../utils/api-route';
 import { auth } from '../utils/auth';
 import { getClientIp } from '../utils/client-ip';
+import { isAuthOriginAllowed } from '../utils/cors';
 import { createApiError } from '../utils/errors';
+import { errorLogFields, logger } from '../utils/logger';
 import {
     buildWechatAuthorizeUrl,
     createWechatSession,
@@ -22,9 +24,19 @@ function htmlPage(message: string) {
     return `<meta charset="utf-8"><body style="font-family:sans-serif;padding:40px;text-align:center;color:#333">${message}</body>`;
 }
 
-/** Better Auth 通配入口处理器；/api/auth/wechat* 由更具体的静态 server route 优先命中。 */
+/**
+ * Better Auth 通配入口处理器；/api/auth/wechat* 由更具体的静态 server route 优先命中。
+ * 写请求带 Origin 时先校验白名单（移动端/原生壳无 Origin 直接放行），在禁用 better-auth 全局
+ * Origin 校验后补回浏览器跨站 CSRF 防线。
+ */
 export const betterAuthHandlers: ApiStartHandlers = apiHandlers({
-    ANY: async (c) => auth.handler(c.req.raw),
+    ANY: async (c) => {
+        const method = c.req.method.toUpperCase();
+        if ((method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') && !isAuthOriginAllowed(c.req.raw)) {
+            throw createApiError({ statusCode: 403, statusMessage: '请求来源不受信任' });
+        }
+        return auth.handler(c.req.raw);
+    },
 });
 
 export const wechatAuthRoutes: ApiRouteMap = {
@@ -111,7 +123,7 @@ export const wechatAuthRoutes: ApiRouteMap = {
             c.header('set-cookie', CLEAR_STATE_COOKIE);
             const err = e as { statusCode?: number; statusMessage?: string };
             const isExpected = typeof err?.statusCode === 'number' && typeof err?.statusMessage === 'string';
-            if (!isExpected) console.error('[wechat/callback] 登录处理失败:', e);
+            if (!isExpected) logger.error('wechat.oauth_callback_failed', errorLogFields(e));
             return c.html(
                 htmlPage(isExpected ? err.statusMessage! : '微信登录失败，请稍后重试'),
                 (isExpected ? err.statusCode : 500) as 400 | 401 | 403 | 404 | 500 | 501 | 502,
