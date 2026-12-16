@@ -21,7 +21,6 @@
         "console:start": "pnpm run --filter @repo/console start",
         "console:i18n": "pnpm run --filter @repo/console i18n",
         "console:i18n:check": "pnpm run --filter @repo/console i18n:check",
-        "prepare": "husky",
         "typecheck": "pnpm run --filter @repo/commons typecheck && pnpm run --filter @repo/webapp typecheck && pnpm run --filter @repo/mobile typecheck && pnpm run --filter @repo/console typecheck",
         "lint": "eslint packages/webapp/src packages/webapp/scripts packages/mobile/src packages/commons/src packages/console/src scripts --ext .ts,.vue",
         "format": "prettier --write './**/*.{ts,tsx,mts,js,jsx,cjs,mjs,vue,json,md}'",
@@ -33,16 +32,11 @@
         "@commitlint/cli": "^21.3.0",
         "@commitlint/config-conventional": "^21.3.0",
         "@repo/config": "workspace:*",
+        "@types/node": "^26.6.12",
         "eslint": "^10.17.0",
-        "husky": "^9.1.7",
-        "lint-staged": "^17.7.0",
         "prettier": "^3.10.3",
         "stylelint": "^18.2.0",
         "typescript": "6.0.3"
-    },
-    "lint-staged": {
-        "*.{ts,tsx,js,jsx}": "eslint --fix",
-        "*.{ts,tsx,js,jsx,mjs,mts,cjs,css,vue}": "prettier --write"
     },
     "packageManager": "pnpm@12.29.0"
 }
