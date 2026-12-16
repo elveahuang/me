@@ -8,8 +8,6 @@ import { closeStalePendingOrders } from '../../utils/billing';
  *
  * 周期调度由 server/bootstrap.ts 的 startOrderCleanupSchedule() 负责。
  */
-export const ORDERS_CLOSE_STALE_TASK_NAME = 'orders:close-stale';
-
 export async function runCloseStaleOrdersTask(): Promise<{ closedCount: number }> {
     // 阈值统一走 closeStalePendingOrders 默认的 ORDER_TTL_MS
     const closedCount = await closeStalePendingOrders();

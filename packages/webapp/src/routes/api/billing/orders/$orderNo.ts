@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { billingRoutes } from '~/server/routes/billing';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleGetBillingOrdersOrderNo } from '~/server/services/billing';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/billing/orders/$orderNo')({
     server: {
-        handlers: routeHandlers(billingRoutes, '/api/billing/orders/$orderNo'),
+        handlers: apiHandlers({
+            GET: handleGetBillingOrdersOrderNo,
+        }),
     },
 });

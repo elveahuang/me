@@ -1,9 +1,12 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { adminAgentRoutes } from '~/server/routes/admin/agents';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleDeleteAdminToolsId, handlePatchAdminToolsId } from '~/server/services/admin/agents';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/admin/tools/$id')({
     server: {
-        handlers: routeHandlers(adminAgentRoutes, '/api/admin/tools/$id'),
+        handlers: apiHandlers({
+            PATCH: handlePatchAdminToolsId,
+            DELETE: handleDeleteAdminToolsId,
+        }),
     },
 });

@@ -1,9 +1,9 @@
 /**
  * `$fetch` 兼容封装。
  *
- * 客户端走标准 fetch（同源相对路径 + credentials: 'include'）；
- * SSR 阶段通过服务端注入的 `globalThis.__ME_SERVER_FETCH__` 直接调用本进程的 API 分发器，
- * 避免在服务端渲染期间发回环 HTTP 请求，也不依赖相对 URL 的解析。
+ * 客户端走标准 fetch（同源相对路径 + credentials: 'include'）。
+ * 服务端渲染首屏数据通过 `apiFetchServer()`（server function）直接调用进程内 API，
+ * 组件中的 `$fetch` 调用均位于客户端生命周期内，不再在 SSR 阶段回环请求自身。
  */
 
 type QueryValue = string | number | boolean | null | undefined;
@@ -20,12 +20,6 @@ export interface FetchOptions {
 }
 
 const DEFAULT_FETCH_TIMEOUT_MS = 30_000;
-
-type ServerFetch = (path: string, init: { method: string; headers: Record<string, string>; body?: BodyInit | null }) => Promise<Response>;
-
-declare global {
-    var __ME_SERVER_FETCH__: ServerFetch | undefined;
-}
 
 function buildQueryString(query?: FetchOptions['query']): string {
     if (!query) return '';
@@ -84,26 +78,6 @@ function buildFetchError(status: number, payload: unknown, fallbackText: string)
     return error;
 }
 
-/** 给异步调用接入取消/超时信号：SSR 进程内分发不消费 fetch signal，需要在外层竞速兜底 */
-function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-    if (!signal) return promise;
-    if (signal.aborted) return Promise.reject(signal.reason ?? new Error('请求已取消'));
-    return new Promise<T>((resolve, reject) => {
-        const onAbort = () => reject(signal.reason ?? new Error('请求已取消'));
-        signal.addEventListener('abort', onAbort, { once: true });
-        promise.then(
-            (value) => {
-                signal.removeEventListener('abort', onAbort);
-                resolve(value);
-            },
-            (error) => {
-                signal.removeEventListener('abort', onAbort);
-                reject(error);
-            },
-        );
-    });
-}
-
 async function parseResponse(res: Response, responseType?: FetchOptions['responseType']): Promise<unknown> {
     if (res.status === 204 || res.status === 205) return undefined;
     if (responseType === 'text') return res.text();
@@ -135,7 +109,6 @@ export async function $fetch<T = unknown>(path: string, options: FetchOptions = 
     }
     const serialized = serializeBody(options.body, headers);
 
-    const isServer = typeof window === 'undefined';
     /** 超时与调用方 signal 合并：有 timeout 时创建内部 controller；调用方已传 signal 则不再覆盖其取消语义 */
     const timeoutMs = options.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
     const timeoutController = !options.signal && timeoutMs > 0 ? new AbortController() : null;
@@ -144,32 +117,13 @@ export async function $fetch<T = unknown>(path: string, options: FetchOptions = 
     const signal = options.signal ?? timeoutController?.signal;
     let res: Response;
     try {
-        if (isServer && typeof globalThis.__ME_SERVER_FETCH__ === 'function') {
-            if (!headers.cookie && !headers.Cookie) {
-                const ssrHeaders = (globalThis as { __ME_SSR_HEADERS__?: () => Record<string, string> | undefined }).__ME_SSR_HEADERS__?.();
-                if (ssrHeaders) {
-                    for (const [key, value] of Object.entries(ssrHeaders)) {
-                        if (value && !headers[key] && !headers[key.toLowerCase()]) headers[key] = value;
-                    }
-                }
-            }
-            res = await raceWithSignal(
-                globalThis.__ME_SERVER_FETCH__(url, {
-                    method,
-                    headers,
-                    body: serialized.body,
-                }),
-                signal,
-            );
-        } else {
-            res = await fetch(url, {
-                method,
-                headers: serialized.headers,
-                body: method === 'GET' || method === 'HEAD' ? undefined : serialized.body,
-                credentials: options.credentials ?? 'include',
-                signal,
-            });
-        }
+        res = await fetch(url, {
+            method,
+            headers: serialized.headers,
+            body: method === 'GET' || method === 'HEAD' ? undefined : serialized.body,
+            credentials: options.credentials ?? 'include',
+            signal,
+        });
     } catch (error) {
         if (timeoutController?.signal.aborted) {
             const timeoutError = new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒），请检查网络后重试`);

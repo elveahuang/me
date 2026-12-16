@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
-import { getRouteApi, Outlet, useNavigate } from '@tanstack/vue-router';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
 import { $fetch } from '~/lib/http';
 import { provideProfileData, type ProfilePageData } from '~/lib/profile-data';
 import { useTransientError } from '~/composables/useTransientError';
+import { Route } from './profile';
 
 const { t } = useI18n();
-const routeApi = getRouteApi('/_app/_auth/profile');
-const route = useRoute();
+const location = useLocation();
 const navigate = useNavigate();
 const { session, signOut } = useSession();
 
-const loaderData = routeApi.useLoaderData();
+const loaderData = Route.useLoaderData();
 const meData = ref(loaderData.value?.me ?? null);
 const ordersData = ref(loaderData.value?.orders ?? null);
 const meFailed = ref<boolean>(loaderData.value?.meFailed ?? false);
@@ -48,11 +48,11 @@ const menuItems = computed(() => [
 ]);
 
 function isActive(item: { to: string; exact: boolean }) {
-    return item.exact ? route.path === item.to : route.path.startsWith(item.to);
+    return item.exact ? location.value.pathname === item.to : location.value.pathname.startsWith(item.to);
 }
 
 watch(
-    () => route.query.section,
+    () => (location.value.search as Record<string, unknown>).section,
     (section) => {
         const legacySection = String(section ?? '');
         if (!legacySection) return;
@@ -100,7 +100,7 @@ async function logout() {
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <NuxtLink v-if="session?.user.role === 'admin'" to="/admin" class="app-btn app-btn-outline">{{ t('nav.admin') }}</NuxtLink>
+                <Link v-if="session?.user.role === 'admin'" to="/admin" class="app-btn app-btn-outline">{{ t('nav.admin') }}</Link>
                 <ProfileChangePassword />
                 <button class="app-btn app-btn-danger" @click="logout">{{ t('nav.logout') }}</button>
             </div>
@@ -110,7 +110,7 @@ async function logout() {
             <aside class="shrink-0 max-md:mb-4 md:sticky md:top-20 md:w-52">
                 <nav class="app-panel p-1.5 md:p-2" :aria-label="t('profile.title')">
                     <div class="max-md:flex max-md:gap-1 max-md:overflow-x-auto md:space-y-1">
-                        <NuxtLink
+                        <Link
                             v-for="item in menuItems"
                             :key="item.to"
                             :to="item.to"
@@ -123,7 +123,7 @@ async function logout() {
                             <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger ml-auto !px-1.5 !text-[10px] max-md:ml-1">
                                 {{ unreadCount > 99 ? '99+' : unreadCount }}
                             </span>
-                        </NuxtLink>
+                        </Link>
                     </div>
                 </nav>
             </aside>

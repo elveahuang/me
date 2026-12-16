@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { AgentDetail, ConversationSummary } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
-import { getRouteApi, useParams, useSearch } from '@tanstack/vue-router';
+import { Link, useParams, useSearch } from '@tanstack/vue-router';
 import { $fetch } from '~/lib/http';
+import { Route } from './$agentId';
 
 const { t } = useI18n();
-const routeApi = getRouteApi('/_app/_auth/chat/$agentId');
-const loaderData = routeApi.useLoaderData();
+const loaderData = Route.useLoaderData();
 const params = useParams({ from: '/_app/_auth/chat/$agentId' });
 const search = useSearch({ from: '/_app/_auth/chat/$agentId' }) as unknown as { value: Record<string, unknown> };
 const agentId = computed(() => String(params.value.agentId ?? ''));
@@ -106,7 +106,7 @@ function onConversationDeleted(id: string) {
     <div class="space-y-3">
         <div v-if="agentError" class="app-alert app-alert-danger flex items-center justify-between gap-3">
             <span>{{ t('agents.notFound') }}</span>
-            <NuxtLink to="/chat" class="app-btn app-btn-soft shrink-0 !py-1.5">{{ t('nav.agents') }} →</NuxtLink>
+            <Link to="/chat" class="app-btn app-btn-soft shrink-0 !py-1.5">{{ t('nav.agents') }} →</Link>
         </div>
 
         <ConversationWorkspace

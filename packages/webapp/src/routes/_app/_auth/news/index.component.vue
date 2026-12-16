@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, type NewsListResponse, type NewsSummary } from '@commons/contract';
-import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
+import { Route } from './index';
+import { Link } from '@tanstack/vue-router';
 
 const { t } = useI18n();
-const loaderData = getRouteApi('/_app/_auth/news/').useLoaderData();
+const loaderData = Route.useLoaderData();
 
 const initialData = loaderData.value;
 const items = ref<NewsSummary[]>(initialData?.items ?? []);
@@ -127,7 +128,7 @@ function goPage(next: number) {
         </div>
 
         <div v-else-if="items.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <NuxtLink v-for="item in items" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover group flex flex-col overflow-hidden">
+            <Link v-for="item in items" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover group flex flex-col overflow-hidden">
                 <div class="relative h-40 overflow-hidden bg-[color:var(--surface-3)]">
                     <img
                         v-if="item.coverImage"
@@ -154,7 +155,7 @@ function goPage(next: number) {
                         </span>
                     </div>
                 </div>
-            </NuxtLink>
+            </Link>
         </div>
 
         <!-- 失败时不渲染空态：否则「暂无资讯」会把「接口挂了」读成「真的没有内容」 -->

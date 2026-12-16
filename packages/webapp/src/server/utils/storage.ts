@@ -442,8 +442,6 @@ export function sanitizeStorageConfig(row: StorageConfig) {
     };
 }
 
-export type SanitizedStorageConfig = ReturnType<typeof sanitizeStorageConfig>;
-
 /**
  * 允许的 MIME 前缀校验；列表为空或包含整体通配符（`*` 或 `*` 斜杠 `*`）表示不限制。
  * 规则与服务端下发后 Web/Mobile 本地校验保持同一语义：规则与输入统一 trim + 小写，`type/*` 按前缀匹配。

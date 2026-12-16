@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatTime } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+import { Link } from '@tanstack/vue-router';
 
 const { t } = useI18n();
 
@@ -115,9 +116,9 @@ const assetCards = computed<StatCard[]>(() => {
                 <p class="app-page-subtitle mt-1">{{ t('admin.dashboardSubtitle') }}</p>
             </div>
             <div class="app-page-actions !mb-0">
-                <NuxtLink to="/admin/agents" class="app-btn app-btn-primary app-btn-sm">＋ {{ t('agents.createAgent') }}</NuxtLink>
-                <NuxtLink to="/admin/plans" class="app-btn app-btn-ghost app-btn-sm">💳 {{ t('nav.plans') }}</NuxtLink>
-                <NuxtLink to="/admin/orders" class="app-btn app-btn-ghost app-btn-sm">🧾 {{ t('nav.orders') }}</NuxtLink>
+                <Link to="/admin/agents" class="app-btn app-btn-primary app-btn-sm">＋ {{ t('agents.createAgent') }}</Link>
+                <Link to="/admin/plans" class="app-btn app-btn-ghost app-btn-sm">💳 {{ t('nav.plans') }}</Link>
+                <Link to="/admin/orders" class="app-btn app-btn-ghost app-btn-sm">🧾 {{ t('nav.orders') }}</Link>
             </div>
         </div>
 
@@ -161,7 +162,7 @@ const assetCards = computed<StatCard[]>(() => {
                         <span>⚡</span>
                         <span>{{ t('admin.modelUsage') }}</span>
                     </h3>
-                    <NuxtLink to="/admin/providers" class="app-link text-xs"> {{ t('nav.providers') }} › </NuxtLink>
+                    <Link to="/admin/providers" class="app-link text-xs"> {{ t('nav.providers') }} › </Link>
                 </div>
 
                 <div v-if="stats?.modelUsage?.length" class="space-y-3.5">
@@ -194,7 +195,7 @@ const assetCards = computed<StatCard[]>(() => {
                         <span>💬</span>
                         <span>{{ t('admin.recentConversations') }}</span>
                     </h3>
-                    <NuxtLink to="/admin/conversations" class="app-link text-xs"> {{ t('common.all') }} › </NuxtLink>
+                    <Link to="/admin/conversations" class="app-link text-xs"> {{ t('common.all') }} › </Link>
                 </div>
 
                 <div v-if="stats?.recentConversations?.length" class="divide-line divide-y">
@@ -230,7 +231,7 @@ const assetCards = computed<StatCard[]>(() => {
                         <span>👥</span>
                         <span>{{ t('admin.recentUsers') }}</span>
                     </h3>
-                    <NuxtLink to="/admin/users" class="app-link text-xs"> {{ t('nav.users') }} › </NuxtLink>
+                    <Link to="/admin/users" class="app-link text-xs"> {{ t('nav.users') }} › </Link>
                 </div>
 
                 <div v-if="stats?.recentUsers?.length" class="divide-line divide-y">

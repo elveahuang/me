@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, type AgentSummary, type ConversationSummary } from '@commons/contract';
-import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
+import { Route } from './index';
+import { Link } from '@tanstack/vue-router';
 
 const { t } = useI18n();
-const loaderData = getRouteApi('/_app/_auth/chat/').useLoaderData();
+const loaderData = Route.useLoaderData();
 
 const initialData = loaderData.value;
 const agents = ref<AgentSummary[]>(initialData?.agents ?? []);
@@ -111,14 +112,14 @@ async function removeConversation(id: string) {
                         <div v-for="n in 4" :key="n" class="app-skeleton h-11 !rounded-xl" />
                     </li>
                     <li v-for="c in conversations" :key="c.id" class="group relative rounded-xl transition-colors hover:bg-[color:var(--surface-2)]">
-                        <NuxtLink :to="`/chat/${c.agentId}?c=${c.id}`" class="block min-w-0 py-2.5 pr-8 pl-2.5 text-xs">
+                        <Link :to="`/chat/${c.agentId}?c=${c.id}`" class="block min-w-0 py-2.5 pr-8 pl-2.5 text-xs">
                             <p class="group-hover-brand truncate font-semibold transition-colors">{{ c.title }}</p>
                             <p class="text-faint mt-1 flex items-center gap-1.5 text-[10px]">
                                 <span class="truncate">{{ c.agentName }}</span>
                                 <span>·</span>
                                 <span class="whitespace-nowrap">{{ formatDate(c.updatedAt) }}</span>
                             </p>
-                        </NuxtLink>
+                        </Link>
                         <button
                             type="button"
                             class="app-hover-reveal text-faint text-hover-danger absolute top-1/2 right-1.5 block -translate-y-1/2 rounded-md p-2 transition-colors"
@@ -187,7 +188,7 @@ async function removeConversation(id: string) {
 
             <!-- 智能体网格卡片：主体宽度足够，三列铺开 -->
             <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <NuxtLink
+                <Link
                     v-for="agent in filteredAgents"
                     :key="agent.id"
                     :to="`/chat/${agent.id}`"
@@ -230,7 +231,7 @@ async function removeConversation(id: string) {
                         {{ t('agents.startChat') }}
                         <span aria-hidden="true">→</span>
                     </span>
-                </NuxtLink>
+                </Link>
 
                 <!-- 空态：区分「搜索无结果」与「平台暂无智能体」，各自给出下一步；加载失败时由上方错误横幅独占表达 -->
                 <div v-if="!filteredAgents.length && !loading && !loadError" class="app-card col-span-full">

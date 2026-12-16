@@ -1,9 +1,12 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { adminCoreRoutes } from '~/server/routes/admin/index';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleGetAdminPlans, handlePostAdminPlans } from '~/server/services/admin/index';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/admin/plans')({
     server: {
-        handlers: routeHandlers(adminCoreRoutes, '/api/admin/plans'),
+        handlers: apiHandlers({
+            GET: handleGetAdminPlans,
+            POST: handlePostAdminPlans,
+        }),
     },
 });

@@ -1,13 +1,11 @@
 import { ensureSystemSettingsLoaded, resetSystemSettingsLoadState } from '../bootstrap';
-import { ApiContext, type ApiMethod, type ApiRouteHandler, type ApiRouteHandlers, type ApiRouteMap } from './api-context';
+import { ApiContext, type ApiMethod, type ApiRouteHandler, type ApiRouteHandlers } from './api-context';
 import { preflightResponse, withCors } from './cors';
 import { ApiError } from './errors';
 import { errorLogFields, logApiRequest, logger } from './logger';
 
-export type { ApiContext, ApiMethod, ApiRouteHandler, ApiRouteHandlers, ApiRouteMap } from './api-context';
+export type { ApiContext, ApiMethod, ApiRouteHandler, ApiRouteHandlers } from './api-context';
 export { resetSystemSettingsLoadState };
-
-export const API_NOT_FOUND_STATUS = 404;
 
 export function apiNotFoundResponse(pathname: string): Response {
     return new Response(JSON.stringify({ statusCode: 404, statusMessage: `接口不存在: ${pathname}`, stack: [] }), {
@@ -92,7 +90,7 @@ export async function executeApiHandler(handler: ApiRouteHandler, request: Reque
 
 export type ApiRouteContext = { request: Request; params?: Record<string, string> };
 
-export type ApiStartHandler = (ctx: ApiRouteContext) => Promise<Response>;
+export type ApiStartHandler = (ctx: ApiRouteContext) => Response | Promise<Response>;
 
 export interface ApiStartHandlers {
     GET?: ApiStartHandler;
@@ -106,7 +104,7 @@ export interface ApiStartHandlers {
 }
 
 /**
- * 将 domain handler 表适配为 TanStack Start server route 的 handlers 对象。
+ * 将文件路由中的方法处理器适配为 TanStack Start server route 的 handlers 对象。
  * 返回对象按 HTTP 方法匹配，OPTIONS 始终返回 CORS 预检结果，未声明方法返回统一 JSON 404。
  */
 export function apiHandlers(handlers: ApiRouteHandlers): ApiStartHandlers {
@@ -127,28 +125,6 @@ export function apiHandlers(handlers: ApiRouteHandlers): ApiStartHandlers {
         };
     }
     return wrapped;
-}
-
-/** 将文件路由的 `$param` 段规整为 `:param`，用于与 domain handler 表中的路径键比较。 */
-function normalizeRoutePattern(path: string): string {
-    return path
-        .split('/')
-        .map((segment) => (segment.startsWith('$') && segment.length > 1 ? `:${segment.slice(1)}` : segment))
-        .join('/');
-}
-
-/** 从以 `"METHOD /path"` 为键的路由表提取某个完整 pathname 对应的 Start server route handlers。 */
-export function routeHandlers(routes: ApiRouteMap, pathname: string): ApiStartHandlers {
-    const handlers: ApiRouteHandlers = {};
-    const target = normalizeRoutePattern(pathname);
-    for (const [key, handler] of Object.entries(routes)) {
-        const sep = key.indexOf(' ');
-        if (sep <= 0) continue;
-        const method = key.slice(0, sep).toUpperCase() as ApiMethod;
-        const path = key.slice(sep + 1);
-        if (normalizeRoutePattern(path) === target) handlers[method] = handler;
-    }
-    return apiHandlers(handlers);
 }
 
 /** 未匹配的 `/api/**` 兜底：统一 JSON 404，同时让 OPTIONS 走 CORS 预检。 */

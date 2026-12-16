@@ -6,6 +6,7 @@ import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useI18n } from 'vue-i18n';
 import { downloadMarkdownFile, formatConversationMarkdown, type ExportMessage } from '@commons/markdown-export';
 import { useChatAttachments } from '~/composables/useChatAttachments';
+import { Link } from '@tanstack/vue-router';
 
 /**
  * 对话主视窗：首页（`/`）与智能体对话页（`/chat/:agentId`）共用。
@@ -560,9 +561,9 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                                     <p class="mt-0.5 text-[11px] opacity-80">{{ t('billing.subtitle') }}</p>
                                 </div>
                             </div>
-                            <NuxtLink to="/pricing" class="app-btn app-btn-primary">
+                            <Link to="/pricing" class="app-btn app-btn-primary">
                                 {{ t('chat.upgradeNow') }}
-                            </NuxtLink>
+                            </Link>
                         </div>
                     </template>
                     <template v-else>
@@ -715,7 +716,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             <AppIcon name="tray-arrow-up" :size="14" />
                             <span>{{ uploadingInChat ? t('attachments.uploading') : t('chat.uploadAndAttach') }}</span>
                         </button>
-                        <NuxtLink to="/attachments" class="app-btn app-btn-ghost !py-1.5">{{ t('attachments.title') }} →</NuxtLink>
+                        <Link to="/attachments" class="app-btn app-btn-ghost !py-1.5">{{ t('attachments.title') }} →</Link>
                     </div>
 
                     <div v-if="attachLoading" class="mt-3 space-y-2">

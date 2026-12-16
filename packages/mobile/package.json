@@ -17,6 +17,7 @@
         "@ionic/core": "^9.1.0",
         "@ionic/vue": "^9.1.0",
         "@ionic/vue-router": "^9.1.0",
+        "@repo/config": "workspace:*",
         "@repo/commons": "workspace:*",
         "ai": "^7.1.7",
         "better-auth": "^1.7.30",

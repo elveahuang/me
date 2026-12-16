@@ -11,11 +11,10 @@ packages/
   webapp/    TanStack Start (Vue 3) 全栈（SSR 页面 + TanStack Start Server Routes API）
     src/
       server/
-        routes/         模块化 API 处理器表（auth/chat/conversations/attachments/billing + admin/*）
+        services/       具名 API 处理器实现（auth/chat/conversations/attachments/billing + admin/*）
         utils/          db(drizzle)/auth/providers/skills/mcp/embedding(pgvector)/document-parser
         fns/            server functions（SSR 数据加载）
-        api-registry.ts 汇总全部 API 路由表
-        api-dispatcher.ts 进程内 API 分发（SSR / 集成测试复用同一 handler 表）
+        api-dispatcher.ts 进程内 API 分发（自动发现 src/routes/api/** 文件路由，供 server function / 集成测试复用）
         utils/api-route.ts / api-context.ts / cors.ts  Start Server Route 适配、上下文与 CORS/错误处理
         db/schema.ts    全部表定义（drizzle-orm + PostgreSQL + pgvector）
       routes/           TanStack 文件路由：页面（/login /register /chat /profile /admin/*）与 api/** Server Routes

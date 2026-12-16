@@ -1,9 +1,12 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { conversationRoutes } from '~/server/routes/conversations';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleGetConversations, handlePostConversations } from '~/server/services/conversations';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/conversations')({
     server: {
-        handlers: routeHandlers(conversationRoutes, '/api/conversations'),
+        handlers: apiHandlers({
+            GET: handleGetConversations,
+            POST: handlePostConversations,
+        }),
     },
 });

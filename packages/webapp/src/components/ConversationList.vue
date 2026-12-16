@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { extractApiError, type ConversationSummary } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+import { useLocation } from '@tanstack/vue-router';
+import { Link } from '@tanstack/vue-router';
 
 /**
  * 会话历史侧栏：首页（全部会话）与智能体对话页（该智能体的会话）共用。
@@ -37,7 +39,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const route = useRoute();
+const location = useLocation();
 
 /** 两种形态的根样式在此收口，避免调用方用外部 class 去跟 hidden/flex/w-64 打 cascade 优先级仗 */
 const rootClass = computed(() =>
@@ -45,7 +47,7 @@ const rootClass = computed(() =>
 );
 
 /** 首页是根路径，去智能体广场不叫「返回」：只有对话页才显示回退箭头 */
-const backArrow = computed(() => (route.path === '/' ? '' : '← '));
+const backArrow = computed(() => (location.value.pathname === '/' ? '' : '← '));
 
 const searchQuery = ref('');
 const editingTitleId = ref<string | null>(null);
@@ -118,9 +120,9 @@ async function removeConversation(id: string) {
 <template>
     <aside :class="rootClass">
         <div class="app-divider border-t-0 p-3">
-            <NuxtLink to="/chat" class="text-muted-2 text-hover-brand flex items-center gap-1.5 text-xs font-semibold transition-colors">
+            <Link to="/chat" class="text-muted-2 text-hover-brand flex items-center gap-1.5 text-xs font-semibold transition-colors">
                 <span>{{ backArrow }}{{ t('nav.agents') }}</span>
-            </NuxtLink>
+            </Link>
         </div>
         <div class="p-3">
             <button class="app-btn app-btn-primary w-full" @click="emit('create')">+ {{ t('chat.newChat') }}</button>

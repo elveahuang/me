@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { publicRoutes } from '~/server/routes/public';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleGetPlans } from '~/server/services/public';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/plans')({
     server: {
-        handlers: routeHandlers(publicRoutes, '/api/plans'),
+        handlers: apiHandlers({
+            GET: handleGetPlans,
+        }),
     },
 });

@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { attachmentRoutes } from '~/server/routes/attachments';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleGetAttachmentsIdRaw } from '~/server/services/attachments';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/attachments/$id/raw')({
     server: {
-        handlers: routeHandlers(attachmentRoutes, '/api/attachments/$id/raw'),
+        handlers: apiHandlers({
+            GET: handleGetAttachmentsIdRaw,
+        }),
     },
 });

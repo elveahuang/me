@@ -1,9 +1,12 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { adminInfraRoutes } from '~/server/routes/admin/storage';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleDeleteAdminConversationsId, handleGetAdminConversationsId } from '~/server/services/admin/storage';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/admin/conversations/$id')({
     server: {
-        handlers: routeHandlers(adminInfraRoutes, '/api/admin/conversations/$id'),
+        handlers: apiHandlers({
+            GET: handleGetAdminConversationsId,
+            DELETE: handleDeleteAdminConversationsId,
+        }),
     },
 });

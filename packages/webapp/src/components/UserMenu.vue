@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+import { Link, useNavigate } from '@tanstack/vue-router';
 
 /**
  * 用户菜单：头部右侧的纯头像下拉。
@@ -8,6 +9,7 @@ import { useI18n } from 'vue-i18n';
  * 未登录时由外层直接展示登录、注册按钮。
  */
 const { t } = useI18n();
+const navigate = useNavigate();
 const { session, signOut } = useSession();
 
 /** 登出失败就地显示在菜单面板内（菜单保持打开、会话不清除） */
@@ -21,7 +23,7 @@ async function logout() {
         showLogoutError(extractApiError(e, t('common.error')));
         return;
     }
-    await navigateTo('/login');
+    await navigate({ to: '/login' });
 }
 </script>
 
@@ -50,14 +52,14 @@ async function logout() {
             </div>
             <div class="app-dropdown-divider" />
 
-            <NuxtLink to="/profile" role="menuitem" class="app-dropdown-item" @click="close">
+            <Link to="/profile" role="menuitem" class="app-dropdown-item" @click="close">
                 <AppIcon name="account-outline" :size="16" />
                 <span>{{ t('nav.profile') }}</span>
-            </NuxtLink>
-            <NuxtLink v-if="session.user.role === 'admin'" to="/admin" role="menuitem" class="app-dropdown-item" @click="close">
+            </Link>
+            <Link v-if="session.user.role === 'admin'" to="/admin" role="menuitem" class="app-dropdown-item" @click="close">
                 <AppIcon name="shield-account-outline" :size="16" />
                 <span>{{ t('nav.admin') }}</span>
-            </NuxtLink>
+            </Link>
 
             <div class="app-dropdown-divider" />
             <button type="button" role="menuitem" class="app-dropdown-item app-dropdown-item-danger" @click="logout">

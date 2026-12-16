@@ -1,11 +1,4 @@
-import {
-    ATTACHMENT_MAX_SIZE_MB,
-    isAttachmentMimeAllowed,
-    validateAttachmentFile,
-    type AttachmentFileIssue,
-    type AttachmentRecord,
-    type UploadConfigResponse,
-} from '@commons/contract';
+import { ATTACHMENT_MAX_SIZE_MB, validateAttachmentFile, type AttachmentFileIssue, type AttachmentRecord, type UploadConfigResponse } from '@commons/contract';
 import { $fetch } from './http';
 
 /** 无服务端配置/请求失败时的兜底上传策略 */
@@ -48,10 +41,6 @@ export async function fetchUploadConfig(force = false): Promise<UploadConfigResp
     return inflightConfig;
 }
 
-export function resetUploadConfigCache(): void {
-    cachedConfig = null;
-}
-
 export interface UploadLabels {
     nameRequired: string;
     fileEmpty: string;
@@ -67,10 +56,6 @@ export function uploadIssueMessage(issue: AttachmentFileIssue, maxMb: number, mi
 }
 
 /** 与服务端 isMimeAllowed 共用 commons 契约实现，避免两端大小写/通配符规则漂移 */
-export function isUploadMimeAllowed(config: UploadConfigResponse, mimeType: string): boolean {
-    return isAttachmentMimeAllowed(config.allowedMimeTypes, mimeType);
-}
-
 /** 校验并上传单个附件：大小上限与 MIME 白名单均取自服务端上传策略，不再硬编码 20MB 或只依赖服务端拒绝 */
 export async function uploadAttachmentFile(file: File, category: string, labels: UploadLabels): Promise<AttachmentRecord> {
     const config = await fetchUploadConfig();

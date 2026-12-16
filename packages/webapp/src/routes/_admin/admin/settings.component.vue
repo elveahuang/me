@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { useLocation, useNavigate } from '@tanstack/vue-router';
 
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
+const location = useLocation();
+const navigate = useNavigate();
 
 type TabKey = 'basic' | 'storage';
 const tabs = computed<{ key: TabKey; label: string }[]>(() => [
@@ -11,11 +12,13 @@ const tabs = computed<{ key: TabKey; label: string }[]>(() => [
     { key: 'storage', label: t('nav.storage') },
 ]);
 
+const searchParams = computed(() => location.value.search as Record<string, unknown>);
+
 /** 当前分区由 ?tab= 决定，便于深链到指定分区；默认基础设置 */
-const active = computed<TabKey>(() => (route.query.tab === 'storage' ? 'storage' : 'basic'));
+const active = computed<TabKey>(() => (searchParams.value.tab === 'storage' ? 'storage' : 'basic'));
 
 function setTab(key: TabKey) {
-    router.replace({ query: { ...route.query, tab: key } });
+    void navigate({ to: location.value.pathname, search: { ...location.value.search, tab: key }, replace: true });
 }
 </script>
 

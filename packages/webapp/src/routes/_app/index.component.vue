@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { getRouteApi } from '@tanstack/vue-router';
 import { useSession, useSiteSettings } from '~/lib/app-state';
 import { useSeoMeta } from '~/lib/head';
+import { Route } from './index';
 
 const { t } = useI18n();
 const { session } = useSession();
 const siteTitle = useSiteSettings().siteTitle;
-const homeData = getRouteApi('/_app/').useLoaderData();
+const homeData = Route.useLoaderData();
 const seoDescription = computed(() => t('home.seoDescription'));
 useSeoMeta({
     description: seoDescription,

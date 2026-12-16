@@ -9,9 +9,9 @@ import {
     type AttachmentRecord,
     type AttachmentsResponse,
 } from '@commons/contract';
-import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
 import { uploadAttachmentFile, type UploadLabels } from '~/lib/upload';
+import { Route } from './attachments';
 
 const { t, locale } = useI18n();
 const uploadLabels: UploadLabels = {
@@ -20,7 +20,7 @@ const uploadLabels: UploadLabels = {
     fileTooLarge: (maxMb) => t('attachments.uploadFileTooLarge', { maxMb }),
     mimeTypeNotAllowed: (mimeType) => t('attachments.uploadFileMimeNotAllowed', { mimeType }),
 };
-const loaderData = getRouteApi('/_app/_auth/attachments').useLoaderData();
+const loaderData = Route.useLoaderData();
 
 const initialData = loaderData.value;
 const attachments = ref<AttachmentRecord[]>(initialData?.attachments ?? []);

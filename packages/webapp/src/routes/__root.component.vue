@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import '~/assets/css/main.css';
 import { computed, getCurrentInstance } from 'vue';
-import { HeadContent, Html, Body, Outlet, Scripts, getRouteApi } from '@tanstack/vue-router';
+import { HeadContent, Html, Body, Outlet, Scripts } from '@tanstack/vue-router';
 import ui from '@nuxt/ui/vue-plugin';
 import { createI18n } from 'vue-i18n';
 import enUS from '~/locales/en-US';
 import zhCN from '~/locales/zh-CN';
 import { createAppState, provideAppState } from '~/lib/app-state';
-import { NuxtLink } from '~/lib/router-compat';
 import { isAppLocale, normalizeDefaultLocale, resolveClientLocale, type AppLocale } from '~/lib/i18n';
+import { Route as RootRoute } from './__root';
 
-const rootData = getRouteApi('__root__').useLoaderData();
+const rootData = RootRoute.useLoaderData();
 const data = computed(() => rootData.value);
 const serverLocale: AppLocale = isAppLocale(data.value?.locale) ? data.value.locale : normalizeDefaultLocale(data.value?.settings?.defaultLocale);
 const locale = typeof window === 'undefined' ? serverLocale : resolveClientLocale(serverLocale);
@@ -37,7 +37,6 @@ if (typeof window === 'undefined') {
             messages: { 'zh-CN': zhCN, 'en-US': enUS },
         });
         app.use(i18n);
-        app.component('NuxtLink', NuxtLink);
     }
 }
 </script>

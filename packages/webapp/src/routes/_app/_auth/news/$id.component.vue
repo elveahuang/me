@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, type NewsDetailResponse } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
-import { getRouteApi, useNavigate, useParams } from '@tanstack/vue-router';
+import { Link, useNavigate, useParams } from '@tanstack/vue-router';
 import { $fetch } from '~/lib/http';
 import { useHead } from '~/lib/head';
+import { Route } from './$id';
 
 const { t } = useI18n();
 const params = useParams({ from: '/_app/_auth/news/$id' });
 const navigate = useNavigate();
-const loaderData = getRouteApi('/_app/_auth/news/$id').useLoaderData();
+const loaderData = Route.useLoaderData();
 const article = ref<NewsDetailResponse | null>(loaderData.value ?? null);
 const loading = ref(!loaderData.value);
 const error = ref('');
@@ -91,10 +92,10 @@ useHead(() => ({ title: article.value ? `${article.value.title} - ME` : 'ME' }))
             <section v-if="article.related?.length" class="app-divider space-y-3 pt-5">
                 <h2 class="text-sm font-black">{{ t('news.relatedTitle') }}</h2>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <NuxtLink v-for="item in article.related" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover p-3">
+                    <Link v-for="item in article.related" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover p-3">
                         <p class="line-clamp-2 text-xs font-bold">{{ item.title }}</p>
                         <p class="text-faint mt-1.5 text-[10px]">{{ formatDate(item.publishedAt || item.createdAt) }}</p>
-                    </NuxtLink>
+                    </Link>
                 </div>
             </section>
         </article>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useLocation } from '@tanstack/vue-router';
 
 /**
  * 轻量下拉浮层：点击外部 / Esc 关闭，滚动或路由变化时自动收起。
@@ -26,7 +27,7 @@ const props = withDefaults(
 
 const open = ref(false);
 const root = ref<HTMLElement | null>(null);
-const route = useRoute();
+const location = useLocation();
 
 function toggle() {
     open.value = !open.value;
@@ -51,7 +52,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 // 路由变化时收起，避免跳转后浮层残留在新页面上
-watch(() => route.fullPath, close);
+watch(() => location.value.href, close);
 
 onMounted(() => {
     document.addEventListener('pointerdown', onDocumentPointerDown);

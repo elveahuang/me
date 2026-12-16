@@ -12,7 +12,7 @@ import { useI18n } from 'vue-i18n';
  * - 汉堡按钮外层包 lg:hidden 容器而非在 .app-btn 上加变体：主题 CSS 未分层，
  *   .app-btn 的 display 会压掉 utilities 层的 lg:hidden（详见 AGENTS.md）。
  */
-import { Outlet } from '@tanstack/vue-router';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
 import { useAppLocale } from '~/composables/useAppLocale';
 
 const { t, locale } = useI18n();
@@ -20,7 +20,8 @@ const { setLocale } = useAppLocale();
 const { session, load } = useSession();
 const siteTitle = useSiteSettings().siteTitle;
 
-const route = useRoute();
+const location = useLocation();
+const navigate = useNavigate();
 const drawerOpen = ref(false);
 const drawerRef = ref<HTMLElement | null>(null);
 
@@ -135,7 +136,7 @@ watch(drawerOpen, async (open) => {
 });
 
 watch(
-    () => route.fullPath,
+    () => location.value.href,
     () => (drawerOpen.value = false),
 );
 
@@ -144,7 +145,7 @@ useCloseDrawerOnWide(drawerOpen);
 
 // 进入个人中心即刷新角标（消息通知分区在其中，标记已读后由共享状态同步）
 watch(
-    () => route.path,
+    () => location.value.pathname,
     (path) => {
         if (path === '/profile') void refreshUnread();
     },
@@ -181,7 +182,7 @@ async function logout() {
         showShellError(extractApiError(e, t('common.error')));
         return;
     }
-    await navigateTo('/login');
+    await navigate({ to: '/login' });
 }
 </script>
 
@@ -194,27 +195,27 @@ async function logout() {
             style="border-color: var(--line); background-color: color-mix(in oklab, var(--surface) 85%, transparent)"
         >
             <div class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
-                <NuxtLink to="/" class="group flex shrink-0 items-center gap-2.5">
+                <Link to="/" class="group flex shrink-0 items-center gap-2.5">
                     <span class="app-avatar h-9 w-9 text-sm shadow-xs transition-transform group-hover:scale-105">ME</span>
                     <span class="text-brand hidden text-lg font-black tracking-tight sm:inline">{{ siteTitle }}</span>
-                </NuxtLink>
+                </Link>
 
                 <!-- 桌面端主导航（纯文字） -->
                 <nav class="ml-4 hidden items-center gap-1 lg:flex">
-                    <NuxtLink
+                    <Link
                         v-for="link in primaryLinks"
                         :key="link.to"
                         :to="link.to"
                         class="app-nav-link inline-flex items-center"
-                        active-class="app-nav-link-active"
+                        :active-props="{ class: 'app-nav-link-active' }"
                     >
                         <span>{{ link.label }}</span>
-                    </NuxtLink>
+                    </Link>
                 </nav>
 
                 <div class="ml-auto flex items-center gap-1.5">
                     <!-- 消息入口（带未读角标），直达个人中心的消息通知分区 -->
-                    <NuxtLink
+                    <Link
                         v-if="session"
                         to="/profile/notifications"
                         class="app-btn app-btn-ghost app-btn-icon relative"
@@ -228,7 +229,7 @@ async function logout() {
                         >
                             {{ unreadCount > 99 ? '99+' : unreadCount }}
                         </span>
-                    </NuxtLink>
+                    </Link>
 
                     <!-- 外观设置：桌面端收进下拉，避免头部堆一排主题按钮 -->
                     <AppDropdown class="hidden lg:block" align="right" width="18rem">
@@ -258,8 +259,8 @@ async function logout() {
                     <UserMenu />
 
                     <template v-if="!session">
-                        <NuxtLink to="/login" class="app-nav-link hidden sm:inline-flex">{{ t('nav.login') }}</NuxtLink>
-                        <NuxtLink to="/register" class="app-btn app-btn-primary">{{ t('nav.register') }}</NuxtLink>
+                        <Link to="/login" class="app-nav-link hidden sm:inline-flex">{{ t('nav.login') }}</Link>
+                        <Link to="/register" class="app-btn app-btn-primary">{{ t('nav.register') }}</Link>
                     </template>
 
                     <!-- 移动端汉堡菜单：固定在头部最右端；外层 lg:hidden 容器负责桌面端隐藏 -->
@@ -293,8 +294,8 @@ async function logout() {
             <div class="text-faint mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs sm:flex-row sm:px-6">
                 <span>© {{ new Date().getFullYear() }} {{ siteTitle }}</span>
                 <nav class="flex items-center gap-4">
-                    <NuxtLink to="/pricing" class="transition-colors hover:text-[color:var(--content-soft)]">{{ t('nav.pricing') }}</NuxtLink>
-                    <NuxtLink to="/" class="transition-colors hover:text-[color:var(--content-soft)]">{{ t('nav.chat') }}</NuxtLink>
+                    <Link to="/pricing" class="transition-colors hover:text-[color:var(--content-soft)]">{{ t('nav.pricing') }}</Link>
+                    <Link to="/" class="transition-colors hover:text-[color:var(--content-soft)]">{{ t('nav.chat') }}</Link>
                 </nav>
             </div>
         </footer>
@@ -343,14 +344,20 @@ async function logout() {
 
                         <nav class="space-y-1">
                             <p class="app-sidebar-group-title !px-2">{{ t('common.navigation') }}</p>
-                            <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to" class="app-sidebar-link" active-class="app-sidebar-link-active">
+                            <Link
+                                v-for="link in navLinks"
+                                :key="link.to"
+                                :to="link.to"
+                                class="app-sidebar-link"
+                                :active-props="{ class: 'app-sidebar-link-active' }"
+                            >
                                 <AppIcon :name="link.icon" :size="17" />
                                 <span>{{ link.label }}</span>
-                            </NuxtLink>
-                            <NuxtLink v-if="session" to="/profile" class="app-sidebar-link" active-class="app-sidebar-link-active">
+                            </Link>
+                            <Link v-if="session" to="/profile" class="app-sidebar-link" :active-props="{ class: 'app-sidebar-link-active' }">
                                 <AppIcon name="account-outline" :size="17" />
                                 <span>{{ t('nav.profile') }}</span>
-                            </NuxtLink>
+                            </Link>
                         </nav>
 
                         <div class="app-divider" />
@@ -372,8 +379,8 @@ async function logout() {
                             <span>{{ t('nav.logout') }}</span>
                         </button>
                         <div v-else class="app-page-actions">
-                            <NuxtLink to="/login" class="app-btn app-btn-outline flex-1">{{ t('nav.login') }}</NuxtLink>
-                            <NuxtLink to="/register" class="app-btn app-btn-primary flex-1">{{ t('nav.register') }}</NuxtLink>
+                            <Link to="/login" class="app-btn app-btn-outline flex-1">{{ t('nav.login') }}</Link>
+                            <Link to="/register" class="app-btn app-btn-primary flex-1">{{ t('nav.register') }}</Link>
                         </div>
                     </div>
                 </aside>

@@ -1,5 +1,6 @@
 import type { SessionUser } from '@commons/contract';
 import { computed, inject, provide, ref, type InjectionKey, type Ref } from 'vue';
+import { getServerSession } from '~/server/fns/session';
 import { authClient } from '~/utils/auth-client';
 import { $fetch } from './http';
 import { DEFAULT_SITE_SETTINGS, isAppLocale, type AppLocale, type AppSiteSettings } from './i18n';
@@ -74,8 +75,18 @@ function isRejectedByAuth(error: unknown): boolean {
 
 /**
  * 会话探测：只有 401/403 判定为匿名；网络抖动/5xx 保留上一次会话，不误判登出。
+ * SSR 阶段直接调用服务端函数读取当前请求会话，避免在服务端用相对 URL 发起回环 HTTP 请求。
  */
 export async function resolveClientSession(): Promise<{ status: 'signed-in'; session: { user: SessionUser } } | { status: 'anonymous' } | { status: 'error' }> {
+    if (typeof window === 'undefined') {
+        try {
+            const res = await getServerSession();
+            if (res.error) return { status: 'error' };
+            return res.user ? { status: 'signed-in', session: { user: res.user } } : { status: 'anonymous' };
+        } catch {
+            return { status: 'error' };
+        }
+    }
     try {
         const res = await $fetch<{ user?: SessionUser } | null>('/api/auth/get-session');
         return res?.user ? { status: 'signed-in', session: res as { user: SessionUser } } : { status: 'anonymous' };
@@ -104,14 +115,6 @@ export function useState<T>(key: string, init: () => T): Ref<T> {
 
 export function useSiteSettings(): AppSiteSettings {
     return useAppState().siteSettings;
-}
-
-export function useInitialLocale(): AppLocale {
-    return useAppState().initialLocale;
-}
-
-export function useInitialBrand(): string | null {
-    return useAppState().initialBrand;
 }
 
 export function useSession() {
@@ -146,8 +149,4 @@ export function useSession() {
         signOut,
         isAdmin: computed(() => state.session.value?.user?.role === 'admin'),
     };
-}
-
-export function isValidLocale(value: unknown) {
-    return isAppLocale(value);
 }

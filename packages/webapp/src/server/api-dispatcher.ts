@@ -1,34 +1,129 @@
-import { apiRouteMap } from './api-registry';
-import type { ApiMethod, ApiRouteHandler } from './utils/api-context';
-import { apiNotFoundResponse, executeApiHandler } from './utils/api-route';
-import { auth } from './utils/auth';
-import { isAuthOriginAllowed, preflightResponse } from './utils/cors';
-import { createApiError } from './utils/errors';
+import { betterAuthHandlers } from './services/auth';
+import { apiNotFoundResponse, executeApiHandler, type ApiStartHandler, type ApiStartHandlers } from './utils/api-route';
+import { preflightResponse } from './utils/cors';
 
-interface CompiledRoute {
-    method: string;
-    segments: Array<{ param?: string; value?: string }>;
-    handler: ApiRouteHandler;
+export interface ApiRouteDiscoveryEntry {
+    path: string;
+    handlers: ApiStartHandlers;
 }
 
-function compileRoutes(): CompiledRoute[] {
-    const compiled: CompiledRoute[] = [];
-    for (const [key, handler] of Object.entries(apiRouteMap)) {
-        const sep = key.indexOf(' ');
-        if (sep <= 0) continue;
-        const method = key.slice(0, sep).toUpperCase();
-        let path = key.slice(sep + 1);
-        if (path.length > 1) path = path.replace(/\/+$/, '');
+interface ApiRouteModule {
+    Route?: {
+        options?: {
+            server?: {
+                handlers?: ApiStartHandlers;
+            };
+        };
+    };
+}
+
+interface CompiledRoute {
+    segments: Array<{ param?: string; value?: string }>;
+    handlers: ApiStartHandlers;
+}
+
+/** 兜底与 Better Auth 通配入口不参与自动发现（/api/auth/wechat* 等具体路由仍参与）。 */
+const IGNORED_API_ROUTES = new Set(['index', '$', 'auth', 'auth/$']);
+
+function normalizeRouteKey(key: string): string {
+    return key.replace(/^.*?routes\/api\//, '').replace(/\.ts$/, '');
+}
+
+function routePathFromKey(rel: string): string {
+    return `/api/${rel}`;
+}
+
+/**
+ * Vite/生产构建环境：编译期通过 import.meta.glob 收集 src/routes/api/** 下的所有文件路由模块，
+ * 运行时直接读取 `Route.options.server.handlers`。tsx 等 Node 环境没有 import.meta.glob，
+ * 调用会抛错，由下方文件系统扫描兜底。
+ */
+function discoverRoutesFromViteGlob(): ApiRouteDiscoveryEntry[] | null {
+    try {
+        const modules = import.meta.glob('../routes/api/**/*.ts', { eager: true }) as Record<string, ApiRouteModule>;
+        const entries: ApiRouteDiscoveryEntry[] = [];
+        for (const [key, module] of Object.entries(modules)) {
+            const rel = normalizeRouteKey(key);
+            if (IGNORED_API_ROUTES.has(rel)) continue;
+            const handlers = module.Route?.options?.server?.handlers;
+            if (handlers) entries.push({ path: routePathFromKey(rel), handlers });
+        }
+        return entries;
+    } catch {
+        return null;
+    }
+}
+
+/** tsx / 集成测试环境：扫描 src/routes/api 目录后按需动态导入每个路由文件。 */
+async function discoverRoutesFromFileSystem(): Promise<ApiRouteDiscoveryEntry[]> {
+    const [{ readdirSync, statSync }, { join, relative, sep }, { fileURLToPath, pathToFileURL }] = await Promise.all([
+        import('node:fs'),
+        import('node:path'),
+        import('node:url'),
+    ]);
+    const routesDir = fileURLToPath(new URL('../routes/api', import.meta.url));
+    const files: Array<{ full: string; rel: string }> = [];
+
+    const walk = (dir: string) => {
+        for (const entry of readdirSync(dir)) {
+            const full = join(dir, entry);
+            if (statSync(full).isDirectory()) {
+                walk(full);
+            } else if (entry.endsWith('.ts')) {
+                files.push({ full, rel: relative(routesDir, full).split(sep).join('/').replace(/\.ts$/, '') });
+            }
+        }
+    };
+    walk(routesDir);
+
+    files.sort((a, b) => a.rel.localeCompare(b.rel));
+    const entries: ApiRouteDiscoveryEntry[] = [];
+    for (const file of files) {
+        if (IGNORED_API_ROUTES.has(file.rel)) continue;
+        const module = (await import(pathToFileURL(file.full).href)) as ApiRouteModule;
+        const handlers = module.Route?.options?.server?.handlers;
+        if (handlers) entries.push({ path: routePathFromKey(file.rel), handlers });
+    }
+    return entries;
+}
+
+let discoveredRoutesPromise: Promise<ApiRouteDiscoveryEntry[]> | null = null;
+
+/** 发现所有具体 API 文件路由（不依赖预生成清单；供分发器与一致性测试复用）。 */
+export function discoverApiRoutes(): Promise<ApiRouteDiscoveryEntry[]> {
+    if (!discoveredRoutesPromise) {
+        discoveredRoutesPromise = (async () => {
+            const fromGlob = discoverRoutesFromViteGlob();
+            if (fromGlob) return fromGlob;
+            return discoverRoutesFromFileSystem();
+        })();
+    }
+    return discoveredRoutesPromise;
+}
+
+function compileRoutes(entries: ApiRouteDiscoveryEntry[]): Map<number, CompiledRoute[]> {
+    const bySegmentCount = new Map<number, CompiledRoute[]>();
+    for (const { path, handlers } of entries) {
         const segments = path
             .split('/')
             .filter(Boolean)
-            .map((segment) => (segment.startsWith(':') ? { param: segment.slice(1) } : { value: segment }));
-        compiled.push({ method, segments, handler });
+            .map((segment) => (segment.startsWith('$') && segment.length > 1 ? { param: segment.slice(1) } : { value: segment }));
+        const route: CompiledRoute = { segments, handlers };
+        const bucket = bySegmentCount.get(segments.length);
+        if (bucket) bucket.push(route);
+        else bySegmentCount.set(segments.length, [route]);
     }
-    return compiled;
+    return bySegmentCount;
 }
 
-const compiledRoutes = compileRoutes();
+let compiledRoutesPromise: Promise<Map<number, CompiledRoute[]>> | null = null;
+
+function getRoutesBySegmentCount(): Promise<Map<number, CompiledRoute[]>> {
+    if (!compiledRoutesPromise) {
+        compiledRoutesPromise = discoverApiRoutes().then(compileRoutes);
+    }
+    return compiledRoutesPromise;
+}
 
 function decodeParam(value: string): string {
     try {
@@ -38,11 +133,15 @@ function decodeParam(value: string): string {
     }
 }
 
-function matchRoute(method: string, segments: string[]): { handler: ApiRouteHandler; params: Record<string, string> } | null {
-    let best: { handler: ApiRouteHandler; params: Record<string, string>; staticCount: number } | null = null;
-    for (const route of compiledRoutes) {
-        if (route.method !== method && route.method !== 'ANY') continue;
-        if (route.segments.length !== segments.length) continue;
+/** 按文件路由路径匹配：静态段越多优先级越高，与 Start 文件路由的静态优先规则保持一致。 */
+function matchRoute(
+    routesBySegmentCount: Map<number, CompiledRoute[]>,
+    segments: string[],
+): { handlers: ApiStartHandlers; params: Record<string, string> } | null {
+    const candidates = routesBySegmentCount.get(segments.length);
+    if (!candidates) return null;
+    let best: { handlers: ApiStartHandlers; params: Record<string, string>; staticCount: number } | null = null;
+    for (const route of candidates) {
         const params: Record<string, string> = {};
         let matched = true;
         let staticCount = 0;
@@ -60,20 +159,25 @@ function matchRoute(method: string, segments: string[]): { handler: ApiRouteHand
             staticCount += 1;
         }
         if (matched && (!best || staticCount > best.staticCount)) {
-            best = { handler: route.handler, params, staticCount };
+            best = { handlers: route.handlers, params, staticCount };
         }
     }
-    return best ? { handler: best.handler, params: best.params } : null;
+    return best ? { handlers: best.handlers, params: best.params } : null;
 }
 
-/** Better Auth 前缀端点（wechat 扩展路由优先由 apiRouteMap 命中）。 */
+/** Better Auth 前缀端点（wechat 扩展路由优先由自动发现的具体路由命中）。 */
 function isBetterAuthPath(pathname: string): boolean {
     return pathname === '/api/auth' || pathname.startsWith('/api/auth/');
 }
 
+/** 自动发现的路由中每个方法处理器都由 apiHandlers 包装过；未声明的方法不回落到 ANY（ANY 是未匹配方法的 404 兜底）。 */
+function methodHandlerOf(handlers: ApiStartHandlers, method: string): ApiStartHandler | undefined {
+    return handlers[method as keyof ApiStartHandlers];
+}
+
 /**
- * 进程内 API 分发器：按与 TanStack Start server routes 相同的 handler 表路由请求。
- * 用于 SSR `$fetch` / server function、集成测试，以及非 Start 运行环境的直接调用。
+ * 进程内 API 分发器：按与 TanStack Start server routes 相同的文件路由路由请求。
+ * 用于 server function、集成测试，以及非 Start 运行环境的直接调用。
  */
 export async function dispatchApiRequest(request: Request): Promise<Response> {
     if (request.method.toUpperCase() === 'OPTIONS') return preflightResponse(request);
@@ -82,26 +186,19 @@ export async function dispatchApiRequest(request: Request): Promise<Response> {
     let pathname = url.pathname;
     if (pathname.length > 1) pathname = pathname.replace(/\/+$/, '');
     const segments = pathname.split('/').filter(Boolean);
-    const method = request.method.toUpperCase() as ApiMethod;
+    const method = request.method.toUpperCase();
 
-    const match = matchRoute(method, segments);
-    if (match) return executeApiHandler(match.handler, request, match.params);
+    const routesBySegmentCount = await getRoutesBySegmentCount();
+    const match = matchRoute(routesBySegmentCount, segments);
+    const handler = match ? methodHandlerOf(match.handlers, method) : undefined;
+    if (match && handler) return handler({ request, params: match.params });
 
     if (isBetterAuthPath(pathname)) {
-        return executeApiHandler(
-            async (c) => {
-                const method = c.req.method.toUpperCase();
-                if ((method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') && !isAuthOriginAllowed(c.req.raw)) {
-                    throw createApiError({ statusCode: 403, statusMessage: '请求来源不受信任' });
-                }
-                return auth.handler(c.req.raw);
-            },
-            request,
-            {},
-        );
+        const authHandler = methodHandlerOf(betterAuthHandlers, method) ?? betterAuthHandlers.ANY;
+        if (authHandler) return authHandler({ request, params: {} });
     }
 
-    return executeApiHandler(async () => apiNotFoundResponse(pathname), request, {});
+    return executeApiHandler(() => apiNotFoundResponse(pathname), request, {});
 }
 
 export const apiDispatcher = {

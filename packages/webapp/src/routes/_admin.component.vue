@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { computed, onMounted, ref, watch } from 'vue';
-import { Outlet } from '@tanstack/vue-router';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
 import { useAppLocale } from '~/composables/useAppLocale';
 import { useI18n } from 'vue-i18n';
 
 const { t, locale } = useI18n();
 const { setLocale } = useAppLocale();
-const route = useRoute();
+const location = useLocation();
+const navigate = useNavigate();
 
 const { session, load, signOut } = useSession();
 const sidebarCollapsed = ref(false);
@@ -69,12 +70,12 @@ onMounted(async () => {
     } catch {
         // ignore
     }
-    const active = groupKeyOfPath(route.path);
+    const active = groupKeyOfPath(location.value.pathname);
     openGroups.value = active ? [...new Set([...readStoredGroups(), active])] : readStoredGroups();
 });
 
 watch(
-    () => route.path,
+    () => location.value.pathname,
     (path) => {
         const active = groupKeyOfPath(path);
         if (active && !isGroupOpen(active)) {
@@ -109,7 +110,7 @@ async function handleLogout() {
         showShellError(extractApiError(e, t('common.error')));
         return;
     }
-    navigateTo('/login');
+    navigate({ to: '/login' });
 }
 
 // 导航菜单分组定义
@@ -161,7 +162,7 @@ const navGroups = computed(() => [
 // 计算当前页面名称
 const currentRouteName = computed(() => {
     for (const group of navGroups.value) {
-        const found = group.items.find((it) => it.path === route.path);
+        const found = group.items.find((it) => it.path === location.value.pathname);
         if (found) return found.label;
     }
     return t('nav.admin');
@@ -192,16 +193,16 @@ const currentRouteName = computed(() => {
                 </button>
 
                 <!-- 品牌标识 -->
-                <NuxtLink to="/admin" class="flex items-center gap-2.5">
+                <Link to="/admin" class="flex items-center gap-2.5">
                     <div class="bg-brand-gradient flex h-8 w-8 items-center justify-center rounded-xl text-sm font-black">ME</div>
                     <span class="text-strong hidden text-base font-black tracking-tight sm:inline-block">
                         {{ t('common.adminAppName') }}
                     </span>
-                </NuxtLink>
+                </Link>
 
                 <!-- 面包屑分隔符与当前定位 -->
                 <div class="border-line text-faint hidden items-center gap-2 border-l pl-3 text-xs md:flex">
-                    <NuxtLink to="/admin" class="app-link">{{ t('nav.admin') }}</NuxtLink>
+                    <Link to="/admin" class="app-link">{{ t('nav.admin') }}</Link>
                     <span>/</span>
                     <span class="text-strong font-semibold">{{ currentRouteName }}</span>
                 </div>
@@ -216,11 +217,11 @@ const currentRouteName = computed(() => {
                 </button>
 
                 <!-- 返回前台快捷入口 -->
-                <NuxtLink to="/" class="app-btn app-btn-soft app-btn-sm">
+                <Link to="/" class="app-btn app-btn-soft app-btn-sm">
                     <span>←</span>
                     <span class="hidden sm:inline">{{ t('nav.backToApp') }}</span>
                     <span class="sm:hidden">{{ t('nav.chat') }}</span>
-                </NuxtLink>
+                </Link>
 
                 <!-- 管理员身份徽章 -->
                 <div v-if="session" class="border-line flex items-center gap-2 border-l pl-2">
@@ -264,18 +265,19 @@ const currentRouteName = computed(() => {
                         </button>
                         <p v-else class="bg-surface-3 mx-2 my-2 h-px"></p>
 
-                        <NuxtLink
+                        <Link
                             v-for="item in sidebarCollapsed || isGroupOpen(group.key) ? group.items : []"
                             :key="item.path"
                             :to="item.path"
                             class="app-sidebar-link"
-                            exact-active-class="app-sidebar-link-active"
+                            :active-props="{ class: 'app-sidebar-link-active' }"
+                            :active-options="{ exact: true }"
                             :class="[sidebarCollapsed ? 'justify-center !px-0' : '']"
                             :title="sidebarCollapsed ? item.label : undefined"
                         >
                             <span class="text-base leading-none">{{ item.icon }}</span>
                             <span v-if="!sidebarCollapsed" class="truncate">{{ item.label }}</span>
-                        </NuxtLink>
+                        </Link>
                     </div>
                 </div>
 
@@ -296,17 +298,18 @@ const currentRouteName = computed(() => {
                     <div class="app-drawer-body !px-2 !py-2">
                         <div v-for="group in navGroups" :key="group.key" class="mb-3 space-y-0.5">
                             <p class="app-sidebar-group-title !px-3 !pb-1">{{ group.title }}</p>
-                            <NuxtLink
+                            <Link
                                 v-for="item in group.items"
                                 :key="item.path"
                                 :to="item.path"
                                 class="app-sidebar-link"
-                                exact-active-class="app-sidebar-link-active"
+                                :active-props="{ class: 'app-sidebar-link-active' }"
+                                :active-options="{ exact: true }"
                                 @click="mobileMenuOpen = false"
                             >
                                 <span>{{ item.icon }}</span>
                                 <span>{{ item.label }}</span>
-                            </NuxtLink>
+                            </Link>
                         </div>
                     </div>
                 </div>

@@ -1,7 +1,3 @@
-import { createI18n, type I18n } from 'vue-i18n';
-import enUS from '~/locales/en-US';
-import zhCN from '~/locales/zh-CN';
-
 export type AppLocale = 'zh-CN' | 'en-US';
 
 export interface AppSiteSettings {
@@ -48,19 +44,6 @@ export function writeLocaleCookie(value: AppLocale, maxAge = 60 * 60 * 24 * 365)
     } catch {
         // ignore
     }
-}
-
-export function createAppI18n(initialLocale: AppLocale): I18n {
-    return createI18n({
-        legacy: false,
-        globalInjection: true,
-        locale: initialLocale,
-        fallbackLocale: 'zh-CN',
-        messages: {
-            'zh-CN': zhCN,
-            'en-US': enUS,
-        },
-    });
 }
 
 /** 浏览器端解析初始语言（SSR 已由服务端读取 cookie 后注入，这里只处理未同步的旧 localStorage 偏好）。 */

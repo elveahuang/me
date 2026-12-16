@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { Link } from '@tanstack/vue-router';
 
 /**
  * 未登录访客在首页（`/`）看到的平台介绍。
@@ -39,11 +40,11 @@ const featureDefs = [
                 </p>
 
                 <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-                    <NuxtLink to="/login" class="app-btn app-btn-primary !px-6 !py-3 sm:!text-sm"> {{ t('nav.login') }} → </NuxtLink>
-                    <NuxtLink to="/register" class="app-btn app-btn-outline !px-5 !py-3 sm:!text-sm">
+                    <Link to="/login" class="app-btn app-btn-primary !px-6 !py-3 sm:!text-sm"> {{ t('nav.login') }} → </Link>
+                    <Link to="/register" class="app-btn app-btn-outline !px-5 !py-3 sm:!text-sm">
                         {{ t('nav.register') }}
-                    </NuxtLink>
-                    <NuxtLink to="/pricing" class="app-btn app-btn-soft !px-4 !py-3 sm:!text-sm"> 💎 {{ t('nav.pricing') }} </NuxtLink>
+                    </Link>
+                    <Link to="/pricing" class="app-btn app-btn-soft !px-4 !py-3 sm:!text-sm"> 💎 {{ t('nav.pricing') }} </Link>
                 </div>
 
                 <!-- 平台关键指标 -->

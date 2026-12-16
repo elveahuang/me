@@ -17,7 +17,3 @@ export function useAppLocale() {
 
     return { locale: currentLocale, setLocale, rawLocale: locale };
 }
-
-export function useLocale() {
-    return useAppLocale();
-}

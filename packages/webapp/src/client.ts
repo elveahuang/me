@@ -8,7 +8,6 @@ import zhCN from '~/locales/zh-CN';
 import { createAppState, provideAppState } from './lib/app-state';
 import { clientState } from './lib/client-bootstrap';
 import { resolveClientLocale } from './lib/i18n';
-import { NuxtLink } from './lib/router-compat';
 
 hydrateStart().then((router) => {
     const locale = resolveClientLocale(clientState.locale);
@@ -30,7 +29,6 @@ hydrateStart().then((router) => {
 
     const app = createSSRApp(Root);
     app.use(ui);
-    app.component('NuxtLink', NuxtLink);
     const i18n = createI18n({
         legacy: false,
         globalInjection: true,

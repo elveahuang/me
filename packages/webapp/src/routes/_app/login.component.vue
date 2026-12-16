@@ -2,6 +2,7 @@
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 import { authClient } from '~/utils/auth-client';
+import { Link, useLocation, useNavigate } from '@tanstack/vue-router';
 
 const { t } = useI18n();
 
@@ -10,7 +11,8 @@ const password = ref('');
 const error = ref('');
 const loading = ref(false);
 const wechatEnabled = ref(false);
-const route = useRoute();
+const location = useLocation();
+const navigate = useNavigate();
 
 onMounted(async () => {
     try {
@@ -44,7 +46,7 @@ async function submit() {
         error.value = extractApiError(err, t('common.error'));
         return;
     }
-    await navigateTo(safeRedirect(route.query.redirect));
+    await navigate({ to: safeRedirect((location.value.search as Record<string, unknown>).redirect) });
 }
 
 function loginWithWechat() {
@@ -54,7 +56,7 @@ function loginWithWechat() {
         error.value = t('auth.wechatBrowserOnly');
         return;
     }
-    const redirect = encodeURIComponent(safeRedirect(route.query.redirect));
+    const redirect = encodeURIComponent(safeRedirect((location.value.search as Record<string, unknown>).redirect));
     window.location.href = `/api/auth/wechat?redirect=${redirect}`;
 }
 </script>
@@ -110,7 +112,7 @@ function loginWithWechat() {
 
                 <p class="text-muted-2 mt-6 text-center text-xs">
                     {{ t('auth.noAccount') }}
-                    <NuxtLink to="/register" class="app-link">{{ t('nav.register') }}</NuxtLink>
+                    <Link to="/register" class="app-link">{{ t('nav.register') }}</Link>
                 </p>
             </div>
         </div>

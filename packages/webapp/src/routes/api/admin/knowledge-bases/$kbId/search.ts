@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { adminKnowledgeBaseRoutes } from '~/server/routes/admin/knowledge-bases';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handleGetAdminKnowledgeBasesKbIdSearch } from '~/server/services/admin/knowledge-bases';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/admin/knowledge-bases/$kbId/search')({
     server: {
-        handlers: routeHandlers(adminKnowledgeBaseRoutes, '/api/admin/knowledge-bases/$kbId/search'),
+        handlers: apiHandlers({
+            GET: handleGetAdminKnowledgeBasesKbIdSearch,
+        }),
     },
 });

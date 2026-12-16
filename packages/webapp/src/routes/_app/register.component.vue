@@ -2,8 +2,10 @@
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 import { authClient } from '~/utils/auth-client';
+import { Link, useNavigate } from '@tanstack/vue-router';
 
 const { t } = useI18n();
+const navigate = useNavigate();
 
 const name = ref('');
 const email = ref('');
@@ -31,7 +33,7 @@ async function submit() {
         error.value = extractApiError(err, t('common.error'));
         return;
     }
-    await navigateTo('/');
+    await navigate({ to: '/' });
 }
 </script>
 
@@ -85,7 +87,7 @@ async function submit() {
 
                 <p class="text-muted-2 mt-6 text-center text-xs">
                     {{ t('auth.haveAccount') }}
-                    <NuxtLink to="/login" class="app-link">{{ t('nav.login') }}</NuxtLink>
+                    <Link to="/login" class="app-link">{{ t('nav.login') }}</Link>
                 </p>
             </div>
         </div>

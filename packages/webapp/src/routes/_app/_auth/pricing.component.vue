@@ -17,11 +17,11 @@ import {
     type Plan,
 } from '@commons/contract';
 import QRCode from 'qrcode';
-import { getRouteApi } from '@tanstack/vue-router';
 import { useI18n } from 'vue-i18n';
+import { Route } from './pricing';
 
 const { t } = useI18n();
-const loaderData = getRouteApi('/_app/_auth/pricing').useLoaderData();
+const loaderData = Route.useLoaderData();
 
 const initialData = loaderData.value;
 const statusData = ref<MembershipStatus | null>(initialData?.membership ?? null);

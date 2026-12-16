@@ -8,8 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const src = fileURLToPath(new URL('./src', import.meta.url));
-const commons = fileURLToPath(new URL('../commons/src', import.meta.url));
 const pathOf = (rel) => fileURLToPath(new URL(rel, import.meta.url)).replace(/\\/g, '/');
 
 export default defineConfig({
@@ -31,12 +29,8 @@ export default defineConfig({
                         imports: ['$fetch'],
                     },
                     {
-                        from: pathOf('./src/lib/router-compat.ts'),
-                        imports: ['useRoute', 'useRouter', 'navigateTo', 'useRouteParams'],
-                    },
-                    {
                         from: pathOf('./src/lib/app-state.ts'),
-                        imports: ['useAppState', 'useState', 'useSession', 'useSiteSettings', 'useInitialLocale', 'useInitialBrand'],
+                        imports: ['useAppState', 'useState', 'useSession', 'useSiteSettings'],
                     },
                     {
                         from: pathOf('./src/lib/theme.ts'),
@@ -83,12 +77,6 @@ export default defineConfig({
         vueJsx(),
     ],
     resolve: {
-        alias: {
-            '~': src,
-            '@': src,
-            '@commons': commons,
-            '@commons/contract': pathOf('../commons/src/contract/index.ts'),
-            '@commons/markdown-export': pathOf('../commons/src/markdown-export.ts'),
-        },
+        tsconfigPaths: true,
     },
 });

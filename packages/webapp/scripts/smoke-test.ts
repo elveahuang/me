@@ -269,17 +269,17 @@ async function runSmokeTests() {
         `健康检查 status/ready/HTTP 状态码一致（HTTP ${healthRes.status} / ${healthBody.status}）`,
     );
     assert(healthRes.headers.get('cache-control') === 'no-store', '健康检查响应禁止缓存');
-    const { probeHealth } = await import('../src/server/routes/public');
+    const { probeHealth } = await import('../src/server/services/public');
     const slowProbe = await probeHealth(new Promise(() => {}), 20);
     const fastProbe = await probeHealth(Promise.resolve(42), 100);
     assert(!slowProbe.ok && fastProbe.ok && fastProbe.value === 42, '健康检查单项探测超时兜底：挂起依赖在超时后判失败，正常探测保留结果');
 
-    // 12. 单接口 Server Route 与领域路由表一致性 + routeHandlers 适配行为
-    console.log('\n12. 测试单接口路由表一致性与适配行为');
+    // 12. API 文件路由自动发现 + apiHandlers 适配行为
+    console.log('\n12. 测试 API 文件路由自动发现与适配行为');
     const { readdirSync, readFileSync } = await import('node:fs');
     const { join, resolve } = await import('node:path');
-    const { apiRouteMap } = await import('../src/server/api-registry');
-    const { apiHandlers, routeHandlers } = await import('../src/server/utils/api-route');
+    const { discoverApiRoutes } = await import('../src/server/api-dispatcher');
+    const { apiHandlers } = await import('../src/server/utils/api-route');
     // 脚本由 tsx 从项目根或 webapp 目录执行，按 cwd 定位 src/routes/api 避免依赖 import.meta.url 解析方式
     const apiRoutesDir = resolve(process.cwd(), 'src/routes/api');
 
@@ -292,34 +292,35 @@ async function runSmokeTests() {
         }
         return out;
     }
-    const routeFiles = collectRouteFiles(apiRoutesDir);
-    const handlerPatterns = new Set<string>();
-    for (const key of Object.keys(apiRouteMap)) {
-        const sep = key.indexOf(' ');
-        if (sep <= 0) continue;
-        handlerPatterns.add(key.slice(sep + 1).replace(/:([A-Za-z0-9_]+)/g, '$$$1'));
-    }
-    const missingRouteFiles = [...handlerPatterns].filter((pattern) => !routeFiles.includes(pattern.replace(/^\/?api\//, '')));
-    assert(missingRouteFiles.length === 0, `每个领域路由键都有对应单接口 route 文件（缺失: ${missingRouteFiles.join(', ') || '无'}）`);
+    const routeFiles = collectRouteFiles(apiRoutesDir).filter((rel) => rel !== 'index' && rel !== '$' && rel !== 'auth' && rel !== 'auth/$');
+    const discoveredRoutes = await discoverApiRoutes();
+    const discoveredPaths = discoveredRoutes.map((entry) => entry.path);
+    const uniqueDiscoveredPaths = new Set(discoveredPaths);
+    const fileDerivedPaths = routeFiles.map((rel) => `/api/${rel}`);
+    const missingDiscovered = fileDerivedPaths.filter((path) => !uniqueDiscoveredPaths.has(path));
+    const extraDiscovered = [...uniqueDiscoveredPaths].filter((path) => !fileDerivedPaths.includes(path));
+    assert(
+        missingDiscovered.length === 0 && extraDiscovered.length === 0,
+        `自动发现的路由与 src/routes/api 文件一一对应（缺失: ${missingDiscovered.join(', ') || '无'}；多余: ${extraDiscovered.join(', ') || '无'}）`,
+    );
+    assert(discoveredPaths.length === uniqueDiscoveredPaths.size, '自动发现的路由不存在重复路径');
 
-    const extraRouteFiles: string[] = [];
+    const staleRouteBindings: string[] = [];
     for (const rel of routeFiles) {
-        if (rel === 'index' || rel === '$' || rel === 'auth' || rel === 'auth/$') continue;
         const text = readFileSync(join(apiRoutesDir, `${rel}.ts`), 'utf8');
-        if (!text.includes('routeHandlers(')) continue;
-        const matched = /routeHandlers\([^,]+,\s*'([^']+)'\)/.exec(text);
-        if (!matched) {
-            extraRouteFiles.push(`${rel}（缺少 routeHandlers 路径绑定）`);
-            continue;
+        if (text.includes('routeHandlers(') || text.includes('ApiRouteMap')) {
+            staleRouteBindings.push(rel);
         }
-        const pattern = matched[1]!.replace(/\$([A-Za-z0-9_]+)/g, ':$1');
-        const hasHandler = Object.keys(apiRouteMap).some((k) => {
-            const sep = k.indexOf(' ');
-            return sep > 0 && k.slice(sep + 1) === pattern;
-        });
-        if (!hasHandler) extraRouteFiles.push(`${rel}（路径无对应领域处理器: ${pattern}）`);
+        if (!/handlers:\s*apiHandlers\(/.test(text)) {
+            staleRouteBindings.push(`${rel}（缺少 apiHandlers 声明）`);
+        }
     }
-    assert(extraRouteFiles.length === 0, `不存在无主或路径不一致的单接口 route 文件（异常: ${extraRouteFiles.join(', ') || '无'}）`);
+    assert(staleRouteBindings.length === 0, `API 路由文件统一使用文件路由 + apiHandlers（异常: ${staleRouteBindings.join(', ') || '无'}）`);
+
+    assert(
+        discoveredRoutes.every(({ handlers }) => Boolean(handlers.GET || handlers.POST || handlers.PATCH || handlers.DELETE || handlers.ANY)),
+        '自动发现的每个路由文件都声明了至少一个 HTTP 方法处理器',
+    );
 
     const adapted = apiHandlers({
         GET: () => Promise.resolve(new Response('ok', { status: 200 })),
@@ -330,17 +331,6 @@ async function runSmokeTests() {
     assert(adaptedGet.status === 200, 'apiHandlers 正确包装已声明方法处理器');
     assert(adaptedOptions.status === 204, 'apiHandlers 对 OPTIONS 返回 204 预检');
     assert(adaptedUnknown.status === 404, 'apiHandlers 对未声明方法返回统一 404');
-
-    const specific = routeHandlers(
-        {
-            'GET /api/x/:id': () => Promise.resolve(new Response('a', { status: 200 })),
-            'POST /api/x/:id': () => Promise.resolve(new Response('b', { status: 200 })),
-        },
-        '/api/x/$id',
-    );
-    const routeGet = await specific.GET!({ request: new Request('http://localhost/api/x/1') });
-    const routePost = await specific.POST!({ request: new Request('http://localhost/api/x/1', { method: 'POST' }) });
-    assert(routeGet.status === 200 && routePost.status === 200, 'routeHandlers 按路径绑定领域方法并保留对应处理器');
 
     // 13. 安全与输入解析边界（Origin 校验、文档解析、模板注入、向量字面量）
     console.log('\n13. 测试安全与输入解析边界');

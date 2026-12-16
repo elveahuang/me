@@ -130,8 +130,3 @@ export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' 
 export type ApiRouteHandler = (c: ApiContext) => Response | Promise<Response>;
 
 export type ApiRouteHandlers = Partial<Record<ApiMethod, ApiRouteHandler>>;
-
-/** 以 `"METHOD /full/path"` 为键的路由处理器表（`:id` 为动态段，`*` 为通配前缀）。 */
-export type ApiRouteMap = Record<string, ApiRouteHandler>;
-
-export type ApiRouteTable = Record<string, ApiRouteHandlers>;

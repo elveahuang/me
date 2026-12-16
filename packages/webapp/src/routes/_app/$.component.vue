@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { getRouteApi } from '@tanstack/vue-router';
+import { Route } from './$';
 import MarkdownContent from '~/components/MarkdownContent.vue';
 
-const page = getRouteApi('/_app/$').useLoaderData();
+const page = Route.useLoaderData();
 </script>
 
 <template>

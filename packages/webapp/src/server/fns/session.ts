@@ -92,11 +92,3 @@ export const getServerBootstrap = createServerFn({ method: 'GET' }).handler(asyn
 export const getServerSession = createServerFn({ method: 'GET' }).handler(async (): Promise<ServerSessionResult> => {
     return readSession(getRequestHeaders());
 });
-
-export const getUnreadCount = createServerFn({ method: 'GET' }).handler(async (): Promise<number> => {
-    const headers = getRequestHeaders();
-    const session = await auth.api.getSession({ headers });
-    if (!session?.user) return 0;
-    const { countUnreadNotifications } = await import('../utils/notify');
-    return countUnreadNotifications(session.user.id);
-});

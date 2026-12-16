@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/vue-router';
-import { chatRoutes } from '~/server/routes/chat';
-import { routeHandlers } from '~/server/utils/api-route';
+import { handlePostChat } from '~/server/services/chat';
+import { apiHandlers } from '~/server/utils/api-route';
 
 export const Route = createFileRoute('/api/chat')({
     server: {
-        handlers: routeHandlers(chatRoutes, '/api/chat'),
+        handlers: apiHandlers({
+            POST: handlePostChat,
+        }),
     },
 });
