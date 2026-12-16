@@ -18,11 +18,11 @@ declare global {
   const customRef: typeof import('vue').customRef
   const defineAsyncComponent: typeof import('vue').defineAsyncComponent
   const defineComponent: typeof import('vue').defineComponent
-  const defineLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').defineLocale
-  const defineShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').defineShortcuts
+  const defineLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').defineLocale
+  const defineShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').defineShortcuts
   const effectScope: typeof import('vue').effectScope
-  const extendLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').extendLocale
-  const extractShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').extractShortcuts
+  const extendLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').extendLocale
+  const extractShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').extractShortcuts
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
@@ -64,35 +64,35 @@ declare global {
   const toValue: typeof import('vue').toValue
   const triggerRef: typeof import('vue').triggerRef
   const unref: typeof import('vue').unref
-  const useAppConfig: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js').useAppConfig
+  const useAppConfig: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js').useAppConfig
   const useAppLocale: typeof import('./composables/useAppLocale').useAppLocale
   const useAppState: typeof import('./lib/app-state').useAppState
   const useAttrs: typeof import('vue').useAttrs
   const useChatAttachments: typeof import('./composables/useChatAttachments').useChatAttachments
   const useCloseDrawerOnWide: typeof import('./composables/useCloseDrawerOnWide').useCloseDrawerOnWide
-  const useContentSearch: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch').useContentSearch
+  const useContentSearch: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch').useContentSearch
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
   const useDrawerFocus: typeof import('./composables/useDrawerFocus').useDrawerFocus
-  const useFileUpload: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload').useFileUpload
+  const useFileUpload: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload').useFileUpload
   const useFlashSuccess: typeof import('./composables/useFlashSuccess').useFlashSuccess
-  const useFormField: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useFormField').useFormField
+  const useFormField: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFormField').useFormField
   const useHead: typeof import('./lib/head').useHead
   const useId: typeof import('vue').useId
   const useInitialBrand: typeof import('./lib/app-state').useInitialBrand
   const useInitialLocale: typeof import('./lib/app-state').useInitialLocale
-  const useKbd: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useKbd').useKbd
+  const useKbd: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useKbd').useKbd
   const useLocale: typeof import('./composables/useAppLocale').useLocale
   const useModel: typeof import('vue').useModel
-  const useOverlay: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay').useOverlay
+  const useOverlay: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay').useOverlay
   const usePageData: typeof import('./lib/page-data').usePageData
   const useProfileData: typeof import('./lib/profile-data').useProfileData
-  const useResizable: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useResizable').useResizable
+  const useResizable: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useResizable').useResizable
   const useRoute: typeof import('./lib/router-compat').useRoute
   const useRouteParams: typeof import('./lib/router-compat').useRouteParams
   const useRouter: typeof import('./lib/router-compat').useRouter
-  const useScrollShadow: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow').useScrollShadow
-  const useScrollspy: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy').useScrollspy
+  const useScrollShadow: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow').useScrollShadow
+  const useScrollspy: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy').useScrollspy
   const useSeoMeta: typeof import('./lib/head').useSeoMeta
   const useSession: typeof import('./lib/app-state').useSession
   const useSiteSettings: typeof import('./lib/app-state').useSiteSettings
@@ -100,8 +100,8 @@ declare global {
   const useState: typeof import('./lib/app-state').useState
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useTheme: typeof import('./lib/theme').useTheme
-  const useToast: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useToast').useToast
-  const useTour: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useTour').useTour
+  const useToast: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useToast').useToast
+  const useTour: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useTour').useTour
   const useTransientError: typeof import('./composables/useTransientError').useTransientError
   const watch: typeof import('vue').watch
   const watchEffect: typeof import('vue').watchEffect
@@ -129,11 +129,11 @@ declare module 'vue' {
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
-    readonly defineLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['defineLocale']>
-    readonly defineShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['defineShortcuts']>
+    readonly defineLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['defineLocale']>
+    readonly defineShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['defineShortcuts']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
-    readonly extendLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['extendLocale']>
-    readonly extractShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['extractShortcuts']>
+    readonly extendLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['extendLocale']>
+    readonly extractShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['extractShortcuts']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
     readonly getCurrentScope: UnwrapRef<typeof import('vue')['getCurrentScope']>
     readonly getCurrentWatcher: UnwrapRef<typeof import('vue')['getCurrentWatcher']>
@@ -175,34 +175,34 @@ declare module 'vue' {
     readonly toValue: UnwrapRef<typeof import('vue')['toValue']>
     readonly triggerRef: UnwrapRef<typeof import('vue')['triggerRef']>
     readonly unref: UnwrapRef<typeof import('vue')['unref']>
-    readonly useAppConfig: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js')['useAppConfig']>
+    readonly useAppConfig: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js')['useAppConfig']>
     readonly useAppLocale: UnwrapRef<typeof import('./composables/useAppLocale')['useAppLocale']>
     readonly useAppState: UnwrapRef<typeof import('./lib/app-state')['useAppState']>
     readonly useAttrs: UnwrapRef<typeof import('vue')['useAttrs']>
     readonly useChatAttachments: UnwrapRef<typeof import('./composables/useChatAttachments')['useChatAttachments']>
     readonly useCloseDrawerOnWide: UnwrapRef<typeof import('./composables/useCloseDrawerOnWide')['useCloseDrawerOnWide']>
-    readonly useContentSearch: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch')['useContentSearch']>
+    readonly useContentSearch: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch')['useContentSearch']>
     readonly useCssModule: UnwrapRef<typeof import('vue')['useCssModule']>
     readonly useCssVars: UnwrapRef<typeof import('vue')['useCssVars']>
     readonly useDrawerFocus: UnwrapRef<typeof import('./composables/useDrawerFocus')['useDrawerFocus']>
-    readonly useFileUpload: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload')['useFileUpload']>
+    readonly useFileUpload: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload')['useFileUpload']>
     readonly useFlashSuccess: UnwrapRef<typeof import('./composables/useFlashSuccess')['useFlashSuccess']>
-    readonly useFormField: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useFormField')['useFormField']>
+    readonly useFormField: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useFormField')['useFormField']>
     readonly useHead: UnwrapRef<typeof import('./lib/head')['useHead']>
     readonly useId: UnwrapRef<typeof import('vue')['useId']>
     readonly useInitialBrand: UnwrapRef<typeof import('./lib/app-state')['useInitialBrand']>
     readonly useInitialLocale: UnwrapRef<typeof import('./lib/app-state')['useInitialLocale']>
-    readonly useKbd: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useKbd')['useKbd']>
+    readonly useKbd: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useKbd')['useKbd']>
     readonly useLocale: UnwrapRef<typeof import('./composables/useAppLocale')['useLocale']>
     readonly useModel: UnwrapRef<typeof import('vue')['useModel']>
-    readonly useOverlay: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay')['useOverlay']>
+    readonly useOverlay: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay')['useOverlay']>
     readonly useProfileData: UnwrapRef<typeof import('./lib/profile-data')['useProfileData']>
-    readonly useResizable: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useResizable')['useResizable']>
+    readonly useResizable: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useResizable')['useResizable']>
     readonly useRoute: UnwrapRef<typeof import('./lib/router-compat')['useRoute']>
     readonly useRouteParams: UnwrapRef<typeof import('./lib/router-compat')['useRouteParams']>
     readonly useRouter: UnwrapRef<typeof import('./lib/router-compat')['useRouter']>
-    readonly useScrollShadow: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow')['useScrollShadow']>
-    readonly useScrollspy: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy')['useScrollspy']>
+    readonly useScrollShadow: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow')['useScrollShadow']>
+    readonly useScrollspy: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy')['useScrollspy']>
     readonly useSeoMeta: UnwrapRef<typeof import('./lib/head')['useSeoMeta']>
     readonly useSession: UnwrapRef<typeof import('./lib/app-state')['useSession']>
     readonly useSiteSettings: UnwrapRef<typeof import('./lib/app-state')['useSiteSettings']>
@@ -210,8 +210,8 @@ declare module 'vue' {
     readonly useState: UnwrapRef<typeof import('./lib/app-state')['useState']>
     readonly useTemplateRef: UnwrapRef<typeof import('vue')['useTemplateRef']>
     readonly useTheme: UnwrapRef<typeof import('./lib/theme')['useTheme']>
-    readonly useToast: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useToast')['useToast']>
-    readonly useTour: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_750b91f424ec79d367332c00decb70c5/node_modules/@nuxt/ui/dist/runtime/composables/useTour')['useTour']>
+    readonly useToast: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useToast')['useToast']>
+    readonly useTour: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/composables/useTour')['useTour']>
     readonly useTransientError: UnwrapRef<typeof import('./composables/useTransientError')['useTransientError']>
     readonly watch: UnwrapRef<typeof import('vue')['watch']>
     readonly watchEffect: UnwrapRef<typeof import('vue')['watchEffect']>

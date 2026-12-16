@@ -19,13 +19,13 @@
         "icons:check": "node scripts/generate-icons.mjs --check"
     },
     "dependencies": {
-        "@ai-sdk/deepseek": "^3.0.98",
-        "@ai-sdk/mcp": "^2.0.115",
-        "@ai-sdk/openai": "^4.0.134",
-        "@ai-sdk/vue": "^4.0.194",
-        "@aws-sdk/client-s3": "^3.1190.0",
-        "@aws-sdk/s3-presigned-post": "^3.1190.0",
-        "@aws-sdk/s3-request-presigner": "^3.1190.0",
+        "@ai-sdk/deepseek": "^3.0.99",
+        "@ai-sdk/mcp": "^2.0.116",
+        "@ai-sdk/openai": "^4.0.136",
+        "@ai-sdk/vue": "^4.0.197",
+        "@aws-sdk/client-s3": "^3.1191.0",
+        "@aws-sdk/s3-presigned-post": "^3.1191.0",
+        "@aws-sdk/s3-request-presigner": "^3.1191.0",
         "@better-auth/core": "^1.7.30",
         "@comark/vue": "^0.10.1",
         "@json-render/core": "^0.24.0",
@@ -47,7 +47,7 @@
         "@tanstack/vue-table": "^9.3.1",
         "@tanstack/vue-virtual": "^3.14.0",
         "@vueuse/core": "^15.1.0",
-        "ai": "^7.1.5",
+        "ai": "^7.1.7",
         "better-auth": "^1.7.30",
         "better-wechatpay": "^1.1.0",
         "drizzle-orm": "^0.45.4",
@@ -74,6 +74,6 @@
         "tsx": "^4.23.16",
         "typescript": "6.0.3",
         "vite": "^8.4.4",
-        "vue-tsc": "^3.4.1"
+        "vue-tsc": "^3.4.2"
     }
 }
