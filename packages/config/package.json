@@ -47,5 +47,8 @@
         "typescript-plugin-css-modules": "^5.3.1",
         "vue": "^3.5.47",
         "vue-eslint-parser": "^10.5.1"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.12"
     }
 }

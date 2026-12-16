@@ -5,6 +5,7 @@
         "module": "ESNext",
         "jsx": "preserve",
         "lib": ["ESNext", "DOM"],
+        "types": ["node"],
         "moduleResolution": "Bundler",
         "ignoreDeprecations": "6.0",
         "noEmit": true,

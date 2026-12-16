@@ -33,7 +33,7 @@ declare module 'vue' {
     ProfileChangePassword: typeof import('./components/ProfileChangePassword.vue')['default']
     ProfileNotifications: typeof import('./components/ProfileNotifications.vue')['default']
     ThemeSwitcher: typeof import('./components/ThemeSwitcher.vue')['default']
-    UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_f927ebafee70113ba47e87ab0ab798fe/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
+    UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
     UserMenu: typeof import('./components/UserMenu.vue')['default']
     WelcomeLanding: typeof import('./components/WelcomeLanding.vue')['default']
   }
@@ -62,7 +62,7 @@ declare global {
   const ProfileChangePassword: typeof import('./components/ProfileChangePassword.vue')['default']
   const ProfileNotifications: typeof import('./components/ProfileNotifications.vue')['default']
   const ThemeSwitcher: typeof import('./components/ThemeSwitcher.vue')['default']
-  const UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_f927ebafee70113ba47e87ab0ab798fe/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
+  const UApp: typeof import('./../../../node_modules/.pnpm/@nuxt+ui@4.13.2_b3c10557776db560eb580f0afbfb6815/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
   const UserMenu: typeof import('./components/UserMenu.vue')['default']
   const WelcomeLanding: typeof import('./components/WelcomeLanding.vue')['default']
 }
