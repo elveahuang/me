@@ -403,7 +403,7 @@ async function remove(id: string) {
                         >
                             <input v-model="form.toolIds" type="checkbox" :value="tool.id" class="app-checkbox" />
                             {{ tool.name }}
-                            <span class="text-faint !text-[10px]">{{ tool.type === 'http' ? 'HTTP' : t('adminForm.builtinTag') }}</span>
+                            <span class="text-faint !text-xxs">{{ tool.type === 'http' ? 'HTTP' : t('adminForm.builtinTag') }}</span>
                         </label>
                         <span v-if="!toolList.length" class="text-faint text-xs">{{ t('adminForm.agentNoTools') }}</span>
                     </div>

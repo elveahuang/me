@@ -460,7 +460,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
 <template>
     <section class="app-card relative flex min-w-0 flex-1 flex-col overflow-hidden !rounded-2xl">
         <!-- 顶部信息条：智能体（首页可切换）+ 导出 / 新对话 -->
-        <div class="flex items-center justify-between gap-2 px-4 py-3" style="border-bottom: 1px solid var(--line); background-color: var(--surface-2)">
+        <div class="flex items-center justify-between gap-2 px-4 py-3" style="border-bottom: 1px solid var(--app-border-color-subtle); background-color: var(--app-surface-fill-light)">
             <div class="flex min-w-0 items-center gap-3">
                 <!-- 移动端会话历史入口：侧栏 < md 隐藏，抽屉由父级摆放。
                      按钮外层包 md:hidden 容器而非在 .app-btn 上加变体：
@@ -515,7 +515,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             🔌 {{ agent.mcpServers.length }}
                         </span>
                     </div>
-                    <p class="text-faint truncate text-[11px]">{{ agent?.description || currentSummary?.description || t('chat.welcomeDesc') }}</p>
+                    <p class="text-faint truncate text-xs">{{ agent?.description || currentSummary?.description || t('chat.welcomeDesc') }}</p>
                 </div>
             </div>
 
@@ -542,7 +542,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         </div>
 
         <!-- 消息列表与冷启动卡片 -->
-        <div ref="scrollRef" class="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6" style="background-color: var(--surface-2)" @scroll="onScroll">
+        <div ref="scrollRef" class="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6" style="background-color: var(--app-surface-fill-light)" @scroll="onScroll">
             <template v-if="chat && chat.messages.length > 0">
                 <ChatMessage v-for="m in chat.messages" :key="m.id" :message="m" />
                 <div v-if="chat.status === 'submitted'" class="text-faint flex items-center gap-2 py-2 text-xs">
@@ -558,7 +558,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                                 <span class="text-2xl">👑</span>
                                 <div>
                                     <p class="text-sm font-bold">{{ t('chat.quotaExceeded') }}</p>
-                                    <p class="mt-0.5 text-[11px] opacity-80">{{ t('billing.subtitle') }}</p>
+                                    <p class="mt-0.5 text-xs opacity-80">{{ t('billing.subtitle') }}</p>
                                 </div>
                             </div>
                             <Link to="/pricing" class="app-btn app-btn-primary">
@@ -620,11 +620,11 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         <div v-if="showScrollBottom" class="absolute right-6 bottom-24 z-20 transition-all duration-200">
             <button
                 type="button"
-                class="bg-primary-600 hover:bg-primary-700 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[color:var(--on-brand)] shadow-md transition-transform active:scale-95"
+                class="bg-primary-600 hover:bg-primary-700 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-on-brand shadow-md transition-transform active:scale-95"
                 @click="scrollToBottom"
             >
                 <span>↓ {{ t('chat.scrollToBottom') }}</span>
-                <span v-if="hasNewMessage" class="flex h-2 w-2 animate-ping rounded-full bg-[color:var(--warning)]" />
+                <span v-if="hasNewMessage" class="flex h-2 w-2 animate-ping rounded-full bg-warning" />
             </button>
         </div>
 
@@ -644,17 +644,17 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         </div>
 
         <!-- 输入栏 -->
-        <form class="p-3.5" style="border-top: 1px solid var(--line); background-color: var(--surface)" @submit.prevent="() => handleSubmit()">
+        <form class="p-3.5" style="border-top: 1px solid var(--app-border-color-subtle); background-color: var(--app-surface)" @submit.prevent="() => handleSubmit()">
             <!-- 待发送附件 -->
             <div v-if="pendingAttachments.length" class="mb-2 flex flex-wrap gap-2">
                 <span v-for="a in pendingAttachments" :key="a.id" class="app-chip max-w-[14rem] !py-1">
                     <AppIcon :name="a.isImage ? 'file-image-outline' : 'file-outline'" :size="13" />
                     <span class="truncate">{{ a.filename }}</span>
-                    <span class="text-faint text-[10px]">{{ formatBytes(a.size) }}</span>
+                    <span class="text-faint text-xxs">{{ formatBytes(a.size) }}</span>
                     <button type="button" class="text-faint text-hover-strong -m-1 p-1.5" :title="t('common.delete')" @click="removePending(a.id)">✕</button>
                 </span>
             </div>
-            <div v-if="attachError" class="app-alert app-alert-danger mb-2 !text-[11px]">{{ attachError }}</div>
+            <div v-if="attachError" class="app-alert app-alert-danger mb-2 !text-xs">{{ attachError }}</div>
 
             <div class="relative flex items-center gap-2.5">
                 <!-- 附件入口：选择已有附件或直接上传 -->
@@ -688,7 +688,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                     {{ t('chat.send') }}
                 </button>
             </div>
-            <div class="text-faint mt-1.5 flex items-center justify-between px-1 text-[11px] select-none">
+            <div class="text-faint mt-1.5 flex items-center justify-between px-1 text-xs select-none">
                 <span>💡 {{ t('chat.shortcutHint') }}</span>
                 <span v-if="input.length > 0">{{ t('chat.charCount', { n: input.length }) }}</span>
             </div>
@@ -730,15 +730,15 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             class="app-card app-card-hover flex w-full items-center gap-3 p-2.5 text-left"
                             @click="pickAttachment(item)"
                         >
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[color:var(--surface-3)]">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-3">
                                 <img v-if="item.isImage && item.url" :src="item.url" :alt="item.filename" class="h-full w-full object-cover" />
                                 <AppIcon v-else :name="'file-outline'" :size="16" />
                             </span>
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-xs font-bold">{{ item.filename }}</span>
-                                <span class="text-faint text-[10px]">{{ formatBytes(item.size) }}</span>
+                                <span class="text-faint text-xxs">{{ formatBytes(item.size) }}</span>
                             </span>
-                            <span v-if="pendingAttachments.some((a) => a.id === item.id)" class="app-badge app-badge-success shrink-0 !text-[10px]">
+                            <span v-if="pendingAttachments.some((a) => a.id === item.id)" class="app-badge app-badge-success shrink-0 !text-xxs">
                                 {{ t('common.confirm') }}
                             </span>
                         </button>
@@ -779,9 +779,9 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             <span class="app-avatar-icon h-8 w-8 shrink-0 text-lg">{{ item.emoji || item.avatar || '🤖' }}</span>
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-xs font-bold">{{ item.name }}</span>
-                                <span class="text-faint block truncate text-[10px]">{{ item.description || t('common.none') }}</span>
+                                <span class="text-faint block truncate text-xxs">{{ item.description || t('common.none') }}</span>
                             </span>
-                            <span v-if="item.id === agentId" class="app-badge app-badge-success shrink-0 !text-[10px]">
+                            <span v-if="item.id === agentId" class="app-badge app-badge-success shrink-0 !text-xxs">
                                 {{ t('common.confirm') }}
                             </span>
                         </button>

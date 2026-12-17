@@ -204,7 +204,7 @@ onUnmounted(() => {
                 <div>
                     <p class="app-stat-label">{{ t('admin.totalRevenue') }}</p>
                     <p class="app-stat-value text-strong tabular-nums">¥{{ formatYuan(stats?.paidAmountCents) }}</p>
-                    <p class="text-faint mt-1 text-[11px]">{{ hasFilters ? t('admin.statsFiltered') : t('admin.revenueHint') }}</p>
+                    <p class="text-faint mt-1 text-xs">{{ hasFilters ? t('admin.statsFiltered') : t('admin.revenueHint') }}</p>
                 </div>
                 <span class="app-stat-icon">💰</span>
             </div>
@@ -212,7 +212,7 @@ onUnmounted(() => {
                 <div>
                     <p class="app-stat-label">{{ t('admin.paidOrders') }}</p>
                     <p class="app-stat-value text-strong tabular-nums">{{ stats?.paidCount ?? 0 }}</p>
-                    <p class="text-faint mt-1 text-[11px]">{{ t('admin.paidOrdersHint') }}</p>
+                    <p class="text-faint mt-1 text-xs">{{ t('admin.paidOrdersHint') }}</p>
                 </div>
                 <span class="app-stat-icon">✅</span>
             </div>
@@ -220,7 +220,7 @@ onUnmounted(() => {
                 <div>
                     <p class="app-stat-label">{{ t('admin.pendingOrders') }}</p>
                     <p class="app-stat-value text-strong tabular-nums">{{ stats?.pendingCount ?? 0 }}</p>
-                    <p class="text-faint mt-1 text-[11px]">{{ t('admin.pendingOrdersHint') }}</p>
+                    <p class="text-faint mt-1 text-xs">{{ t('admin.pendingOrdersHint') }}</p>
                 </div>
                 <span class="app-stat-icon">⏳</span>
             </div>
@@ -228,7 +228,7 @@ onUnmounted(() => {
                 <div>
                     <p class="app-stat-label">{{ t('admin.refundedOrders') }}</p>
                     <p class="app-stat-value text-strong tabular-nums">{{ stats?.refundedCount ?? 0 }}</p>
-                    <p class="text-faint mt-1 text-[11px]">{{ t('admin.refundedOrdersHint') }}</p>
+                    <p class="text-faint mt-1 text-xs">{{ t('admin.refundedOrdersHint') }}</p>
                 </div>
                 <span class="app-stat-icon">↩️</span>
             </div>
@@ -275,7 +275,7 @@ onUnmounted(() => {
 
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-faint text-[11px] font-semibold">{{ t('admin.dateRange') }}</span>
+                    <span class="text-faint text-xs font-semibold">{{ t('admin.dateRange') }}</span>
                     <input v-model="dateFrom" type="date" :aria-label="t('admin.dateFrom')" class="app-input !w-auto !py-1.5 !text-xs" @change="applyFilter" />
                     <span class="text-faint text-xs">—</span>
                     <input v-model="dateTo" type="date" :aria-label="t('admin.dateTo')" class="app-input !w-auto !py-1.5 !text-xs" @change="applyFilter" />
@@ -283,7 +283,7 @@ onUnmounted(() => {
                         {{ t('agents.resetFilter') }}
                     </button>
                 </div>
-                <p class="text-faint text-[11px]">
+                <p class="text-faint text-xs">
                     {{ t('admin.totalCount', { count: pagination.total }) }}
                 </p>
             </div>
@@ -321,9 +321,9 @@ onUnmounted(() => {
                                 {{ t(orderStatusLabelKey(o.status)) }}
                             </span>
                         </td>
-                        <td class="app-table-cell-wrap text-faint font-mono text-[10px]" :title="o.providerTradeNo || o.refundNo || ''">
+                        <td class="app-table-cell-wrap text-faint font-mono text-xxs" :title="o.providerTradeNo || o.refundNo || ''">
                             <div>{{ o.providerTradeNo || '—' }}</div>
-                            <div v-if="o.refundNo" class="text-[10px] opacity-75">RF: {{ o.refundNo }}</div>
+                            <div v-if="o.refundNo" class="text-xxs opacity-75">RF: {{ o.refundNo }}</div>
                         </td>
                         <td class="text-faint">{{ formatDateTime(o.createdAt) }}</td>
                         <td>
@@ -346,7 +346,7 @@ onUnmounted(() => {
                             <!-- 加载失败与「筛选无结果」必须区分：否则用户会把故障当成没有数据 -->
                             <div v-if="loadError" class="app-empty">
                                 <span class="app-empty-icon">⚠️</span>
-                                <p class="app-empty-title !text-[color:var(--danger)]">{{ loadError }}</p>
+                                <p class="app-empty-title !text-danger">{{ loadError }}</p>
                                 <button type="button" class="app-link mt-3 text-xs" @click="load()">{{ t('common.retry') }}</button>
                             </div>
                             <div v-else class="app-empty">

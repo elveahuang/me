@@ -5,6 +5,7 @@ import { authClient } from '~/utils/auth-client';
 import { Link, useLocation, useNavigate } from '@tanstack/vue-router';
 
 const { t } = useI18n();
+const { load: loadSession } = useSession();
 
 const email = ref('');
 const password = ref('');
@@ -46,6 +47,9 @@ async function submit() {
         error.value = extractApiError(err, t('common.error'));
         return;
     }
+    // 登录接口只回写 cookie，但布局里的 session 是应用级共享状态（initial sessionLoaded=true），
+    // 不强制重拉一次会让跳转后的页面仍按未登录渲染，直到整页刷新。
+    await loadSession(true);
     await navigate({ to: safeRedirect((location.value.search as Record<string, unknown>).redirect) });
 }
 
@@ -99,9 +103,9 @@ function loginWithWechat() {
 
                 <div v-if="wechatEnabled" class="mt-6">
                     <div class="relative my-4">
-                        <div class="absolute inset-0 flex items-center"><div class="app-divider w-full border-t-0" /></div>
-                        <div class="relative flex justify-center text-[10px] uppercase">
-                            <span class="text-faint px-2" style="background-color: var(--surface)">OR</span>
+                        <div class="absolute inset-0 flex items-center"><div class="border-line w-full border-t" /></div>
+                        <div class="text-xxs relative flex justify-center uppercase">
+                            <span class="text-faint px-2" style="background-color: var(--app-surface)">OR</span>
                         </div>
                     </div>
                     <button type="button" class="app-btn app-btn-outline w-full !py-3" @click="loginWithWechat">

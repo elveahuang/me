@@ -309,14 +309,14 @@ function readPercent(row: AdminNotificationRow): number {
                                 v-for="user in userOptions"
                                 :key="user.id"
                                 type="button"
-                                class="border-line flex w-full items-center justify-between border-b px-3 py-2 text-left text-xs hover:bg-[color:var(--surface-3)]"
+                                class="border-line flex w-full items-center justify-between border-b px-3 py-2 text-left text-xs hover:bg-surface-3"
                                 @click="addUser(user)"
                             >
                                 <span>
                                     <b class="text-strong">{{ user.name }}</b>
                                     <span class="text-faint ml-2">{{ user.email }}</span>
                                 </span>
-                                <span class="text-faint text-[10px]">{{ user.role }}</span>
+                                <span class="text-faint text-xxs">{{ user.role }}</span>
                             </button>
                             <p v-if="!userOptions.length" class="text-faint px-3 py-4 text-center text-xs">
                                 {{ searchingUsers ? t('common.loading') : t('admin.noData') }}
@@ -365,7 +365,7 @@ function readPercent(row: AdminNotificationRow): number {
                         <tr v-for="row in items" :key="row.id">
                             <td class="app-table-cell-wrap">
                                 <p class="text-strong font-medium">{{ row.title }}</p>
-                                <p class="text-faint text-[11px]">{{ row.content }}</p>
+                                <p class="text-faint text-xs">{{ row.content }}</p>
                             </td>
                             <td>
                                 <span class="app-chip">{{ typeLabel(row.type) }}</span>
@@ -375,11 +375,11 @@ function readPercent(row: AdminNotificationRow): number {
                             </td>
                             <td>
                                 <div class="flex items-center gap-2">
-                                    <div class="h-1.5 w-16 overflow-hidden rounded-full bg-[color:var(--surface-3)]">
+                                    <div class="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3">
                                         <div class="bg-brand h-full rounded-full" :style="{ width: `${readPercent(row)}%` }" />
                                     </div>
                                     <span class="text-muted-2 text-xs">{{ readRate(row) }}</span>
-                                    <span class="text-faint text-[10px] tabular-nums">{{ readPercent(row) }}%</span>
+                                    <span class="text-faint text-xxs tabular-nums">{{ readPercent(row) }}%</span>
                                 </div>
                             </td>
                             <td class="text-faint text-xs">{{ formatDate(row.createdAt) }}</td>

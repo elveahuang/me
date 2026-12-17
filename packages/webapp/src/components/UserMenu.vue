@@ -33,21 +33,21 @@ async function logout() {
             <button
                 v-bind="attrs"
                 type="button"
-                class="rounded-full border border-[color:var(--line)] bg-[color:var(--surface)] p-0.5 transition-colors hover:border-[color:var(--brand)]"
+                class="rounded-full border border-line bg-surface p-0.5 transition-colors hover:border-brand"
                 :title="session.user.name"
                 :aria-label="session.user.name"
                 @click="toggle"
             >
-                <span class="app-avatar h-7 w-7 text-[11px]">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
+                <span class="app-avatar-brand h-7 w-7 text-xs">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
             </button>
         </template>
 
         <template #default="{ close }">
             <div class="flex items-center gap-2.5 px-2 py-2">
-                <span class="app-avatar h-9 w-9 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
+                <span class="app-avatar-brand h-9 w-9 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
                 <div class="min-w-0">
                     <p class="truncate text-xs font-bold">{{ session.user.name }}</p>
-                    <p class="text-faint truncate text-[11px]">{{ session.user.email }}</p>
+                    <p class="text-faint truncate text-xs">{{ session.user.email }}</p>
                 </div>
             </div>
             <div class="app-dropdown-divider" />
@@ -66,7 +66,7 @@ async function logout() {
                 <AppIcon name="logout-variant" :size="16" />
                 <span>{{ t('nav.logout') }}</span>
             </button>
-            <p v-if="logoutError" class="app-alert app-alert-danger mx-2 mb-2 !text-[11px]">{{ logoutError }}</p>
+            <p v-if="logoutError" class="app-alert app-alert-danger mx-2 mb-2 !text-xs">{{ logoutError }}</p>
         </template>
     </AppDropdown>
 </template>

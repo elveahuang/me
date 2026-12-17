@@ -275,7 +275,7 @@ function iconFor(mime: string): string {
         <div v-if="error" class="app-alert app-alert-danger flex items-center gap-2">
             <AppIcon name="alert-outline" :size="16" class="shrink-0" />
             <span class="min-w-0 flex-1">{{ error }}</span>
-            <button v-if="loadFailed" type="button" class="app-btn app-btn-soft ml-auto shrink-0 !px-3 !py-1 !text-[10px]" @click="load">
+            <button v-if="loadFailed" type="button" class="app-btn app-btn-soft ml-auto shrink-0 !px-3 !py-1 !text-xxs" @click="load">
                 {{ t('common.retry') }}
             </button>
         </div>
@@ -287,7 +287,7 @@ function iconFor(mime: string): string {
         <!-- 拖拽上传区 -->
         <div
             class="app-card flex flex-col items-center justify-center gap-2 !border-2 !border-dashed p-8 text-center transition-colors"
-            :class="dragActive ? 'border-[color:var(--brand-500)] bg-[color:var(--brand-50)]' : ''"
+            :class="dragActive ? 'border-brand bg-brand-soft' : ''"
             @dragover.prevent="dragActive = true"
             @dragleave.prevent="dragActive = false"
             @drop.prevent="onDrop"
@@ -326,11 +326,11 @@ function iconFor(mime: string): string {
             <p class="text-xs font-bold">{{ t('attachments.usageTitle') }}</p>
             <div class="mt-3 space-y-2">
                 <div v-for="row in stats.byCategory" :key="row.category" class="flex items-center gap-3">
-                    <span class="text-faint w-20 shrink-0 text-[11px]">{{ categoryLabel(row.category) }}</span>
-                    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-[color:var(--surface-3)]">
-                        <div class="h-full rounded-full bg-[color:var(--brand-500)]" :style="{ width: usageWidth(row.bytes) }" />
+                    <span class="text-faint w-20 shrink-0 text-xs">{{ categoryLabel(row.category) }}</span>
+                    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3">
+                        <div class="h-full rounded-full bg-brand" :style="{ width: usageWidth(row.bytes) }" />
                     </div>
-                    <span class="text-faint w-24 shrink-0 text-right text-[11px]">{{ formatBytes(row.bytes) }} · {{ row.count }}</span>
+                    <span class="text-faint w-24 shrink-0 text-right text-xs">{{ formatBytes(row.bytes) }} · {{ row.count }}</span>
                 </div>
             </div>
         </div>
@@ -344,7 +344,7 @@ function iconFor(mime: string): string {
                 <div class="flex items-start gap-3">
                     <button
                         type="button"
-                        class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[color:var(--surface-3)]"
+                        class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-3"
                         :class="item.isImage && item.url ? 'cursor-zoom-in' : 'cursor-default'"
                         @click="item.isImage ? preview(item) : undefined"
                     >
@@ -353,15 +353,15 @@ function iconFor(mime: string): string {
                     </button>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-xs font-bold" :title="item.filename">{{ item.filename }}</p>
-                        <p class="text-faint mt-1 text-[11px]">{{ formatBytes(item.size) }} · {{ categoryLabel(item.category) }}</p>
-                        <p class="text-faint mt-0.5 text-[11px]">{{ formatDate(item.createdAt) }}</p>
+                        <p class="text-faint mt-1 text-xs">{{ formatBytes(item.size) }} · {{ categoryLabel(item.category) }}</p>
+                        <p class="text-faint mt-0.5 text-xs">{{ formatDate(item.createdAt) }}</p>
                     </div>
                 </div>
-                <div class="app-divider flex items-center gap-3 pt-2 text-[11px]">
+                <div class="border-t border-line flex items-center gap-3 pt-2 text-xs">
                     <a v-if="item.url" :href="item.url" target="_blank" rel="noopener" class="app-link">{{ t('common.viewDetail') }}</a>
                     <button type="button" class="app-link" @click="download(item)">{{ t('attachments.download') }}</button>
                     <button type="button" class="app-link" @click="copyLink(item)">{{ t('attachments.copyLink') }}</button>
-                    <button type="button" class="app-link ml-auto !text-[color:var(--danger)]" @click="remove(item)">{{ t('common.delete') }}</button>
+                    <button type="button" class="app-link ml-auto !text-danger" @click="remove(item)">{{ t('common.delete') }}</button>
                 </div>
             </div>
         </div>

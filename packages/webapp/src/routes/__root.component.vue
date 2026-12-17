@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import '~/assets/css/main.css';
 import { computed, getCurrentInstance } from 'vue';
 import { HeadContent, Html, Body, Outlet, Scripts } from '@tanstack/vue-router';
 import ui from '@nuxt/ui/vue-plugin';
@@ -8,13 +7,16 @@ import enUS from '~/locales/en-US';
 import zhCN from '~/locales/zh-CN';
 import { createAppState, provideAppState } from '~/lib/app-state';
 import { isAppLocale, normalizeDefaultLocale, resolveClientLocale, type AppLocale } from '~/lib/i18n';
+import { brandClassName, getServerBrand } from '~/lib/theme';
 import { Route as RootRoute } from './__root';
 
 const rootData = RootRoute.useLoaderData();
 const data = computed(() => rootData.value);
 const serverLocale: AppLocale = isAppLocale(data.value?.locale) ? data.value.locale : normalizeDefaultLocale(data.value?.settings?.defaultLocale);
 const locale = typeof window === 'undefined' ? serverLocale : resolveClientLocale(serverLocale);
-const brand = data.value?.brand ?? data.value?.settings?.themeBrand ?? 'green';
+const brand = getServerBrand(data.value?.settings?.themeBrand, data.value?.brand);
+const brandClass = brandClassName(brand);
+const ssrBrandClass = typeof window === 'undefined' ? brandClass : undefined;
 
 if (typeof window === 'undefined') {
     const serverLocale: 'zh-CN' | 'en-US' = isAppLocale(data.value?.locale) ? data.value.locale : normalizeDefaultLocale(data.value?.settings?.defaultLocale);
@@ -42,11 +44,12 @@ if (typeof window === 'undefined') {
 </script>
 
 <template>
-    <Html :lang="locale" :data-brand="brand">
+    <Html :lang="locale">
         <head>
             <HeadContent />
         </head>
-        <Body>
+        <!-- body 元素只在 SSR 阶段渲染；客户端 hydration 只挂载内层 div，避免把品牌类重复落到 div 上 -->
+        <Body :class="ssrBrandClass">
             <UApp>
                 <Outlet />
             </UApp>

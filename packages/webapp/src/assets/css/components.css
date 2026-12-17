@@ -1,0 +1,1395 @@
+/**
+ * Webapp 组件样式层（基于 @repo/commons/styles/theme.css 的 --app-* 令牌）
+ *
+ * theme.css 只保留令牌、主题切换与通用原语；webapp 所需的业务组件类在此按同一套令牌重建，
+ * 与参考项目在 webapp 层扩展组件库样式的方式一致。
+ */
+
+@layer components {
+    /* ---------- 卡片 / 面板 ---------- */
+    .app-card {
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-lg);
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    .app-card-brand {
+        border-color: var(--app-primary-color);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--app-primary-color) 28%, transparent);
+    }
+
+    .app-card-hover {
+        transition:
+            transform 0.18s ease,
+            box-shadow 0.18s ease,
+            border-color 0.18s ease;
+    }
+
+    .app-card-hover:hover {
+        border-color: var(--app-primary-color-border);
+        box-shadow: var(--app-shadow-md);
+        transform: translateY(-2px);
+    }
+
+    .app-card-cta {
+        color: var(--app-primary-color-text);
+        background-color: var(--app-primary-color-soft);
+        border-color: var(--app-primary-color-border);
+    }
+
+    .app-card-hover:hover .app-card-cta,
+    .app-card-hover:focus-within .app-card-cta {
+        color: var(--app-primary-color-on);
+        background-color: var(--app-primary-color);
+        border-color: transparent;
+    }
+
+    .app-hover-reveal {
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.16s ease;
+    }
+
+    .app-hover-reveal:hover,
+    .app-hover-reveal:focus,
+    .app-hover-reveal:focus-within,
+    .group:hover .app-hover-reveal,
+    .group:focus-within .app-hover-reveal {
+        pointer-events: auto;
+        opacity: 1;
+    }
+
+    .app-panel {
+        background-color: var(--app-surface-fill-light);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-md);
+    }
+
+    /* ---------- 按钮 ---------- */
+    .app-btn {
+        display: inline-flex;
+        gap: var(--app-space-xxs);
+        align-items: center;
+        justify-content: center;
+        padding: var(--app-space-xs) var(--app-space-md);
+        font-size: var(--app-font-size-xs);
+        font-weight: 700;
+        line-height: var(--app-line-height-base);
+        color: var(--app-text-color);
+        text-align: center;
+        white-space: nowrap;
+        cursor: pointer;
+        background-color: transparent;
+        border: 1px solid transparent;
+        border-radius: var(--app-radius-md);
+        transition:
+            background-color 0.18s ease,
+            color 0.18s ease,
+            border-color 0.18s ease,
+            transform 0.12s ease,
+            box-shadow 0.18s ease;
+    }
+
+    .app-btn:disabled,
+    .app-btn[aria-disabled='true'] {
+        cursor: not-allowed;
+        opacity: 0.55;
+    }
+
+    .app-btn:not(:disabled):active {
+        transform: scale(0.97);
+    }
+
+    .app-btn-sm {
+        gap: var(--app-space-xxs);
+        padding: var(--app-space-xxs) var(--app-space-xs);
+        font-size: var(--app-font-size-xxs);
+        line-height: var(--app-line-height-meta);
+        border-radius: var(--app-radius-sm);
+    }
+
+    .app-btn-icon {
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: 0;
+        border-radius: var(--app-radius-sm);
+    }
+
+    .app-btn-icon.app-btn-sm {
+        width: 1.85rem;
+        height: 1.85rem;
+    }
+
+    .app-btn-block {
+        width: 100%;
+    }
+
+    .app-btn-primary {
+        color: var(--app-primary-color-on);
+        background-color: var(--app-primary-color);
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    .app-btn-primary:not(:disabled):hover {
+        background-color: var(--app-primary-color-deep);
+    }
+
+    .app-btn-soft {
+        color: var(--app-primary-color-text);
+        background-color: var(--app-primary-color-soft);
+        border-color: var(--app-primary-color-border);
+    }
+
+    .app-btn-soft:not(:disabled):hover {
+        background-color: color-mix(in oklab, var(--app-primary-color) 16%, transparent);
+    }
+
+    .app-btn-outline {
+        color: var(--app-text-color);
+        background-color: var(--app-surface);
+        border-color: var(--app-border-color-strong);
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    .app-btn-outline:not(:disabled):hover {
+        color: var(--app-primary-color);
+        border-color: var(--app-primary-color);
+    }
+
+    .app-btn-ghost {
+        color: var(--app-text-color-soft);
+        background-color: transparent;
+    }
+
+    .app-btn-ghost:not(:disabled):hover {
+        color: var(--app-text-color);
+        background-color: var(--app-surface-fill);
+    }
+
+    .app-btn-danger {
+        color: var(--app-error-color);
+        background-color: color-mix(in oklab, var(--app-error-color) 12%, transparent);
+        border-color: color-mix(in oklab, var(--app-error-color) 30%, transparent);
+    }
+
+    .app-btn-danger:not(:disabled):hover {
+        background-color: color-mix(in oklab, var(--app-error-color) 20%, transparent);
+    }
+
+    /* ---------- 图标 ---------- */
+    .app-icon {
+        display: inline-block;
+        flex-shrink: 0;
+        fill: currentcolor;
+    }
+
+    .app-icon-missing {
+        display: inline-block;
+        border: 1px dashed var(--app-error-color);
+        border-radius: var(--app-radius-xs);
+    }
+
+    /* ---------- 表单 ---------- */
+    .app-input {
+        width: 100%;
+        padding: var(--app-space-sm) var(--app-space-md);
+        font-family: inherit;
+        font-size: var(--app-font-size-sm);
+        color: var(--app-text-color);
+        outline: none;
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-md);
+        transition:
+            border-color 0.18s ease,
+            box-shadow 0.18s ease,
+            background-color 0.18s ease;
+    }
+
+    .app-input::placeholder {
+        color: var(--app-text-color-placeholder);
+    }
+
+    .app-input:focus {
+        border-color: var(--app-primary-color);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--app-primary-color) 28%, transparent);
+    }
+
+    .app-input:disabled,
+    .app-input[readonly] {
+        color: var(--app-text-color-muted);
+        cursor: not-allowed;
+        background-color: var(--app-surface-fill);
+    }
+
+    .app-input[aria-invalid='true'] {
+        border-color: color-mix(in oklab, var(--app-error-color) 60%, transparent);
+    }
+
+    .app-input[aria-invalid='true']:focus {
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--app-error-color) 25%, transparent);
+    }
+
+    textarea.app-input {
+        min-height: 5.5rem;
+        line-height: var(--app-line-height-body);
+        resize: vertical;
+    }
+
+    select.app-input {
+        padding-right: 2.2rem;
+        appearance: none;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2394a3b8' d='M7.41 8.58L12 13.17l4.59-4.59L18 10l-6 6l-6-6z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right var(--app-space-xs) center;
+        background-size: 1.1rem;
+    }
+
+    .app-label {
+        display: block;
+        margin-bottom: var(--app-space-xxs);
+        font-size: var(--app-font-size-xs);
+        font-weight: 700;
+        color: var(--app-text-color-soft);
+    }
+
+    .app-help {
+        margin-top: var(--app-space-xxs);
+        font-size: var(--app-font-size-xxs);
+        line-height: var(--app-line-height-meta);
+        color: var(--app-text-color-secondary);
+    }
+
+    .app-help-error {
+        color: var(--app-error-color);
+    }
+
+    .app-checkbox {
+        width: 1rem;
+        height: 1rem;
+        accent-color: var(--app-primary-color);
+        cursor: pointer;
+    }
+
+    .app-switch {
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        width: 2.5rem;
+        height: 1.4rem;
+        cursor: pointer;
+        background-color: var(--app-surface-fill);
+        border: 1px solid var(--app-border-color-strong);
+        border-radius: var(--app-radius-pill);
+        transition:
+            background-color 0.2s ease,
+            border-color 0.2s ease;
+    }
+
+    .app-switch[aria-checked='true'] {
+        background-color: var(--app-primary-color);
+        border-color: var(--app-primary-color);
+    }
+
+    .app-switch:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+
+    .app-switch::after {
+        position: absolute;
+        top: 50%;
+        left: 0.15rem;
+        width: 1rem;
+        height: 1rem;
+        content: '';
+        background-color: var(--app-white);
+        border-radius: var(--app-radius-pill);
+        box-shadow: 0 1px 3px rgb(15 23 42 / 0.3);
+        transform: translateY(-50%);
+        transition: left 0.2s ease;
+    }
+
+    .app-switch[aria-checked='true']::after {
+        left: calc(100% - 1.15rem);
+    }
+
+    /* ---------- 标签 / 徽标 / 提示 ---------- */
+    .app-chip {
+        display: inline-flex;
+        gap: var(--app-space-xxs);
+        align-items: center;
+        padding: 2px var(--app-space-xs);
+        font-size: var(--app-font-size-xxs);
+        font-weight: 600;
+        line-height: var(--app-line-height-meta);
+        color: var(--app-text-color-soft);
+        background-color: var(--app-surface-fill);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-pill);
+    }
+
+    .app-chip-brand {
+        color: var(--app-primary-color-text);
+        background-color: var(--app-primary-color-soft);
+        border-color: var(--app-primary-color-border);
+    }
+
+    .app-badge {
+        display: inline-flex;
+        gap: var(--app-space-xxs);
+        align-items: center;
+        padding: 2px var(--app-space-xs);
+        font-size: var(--app-font-size-xxs);
+        font-weight: 700;
+        line-height: var(--app-line-height-meta);
+        border-radius: var(--app-radius-pill);
+    }
+
+    .app-badge-success {
+        color: var(--app-success-color);
+        background-color: color-mix(in oklab, var(--app-success-color) 16%, transparent);
+    }
+
+    .app-badge-warning {
+        color: var(--app-warning-color);
+        background-color: color-mix(in oklab, var(--app-warning-color) 18%, transparent);
+    }
+
+    .app-badge-danger {
+        color: var(--app-error-color);
+        background-color: color-mix(in oklab, var(--app-error-color) 16%, transparent);
+    }
+
+    .app-badge-danger-solid {
+        color: var(--app-white);
+        background-color: var(--app-error-color);
+    }
+
+    .app-badge-info {
+        color: var(--app-info-color);
+        background-color: color-mix(in oklab, var(--app-info-color) 16%, transparent);
+    }
+
+    .app-badge-neutral {
+        color: var(--app-text-color-muted);
+        background-color: var(--app-surface-fill);
+    }
+
+    .app-alert {
+        padding: var(--app-space-xs) var(--app-space-sm);
+        font-size: var(--app-font-size-sm);
+        line-height: var(--app-line-height-body);
+        border: 1px solid transparent;
+        border-radius: var(--app-radius-md);
+    }
+
+    .app-alert-info {
+        color: var(--app-info-color);
+        background-color: color-mix(in oklab, var(--app-info-color) 10%, transparent);
+        border-color: color-mix(in oklab, var(--app-info-color) 32%, transparent);
+    }
+
+    .app-alert-success {
+        color: var(--app-success-color);
+        background-color: color-mix(in oklab, var(--app-success-color) 10%, transparent);
+        border-color: color-mix(in oklab, var(--app-success-color) 32%, transparent);
+    }
+
+    .app-alert-warning {
+        color: var(--app-warning-color-text);
+        background-color: var(--app-warning-color-soft);
+        border-color: color-mix(in oklab, var(--app-warning-color) 35%, transparent);
+    }
+
+    .app-alert-danger {
+        color: var(--app-error-color);
+        background-color: var(--app-error-color-soft);
+        border-color: color-mix(in oklab, var(--app-error-color) 32%, transparent);
+    }
+
+    /* ---------- 头像 ---------- */
+    .app-avatar-brand {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: var(--app-primary-color-on);
+        background-image: linear-gradient(135deg, var(--app-primary-color), var(--app-primary-color-deep));
+        border-radius: var(--app-radius-md);
+    }
+
+    .app-avatar-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background-image: linear-gradient(135deg, var(--app-primary-color-soft-light), var(--app-surface-fill));
+        border: 1px solid var(--app-primary-color-border);
+        border-radius: var(--app-radius-md);
+    }
+
+    html.dark .app-avatar-icon {
+        background-image: linear-gradient(
+            135deg,
+            color-mix(in oklab, var(--app-primary-color) 22%, transparent),
+            color-mix(in oklab, var(--app-primary-color) 12%, transparent)
+        );
+    }
+
+    /* ---------- 链接 / 导航 ---------- */
+    .app-link {
+        font-weight: 600;
+        cursor: pointer;
+        transition: color 0.18s ease;
+    }
+
+    .app-link:hover {
+        color: var(--app-primary-color-deep);
+        text-decoration: underline;
+    }
+
+    .app-nav-link {
+        padding: var(--app-space-xxs) var(--app-space-sm);
+        font-size: var(--app-font-size-sm);
+        font-weight: 600;
+        color: var(--app-text-color-soft);
+        border-radius: var(--app-radius-sm);
+        transition:
+            background-color 0.18s ease,
+            color 0.18s ease;
+    }
+
+    .app-nav-link:hover {
+        color: var(--app-text-color);
+        background-color: var(--app-surface-fill);
+    }
+
+    .app-nav-link-active {
+        color: var(--app-primary-color-text);
+        background-color: var(--app-primary-color-soft);
+    }
+
+    .app-nav-link-active:hover {
+        color: var(--app-primary-color-text);
+        background-color: color-mix(in oklab, var(--app-primary-color) 16%, transparent);
+    }
+
+    /* ---------- 进度条 ---------- */
+    .app-progress {
+        width: 100%;
+        height: 0.6rem;
+        overflow: hidden;
+        background-color: var(--app-surface-fill);
+        border-radius: var(--app-radius-pill);
+    }
+
+    .app-progress-bar {
+        height: 100%;
+        background-image: linear-gradient(90deg, var(--app-primary-color), var(--app-primary-color-deep));
+        border-radius: var(--app-radius-pill);
+        transition: width 0.4s ease;
+    }
+
+    .bg-brand-gradient .app-progress {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 25%, transparent);
+    }
+
+    .bg-brand-gradient .app-progress-bar {
+        background-color: var(--app-primary-color-on);
+        background-image: none;
+    }
+
+    /* ---------- 数据表格 ---------- */
+    .app-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-lg);
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .app-table {
+        width: 100%;
+        min-width: 100%;
+        font-size: var(--app-font-size-xs);
+        border-collapse: collapse;
+    }
+
+    .app-table thead {
+        font-size: var(--app-font-size-xxs);
+        font-weight: 700;
+        color: var(--app-text-color-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        background-color: var(--app-surface-fill-lighter);
+    }
+
+    .app-table th,
+    .app-table td {
+        padding: var(--app-space-sm) var(--app-space-md);
+        vertical-align: middle;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .app-table .app-table-cell-wrap {
+        max-width: 22rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .app-table tbody tr + tr {
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    .app-table tbody tr {
+        transition: background-color 0.15s ease;
+    }
+
+    .app-table tbody tr:hover {
+        background-color: var(--app-surface-fill-light);
+    }
+
+    .app-table .app-table-actions {
+        display: flex;
+        gap: var(--app-space-xxs);
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    .app-list-row {
+        display: flex;
+        gap: var(--app-space-sm);
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--app-space-sm) var(--app-space-md);
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-md);
+    }
+
+    /* ---------- 弹窗 / 抽屉 ---------- */
+    .app-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: var(--app-space-md);
+        background-color: var(--app-overlay-color);
+        backdrop-filter: blur(3px);
+        animation: app-overlay-in 0.18s ease;
+    }
+
+    .app-modal {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 32rem;
+        max-height: calc(100vh - 2rem);
+        max-height: calc(100dvh - 2rem);
+        overflow: hidden;
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-lg);
+        box-shadow: var(--app-shadow-md);
+        animation: app-modal-in 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+    .app-modal-header {
+        display: flex;
+        gap: var(--app-space-md);
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--app-space-sm) var(--app-space-md);
+        border-bottom: 1px solid var(--app-border-color-subtle);
+    }
+
+    .app-modal-body {
+        flex: 1;
+        padding: var(--app-space-md);
+        overflow-y: auto;
+    }
+
+    .app-modal-footer {
+        display: flex;
+        gap: var(--app-space-xs);
+        align-items: center;
+        justify-content: flex-end;
+        padding: var(--app-space-sm) var(--app-space-md);
+        background-color: var(--app-surface-fill-light);
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    .app-drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background-color: var(--app-overlay-color);
+        backdrop-filter: blur(3px);
+        animation: app-overlay-in 0.18s ease;
+    }
+
+    .app-drawer {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        z-index: 61;
+        display: flex;
+        flex-direction: column;
+        width: min(19rem, 82vw);
+        background-color: var(--app-surface);
+        border-right: 1px solid var(--app-border-color-subtle);
+        box-shadow: var(--app-shadow-md);
+    }
+
+    .app-drawer-right {
+        right: 0;
+        border-right: 0;
+        border-left: 1px solid var(--app-border-color-subtle);
+        animation: app-drawer-in-right 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+    .app-drawer-left {
+        left: 0;
+        animation: app-drawer-in-left 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+    .app-drawer-body {
+        flex: 1;
+        padding: var(--app-space-md);
+        overflow-y: auto;
+    }
+
+    /* ---------- 骨架屏 ---------- */
+    .app-skeleton {
+        background-image: linear-gradient(
+            90deg,
+            var(--app-surface-fill),
+            color-mix(in oklab, var(--app-surface-fill) 60%, var(--app-surface)),
+            var(--app-surface-fill)
+        );
+        background-size: 200% 100%;
+        border-radius: var(--app-radius-sm);
+        animation: app-skeleton 1.4s ease-in-out infinite;
+    }
+
+    .app-skeleton-card {
+        height: 7rem;
+        border-radius: var(--app-radius-lg);
+    }
+
+    .app-skeleton-text {
+        height: 0.85rem;
+        border-radius: var(--app-radius-pill);
+    }
+
+    /* ---------- 空状态 ---------- */
+    .app-empty {
+        display: flex;
+        flex-direction: column;
+        gap: var(--app-space-xxs);
+        align-items: center;
+        justify-content: center;
+        padding: var(--app-space-xxl) var(--app-space-lg);
+        text-align: center;
+    }
+
+    .app-empty-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 3.25rem;
+        height: 3.25rem;
+        margin-bottom: var(--app-space-xs);
+        font-size: var(--app-font-size-xxl);
+        color: var(--app-text-color-placeholder);
+        background-color: var(--app-surface-fill-lighter);
+        border-radius: var(--app-radius-lg);
+    }
+
+    .app-empty-title {
+        font-size: var(--app-font-size-sm);
+        font-weight: 700;
+        color: var(--app-text-color);
+    }
+
+    .app-empty-desc {
+        max-width: 22rem;
+        font-size: var(--app-font-size-xs);
+        line-height: var(--app-line-height-body);
+        color: var(--app-text-color-secondary);
+    }
+
+    /* ---------- 页面头部 ---------- */
+    .app-page-header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--app-space-sm);
+        align-items: flex-end;
+        justify-content: space-between;
+        margin-bottom: var(--app-space-lg);
+    }
+
+    .app-page-title {
+        font-size: var(--app-font-size-xl);
+        font-weight: 800;
+        line-height: var(--app-line-height-title);
+        letter-spacing: -0.02em;
+    }
+
+    .app-page-subtitle {
+        margin-top: 2px;
+        font-size: var(--app-font-size-xs);
+        line-height: var(--app-line-height-body);
+        color: var(--app-text-color-secondary);
+    }
+
+    .app-page-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--app-space-xs);
+        align-items: center;
+    }
+
+    /* ---------- 统计卡片 ---------- */
+    .app-stat {
+        display: flex;
+        gap: var(--app-space-sm);
+        align-items: flex-start;
+        justify-content: space-between;
+        padding: var(--app-space-md) var(--app-space-lg);
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-lg);
+        box-shadow: var(--app-shadow-sm);
+        transition:
+            border-color 0.18s ease,
+            box-shadow 0.18s ease;
+    }
+
+    .app-stat:hover {
+        border-color: var(--app-primary-color-border);
+        box-shadow: var(--app-shadow-md);
+    }
+
+    .app-stat-label {
+        font-size: var(--app-font-size-xxs);
+        font-weight: 600;
+        color: var(--app-text-color-muted);
+    }
+
+    .app-stat-value {
+        margin-top: var(--app-space-xxs);
+        font-size: var(--app-font-size-xxl);
+        font-weight: 800;
+        line-height: var(--app-line-height-base);
+        letter-spacing: -0.02em;
+    }
+
+    .app-stat-icon {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 2.25rem;
+        height: 2.25rem;
+        color: var(--app-primary-color-text);
+        background-color: var(--app-primary-color-soft);
+        border-radius: var(--app-radius-md);
+    }
+
+    /* ---------- 侧边导航 / 分段控件 ---------- */
+    .app-sidebar-group-title {
+        padding: 0 var(--app-space-sm) var(--app-space-xxs);
+        font-size: var(--app-font-size-xxs);
+        font-weight: 700;
+        color: var(--app-text-color-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .app-sidebar-link {
+        display: flex;
+        gap: var(--app-space-xs);
+        align-items: center;
+        padding: var(--app-space-xs) var(--app-space-sm);
+        font-size: var(--app-font-size-xs);
+        font-weight: 600;
+        color: var(--app-text-color-soft);
+        border-radius: var(--app-radius-sm);
+        transition:
+            background-color 0.16s ease,
+            color 0.16s ease;
+    }
+
+    .app-sidebar-link:hover {
+        color: var(--app-text-color);
+        background-color: var(--app-surface-fill-light);
+    }
+
+    .app-sidebar-link-active {
+        font-weight: 800;
+        color: var(--app-primary-color-text);
+        background-color: var(--app-primary-color-soft);
+    }
+
+    .app-sidebar-link-active:hover {
+        color: var(--app-primary-color-text);
+        background-color: color-mix(in oklab, var(--app-primary-color) 16%, transparent);
+    }
+
+    .app-segmented {
+        display: inline-flex;
+        gap: 2px;
+        align-items: center;
+        padding: 2px;
+        background-color: var(--app-surface-fill-light);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-md);
+    }
+
+    .app-segmented-item {
+        padding: var(--app-space-xxs) var(--app-space-sm);
+        font-size: var(--app-font-size-xxs);
+        font-weight: 700;
+        color: var(--app-text-color-muted);
+        white-space: nowrap;
+        cursor: pointer;
+        border-radius: var(--app-radius-sm);
+        transition:
+            background-color 0.16s ease,
+            color 0.16s ease;
+    }
+
+    .app-segmented-item:hover {
+        color: var(--app-text-color);
+    }
+
+    .app-segmented-item[aria-pressed='true'] {
+        color: var(--app-text-color);
+        background-color: var(--app-surface);
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    /* ---------- 下拉面板 ---------- */
+    .app-dropdown-panel {
+        position: absolute;
+        top: calc(100% + var(--app-space-xs));
+        z-index: 50;
+        min-width: 12rem;
+        padding: var(--app-space-xxs);
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-lg);
+        box-shadow: var(--app-shadow-md);
+    }
+
+    .app-dropdown-right {
+        right: 0;
+    }
+
+    .app-dropdown-left {
+        left: 0;
+    }
+
+    .app-dropdown-item {
+        display: flex;
+        gap: var(--app-space-xs);
+        align-items: center;
+        width: 100%;
+        padding: var(--app-space-xs) var(--app-space-sm);
+        font-size: var(--app-font-size-xs);
+        font-weight: 600;
+        color: var(--app-text-color-soft);
+        text-align: left;
+        cursor: pointer;
+        border-radius: var(--app-radius-sm);
+        transition:
+            background-color 0.16s ease,
+            color 0.16s ease;
+    }
+
+    .app-dropdown-item:hover {
+        color: var(--app-text-color);
+        background-color: var(--app-surface-fill-light);
+    }
+
+    .app-dropdown-item-danger:hover {
+        color: var(--app-error-color);
+        background-color: color-mix(in oklab, var(--app-error-color) 12%, transparent);
+    }
+
+    .app-dropdown-label {
+        padding: var(--app-space-xs) var(--app-space-sm) var(--app-space-xxs);
+        font-size: var(--app-font-size-xxs);
+        font-weight: 700;
+        color: var(--app-text-color-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .app-dropdown-divider {
+        margin: var(--app-space-xxs) 0;
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    /* ---------- 跳转链接 / 过渡 ---------- */
+    .app-skip-link {
+        position: absolute;
+        top: var(--app-space-xs);
+        left: var(--app-space-xs);
+        z-index: 100;
+        padding: var(--app-space-xs) var(--app-space-sm);
+        font-size: var(--app-font-size-xs);
+        font-weight: 700;
+        color: var(--app-primary-color-on);
+        background-color: var(--app-primary-color);
+        border-radius: var(--app-radius-sm);
+        transform: translateY(-200%);
+        transition: transform 0.15s ease;
+    }
+
+    .app-skip-link:focus {
+        transform: translateY(0);
+    }
+
+    .app-fade-enter-active,
+    .app-fade-leave-active {
+        transition:
+            opacity 0.16s ease,
+            transform 0.16s ease;
+    }
+
+    .app-fade-enter-from,
+    .app-fade-leave-to {
+        opacity: 0;
+        transform: translateY(-0.35rem);
+    }
+
+    /* ---------- 主题圆点 ---------- */
+    .app-theme-dot {
+        width: 1.15rem;
+        height: 1.15rem;
+        cursor: pointer;
+        border: 2px solid transparent;
+        border-radius: var(--app-radius-pill);
+        transition:
+            transform 0.15s ease,
+            border-color 0.15s ease;
+    }
+
+    .app-theme-dot:hover {
+        transform: scale(1.12);
+    }
+
+    .app-theme-dot[data-active='true'] {
+        border-color: var(--app-text-color);
+    }
+
+    /* ---------- 聊天气泡 ---------- */
+    .app-bubble-user {
+        color: var(--app-primary-color-on);
+        background-color: var(--app-primary-color);
+        border-radius: 1.1rem 1.1rem 0.35rem 1.1rem;
+    }
+
+    .app-bubble-assistant {
+        color: var(--app-text-color);
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: 1.1rem 1.1rem 1.1rem 0.35rem;
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    /* ---------- Markdown 渲染 ---------- */
+    .markdown-body {
+        font-size: var(--app-font-size-sm);
+        line-height: var(--app-line-height-prose);
+        word-break: break-word;
+        overflow-wrap: break-word;
+    }
+
+    .markdown-body > *:first-child {
+        margin-top: 0;
+    }
+
+    .markdown-body > *:last-child {
+        margin-bottom: 0;
+    }
+
+    .markdown-body p {
+        margin: 0.6em 0;
+    }
+
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3,
+    .markdown-body h4,
+    .markdown-body h5,
+    .markdown-body h6 {
+        margin: 1.15em 0 0.5em;
+        font-weight: 800;
+        line-height: var(--app-line-height-title);
+    }
+
+    .markdown-body h1 {
+        font-size: var(--app-font-size-xl);
+    }
+
+    .markdown-body h2 {
+        font-size: var(--app-font-size-lg);
+    }
+
+    .markdown-body h3 {
+        font-size: var(--app-font-size-base);
+    }
+
+    .markdown-body h4,
+    .markdown-body h5,
+    .markdown-body h6 {
+        font-size: var(--app-font-size-sm);
+    }
+
+    .markdown-body ul,
+    .markdown-body ol {
+        padding-left: 1.5em;
+        margin: 0.6em 0;
+    }
+
+    .markdown-body ul {
+        list-style: disc;
+    }
+
+    .markdown-body ul ul {
+        list-style: circle;
+    }
+
+    .markdown-body ol {
+        list-style: decimal;
+    }
+
+    .markdown-body li {
+        margin: 0.2em 0;
+    }
+
+    .markdown-body li > ul,
+    .markdown-body li > ol {
+        margin: 0.2em 0;
+    }
+
+    .markdown-body a {
+        font-weight: 600;
+        color: var(--app-primary-color-text);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    .markdown-body strong {
+        font-weight: 700;
+    }
+
+    .markdown-body em {
+        font-style: italic;
+    }
+
+    .markdown-body del {
+        opacity: 0.65;
+    }
+
+    .markdown-body code {
+        padding: 1px var(--app-space-xxs);
+        font-family: var(--font-mono);
+        font-size: var(--app-font-size-xs);
+        background-color: var(--app-surface-fill-lighter);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-xs);
+    }
+
+    .markdown-body pre {
+        padding: var(--app-space-sm) var(--app-space-md);
+        margin: 0.8em 0;
+        overflow-x: auto;
+        background-color: var(--app-surface-fill-lighter);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-md);
+    }
+
+    .markdown-body pre code {
+        padding: 0;
+        font-size: var(--app-font-size-xs);
+        line-height: var(--app-line-height-prose);
+        background-color: transparent;
+        border: 0;
+    }
+
+    .markdown-body blockquote {
+        padding: 2px 0 2px var(--app-space-sm);
+        margin: 0.8em 0;
+        color: var(--app-text-color-muted);
+        border-left: 3px solid var(--app-primary-color-border);
+    }
+
+    .markdown-body hr {
+        margin: 1.2em 0;
+        border: 0;
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    .markdown-body img {
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--app-radius-md);
+    }
+
+    .markdown-body table {
+        display: block;
+        width: max-content;
+        max-width: 100%;
+        margin: 0.8em 0;
+        overflow-x: auto;
+        font-size: var(--app-font-size-xs);
+        border-collapse: collapse;
+    }
+
+    .markdown-body th,
+    .markdown-body td {
+        padding: var(--app-space-xxs) var(--app-space-xs);
+        text-align: left;
+        border: 1px solid var(--app-border-color-subtle);
+    }
+
+    .markdown-body th {
+        font-weight: 700;
+        background-color: var(--app-surface-fill-lighter);
+    }
+
+    .markdown-body input[type='checkbox'] {
+        margin-right: var(--app-space-xxs);
+        accent-color: var(--app-primary-color);
+    }
+
+    .app-bubble-user .markdown-body,
+    .app-bubble-user .markdown-body code,
+    .app-bubble-user .markdown-body blockquote,
+    .app-bubble-user .markdown-body a {
+        color: inherit;
+    }
+
+    .app-bubble-user .markdown-body code {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 18%, transparent);
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    }
+
+    .app-bubble-user .markdown-body pre {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 26%, transparent);
+    }
+
+    .app-bubble-user .markdown-body blockquote {
+        border-left-color: color-mix(in oklab, var(--app-primary-color-on) 45%, transparent);
+    }
+
+    .app-bubble-user .markdown-body th,
+    .app-bubble-user .markdown-body td {
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    }
+
+    .app-bubble-user .markdown-body th {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+    }
+}
+
+/* ---------- 保持旧主题修饰类语义（无分层，优先于 utilities 层同名文字色） ---------- */
+.text-hover-strong:hover,
+.group:hover .group-hover-strong {
+    color: var(--app-text-color);
+}
+
+.text-hover-muted:hover {
+    color: var(--app-text-color-muted);
+}
+
+.text-hover-brand:hover,
+.group:hover .group-hover-brand {
+    color: var(--app-primary-color);
+}
+
+.text-hover-danger:hover {
+    color: var(--app-error-color);
+}
+
+.border-hover-brand:hover {
+    border-color: var(--app-primary-color);
+}
+
+.bg-brand {
+    color: var(--app-primary-color-on);
+}
+
+.bg-brand-soft {
+    color: var(--app-primary-color-text);
+}
+
+.bg-brand-gradient {
+    color: var(--app-primary-color-on);
+    background-image: linear-gradient(
+        135deg,
+        var(--app-primary-bg-color) 0%,
+        var(--app-primary-bg-mid-color) 52%,
+        var(--app-primary-bg-end-color) 100%
+    );
+}
+
+.bg-brand-soft-gradient {
+    background-image: linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--app-primary-color) 12%, transparent),
+        color-mix(in oklab, var(--app-primary-color) 22%, transparent)
+    );
+}
+
+.on-brand-tile {
+    background-color: color-mix(in oklab, var(--app-primary-color-on) 15%, transparent);
+}
+
+.on-brand-line {
+    border-color: color-mix(in oklab, var(--app-primary-color-on) 22%, transparent);
+}
+
+.border-brand-soft {
+    border-color: var(--app-primary-color-border);
+}
+
+.ring-brand {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--app-primary-color) 28%, transparent);
+}
+
+.safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- 关键帧 ---------- */
+@keyframes app-overlay-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes app-modal-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes app-sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+
+    to {
+        transform: translateY(0);
+    }
+}
+
+@keyframes app-drawer-in-left {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+@keyframes app-drawer-in-right {
+    from {
+        transform: translateX(100%);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+@keyframes app-skeleton {
+    0% {
+        background-position: 200% 0;
+    }
+
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* ---------- 响应式适配 ---------- */
+@media (max-width: 640px) {
+    .app-modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .app-modal {
+        max-width: none;
+        max-height: 88vh;
+        max-height: 88dvh;
+        border-bottom: 0;
+        border-radius: var(--app-radius-lg) var(--app-radius-lg) 0 0;
+        animation-name: app-sheet-in;
+    }
+
+    input.app-input.app-input,
+    textarea.app-input.app-input,
+    select.app-input.app-input {
+        font-size: var(--app-font-size-base) !important;
+    }
+
+    .app-btn-sm {
+        padding: var(--app-space-xxs) var(--app-space-xs);
+        font-size: var(--app-font-size-xs);
+    }
+
+    .app-btn-icon.app-btn-sm {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+}
+
+@media (hover: none) {
+    .app-hover-reveal,
+    .group:hover .app-hover-reveal,
+    .group:focus-within .app-hover-reveal {
+        pointer-events: auto;
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

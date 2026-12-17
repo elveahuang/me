@@ -1,4 +1,5 @@
 import { createRootRoute } from '@tanstack/vue-router';
+import '~/assets/css/main.css';
 import { getServerBootstrap } from '~/server/fns/session';
 
 function buildColorModeScript(defaultThemeMode: string): string {

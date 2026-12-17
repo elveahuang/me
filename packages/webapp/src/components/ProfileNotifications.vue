@@ -137,7 +137,7 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
 
         <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-3">
             <span>{{ error }}</span>
-            <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-[10px]" @click="load">{{ t('common.retry') }}</button>
+            <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-xxs" @click="load">{{ t('common.retry') }}</button>
         </div>
         <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
 
@@ -160,7 +160,7 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
             >
                 {{ t('notifications.filterUnread') }}
             </button>
-            <span class="app-divider mx-1 h-4 w-px" />
+            <span class="mx-1 h-4 w-px bg-line" />
             <button
                 type="button"
                 class="app-chip transition-colors"
@@ -200,7 +200,7 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
                 @keydown.space.prevent="markRead(item)"
             >
                 <div class="flex items-start gap-3">
-                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[color:var(--surface-3)]">
+                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3">
                         <AppIcon
                             :name="item.type === 'billing' ? 'credit-card-outline' : item.type === 'activity' ? 'gift-outline' : 'bell-outline'"
                             :size="16"
@@ -209,11 +209,11 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-xs font-bold" :class="item.read ? '' : 'text-strong'">{{ item.title }}</p>
-                            <span :class="['app-badge !text-[10px]', badgeTone(item.level)]">{{ typeLabel(item.type) }}</span>
-                            <span v-if="!item.read" class="app-badge app-badge-danger !text-[10px]">{{ t('notifications.unread') }}</span>
+                            <span :class="['app-badge !text-xxs', badgeTone(item.level)]">{{ typeLabel(item.type) }}</span>
+                            <span v-if="!item.read" class="app-badge app-badge-danger !text-xxs">{{ t('notifications.unread') }}</span>
                         </div>
-                        <p v-if="item.content" class="text-muted-2 mt-1.5 text-[11px] leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
-                        <div class="mt-2 flex items-center gap-3 text-[10px]">
+                        <p v-if="item.content" class="text-muted-2 mt-1.5 text-xs leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
+                        <div class="mt-2 flex items-center gap-3 text-xxs">
                             <span class="text-faint">{{ formatRelativeTime(item.createdAt, locale) }}</span>
                             <a v-if="item.linkUrl" :href="item.linkUrl" class="app-link" target="_blank" rel="noopener" @click.stop>
                                 {{ t('common.viewDetail') }}

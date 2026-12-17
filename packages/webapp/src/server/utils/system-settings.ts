@@ -14,7 +14,7 @@ export const SYSTEM_SETTINGS_DEFAULTS: SystemSettings = {
     siteTitle: 'ME',
     defaultLocale: 'zh-CN',
     themeMode: 'system',
-    themeBrand: 'green',
+    themeBrand: 'purple',
 };
 
 /**
@@ -51,11 +51,11 @@ export function readSystemSettings(): Promise<SystemSettings> {
         });
 }
 
-/** upsert 单行设置；patch 里缺省的列沿用当前值/建表默认 */
+/** upsert 单行设置；新建行时缺省列沿用内建默认（与 theme.css 的默认紫色主题一致），已有行沿用当前值 */
 export async function writeSystemSettings(patch: Partial<SystemSettings>): Promise<SystemSettings> {
     await db
         .insert(systemSettings)
-        .values({ id: SINGLETON_ID, ...patch, updatedAt: new Date() })
+        .values({ id: SINGLETON_ID, ...SYSTEM_SETTINGS_DEFAULTS, ...patch, updatedAt: new Date() })
         .onConflictDoUpdate({ target: systemSettings.id, set: { ...patch, updatedAt: new Date() } });
     return readSystemSettings();
 }

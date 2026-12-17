@@ -63,7 +63,8 @@ export async function ensureDefaultProvider() {
     // （两路首聊、或列表页与聊天同时触发）会各插一行默认供应商，之后每行都会被回填成同样的 key，
     // 管理端出现两个「默认」而 resolveModel 只会认其中一行。
     await db.transaction(async (tx) => {
-        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('providers-default'))::bigint`);
+        // pg_advisory_xact_lock 返回 void，不能直接 ::bigint 强转（会报 cannot cast type void to bigint）
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('providers-default'))`);
         const [row] = await tx.select({ id: providers.id }).from(providers).orderBy(asc(providers.createdAt)).limit(1);
         if (row) return;
         await tx.insert(providers).values({

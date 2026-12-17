@@ -290,8 +290,8 @@ function goPage(next: number) {
                             :disabled="loadingContent || contentFailed"
                             class="app-input !font-mono !text-xs"
                         />
-                        <p v-if="loadingContent" class="text-faint mt-1 text-[11px]">{{ t('adminForm.loadingContent') }}</p>
-                        <p v-else-if="contentFailed" class="app-help-error mt-1 text-[11px]">
+                        <p v-if="loadingContent" class="text-faint mt-1 text-xs">{{ t('adminForm.loadingContent') }}</p>
+                        <p v-else-if="contentFailed" class="app-help-error mt-1 text-xs">
                             {{ t('adminForm.contentLoadFailed') }}
                             <button type="button" class="underline hover:no-underline" @click="retryContent">{{ t('common.retry') }}</button>
                         </p>
@@ -352,7 +352,7 @@ function goPage(next: number) {
                                     <span v-if="row.pinned" aria-hidden="true">📌</span>
                                     <div class="min-w-0">
                                         <p class="text-strong font-medium">{{ row.title }}</p>
-                                        <p class="text-faint text-[11px]">{{ row.summary }}</p>
+                                        <p class="text-faint text-xs">{{ row.summary }}</p>
                                     </div>
                                 </div>
                             </td>

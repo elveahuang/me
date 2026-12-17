@@ -177,7 +177,7 @@ const currentRouteName = computed(() => {
             <div class="flex items-center gap-3 sm:gap-4">
                 <button
                     type="button"
-                    class="border-line text-soft text-hover-strong flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-[color:var(--surface-3)] lg:hidden"
+                    class="border-line text-soft text-hover-strong flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-surface-3 lg:hidden"
                     :aria-label="t('nav.menu')"
                     @click="mobileMenuOpen = !mobileMenuOpen"
                 >
@@ -185,7 +185,7 @@ const currentRouteName = computed(() => {
                 </button>
                 <button
                     type="button"
-                    class="border-line text-soft text-hover-strong hidden h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-[color:var(--surface-3)] lg:flex"
+                    class="border-line text-soft text-hover-strong hidden h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-surface-3 lg:flex"
                     :title="t('nav.toggleSidebar')"
                     @click="toggleSidebar"
                 >
@@ -230,7 +230,7 @@ const currentRouteName = computed(() => {
                     </div>
                     <div class="hidden text-left lg:block">
                         <p class="text-strong max-w-[100px] truncate text-xs leading-tight font-bold">{{ session.user.name }}</p>
-                        <span class="text-brand text-[10px] font-semibold tracking-wider uppercase">Admin</span>
+                        <span class="text-brand text-xxs font-semibold tracking-wider uppercase">Admin</span>
                     </div>
                     <button
                         type="button"
@@ -256,12 +256,12 @@ const currentRouteName = computed(() => {
                         <button
                             v-if="!sidebarCollapsed"
                             type="button"
-                            class="text-faint text-hover-muted flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase transition-colors hover:bg-[color:var(--surface-3)]"
+                            class="text-faint text-hover-muted flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-bold tracking-wider uppercase transition-colors hover:bg-surface-3"
                             :aria-expanded="isGroupOpen(group.key)"
                             @click="toggleGroup(group.key)"
                         >
                             <span>{{ group.title }}</span>
-                            <span class="text-[9px] transition-transform duration-200" :class="isGroupOpen(group.key) ? 'rotate-90' : ''">▸</span>
+                            <span class="text-xxs transition-transform duration-200" :class="isGroupOpen(group.key) ? 'rotate-90' : ''">▸</span>
                         </button>
                         <p v-else class="bg-surface-3 mx-2 my-2 h-px"></p>
 
@@ -282,14 +282,14 @@ const currentRouteName = computed(() => {
                 </div>
 
                 <!-- 侧边栏底部简要状态 -->
-                <div v-if="!sidebarCollapsed" class="border-line bg-surface-2 text-faint border-t p-3 text-center text-[11px]">ME Platform v26.3 · Admin</div>
+                <div v-if="!sidebarCollapsed" class="border-line bg-surface-2 text-faint border-t p-3 text-center text-xs">ME Platform v26.3 · Admin</div>
             </aside>
 
             <!-- 移动端侧边抽屉菜单 -->
             <template v-if="mobileMenuOpen">
                 <div class="app-drawer-backdrop lg:hidden" @click="mobileMenuOpen = false"></div>
                 <div ref="mobileMenuRef" class="app-drawer app-drawer-left lg:hidden" role="dialog" aria-modal="true" :aria-label="t('common.adminAppName')">
-                    <div class="app-divider flex items-center justify-between px-4 py-3.5">
+                    <div class="border-t border-line flex items-center justify-between px-4 py-3.5">
                         <span class="text-strong text-sm font-bold">{{ t('common.adminAppName') }}</span>
                         <button type="button" class="text-faint text-hover-strong p-2" :aria-label="t('common.close')" @click="mobileMenuOpen = false">
                             ✕

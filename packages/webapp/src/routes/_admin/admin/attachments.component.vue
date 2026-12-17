@@ -155,16 +155,16 @@ function goPage(next: number) {
                         <tr v-for="row in att" :key="row.id">
                             <td class="app-table-cell-wrap">
                                 <p class="text-strong font-medium" :title="row.filename">{{ row.filename }}</p>
-                                <p class="text-faint text-[11px]">{{ formatBytes(row.size) }} · {{ row.mimeType }}</p>
+                                <p class="text-faint text-xs">{{ formatBytes(row.size) }} · {{ row.mimeType }}</p>
                             </td>
                             <td class="text-soft text-xs">
                                 <p class="font-medium">{{ row.userName }}</p>
-                                <p class="text-faint text-[11px]">{{ row.userEmail }}</p>
+                                <p class="text-faint text-xs">{{ row.userEmail }}</p>
                             </td>
                             <td class="text-muted-2 text-xs">{{ row.storageName }}</td>
                             <td>
                                 <button
-                                    class="text-faint text-hover-brand max-w-[16rem] truncate font-mono text-[11px]"
+                                    class="text-faint text-hover-brand max-w-[16rem] truncate font-mono text-xs"
                                     :title="row.objectKey"
                                     @click="copyKey(row.objectKey)"
                                 >

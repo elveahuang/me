@@ -25,7 +25,7 @@ function handleLocaleChange(e: Event) {
             <div class="app-panel flex items-center justify-between p-4">
                 <div>
                     <p class="text-xs font-bold">{{ t('profile.appearance') }}</p>
-                    <p class="text-faint mt-0.5 text-[11px]">{{ t('profile.appearanceHint') }}</p>
+                    <p class="text-faint mt-0.5 text-xs">{{ t('profile.appearanceHint') }}</p>
                 </div>
                 <div class="flex items-center gap-1">
                     <button
@@ -47,7 +47,7 @@ function handleLocaleChange(e: Event) {
             <div class="app-panel flex items-center justify-between p-4">
                 <div>
                     <p class="text-xs font-bold">{{ t('profile.themeColor') }}</p>
-                    <p class="text-faint mt-0.5 text-[11px]">{{ t('profile.themeColorHint') }}</p>
+                    <p class="text-faint mt-0.5 text-xs">{{ t('profile.themeColorHint') }}</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <button
@@ -68,7 +68,7 @@ function handleLocaleChange(e: Event) {
             <div class="app-panel flex items-center justify-between p-4">
                 <div>
                     <p class="text-xs font-bold">{{ t('profile.languageSelect') }}</p>
-                    <p class="text-faint mt-0.5 text-[11px]">{{ t('profile.languageOptions') }}</p>
+                    <p class="text-faint mt-0.5 text-xs">{{ t('profile.languageOptions') }}</p>
                 </div>
                 <select
                     :value="locale"
@@ -82,7 +82,7 @@ function handleLocaleChange(e: Event) {
             </div>
         </div>
 
-        <div class="app-divider text-faint mt-6 flex items-center justify-between pt-4 text-xs">
+        <div class="border-t border-line text-faint mt-6 flex items-center justify-between pt-4 text-xs">
             <span>ME Agent Platform</span>
             <span>v26.4.0</span>
         </div>

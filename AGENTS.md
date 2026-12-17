@@ -113,8 +113,9 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 ### Web 端路由、主题与引导层（`packages/webapp/src/`）
 
 - **TanStack 文件路由**：页面 `*.ts` + `*.component.vue`，无 `definePageMeta` 残留：
-    - 根路由：`__root.ts` 将 `loaderData.settings.themeMode` 动态注入内联主题脚本（读写 `data-me-color-mode`，与 `src/lib/theme.ts` 一致），并在 `getServerBootstrap()` 中同步预取已登录用户的未读通知数 `unread`（初始化 `_app.component.vue` 的 `shell-unread` 角标）。
+    - 根路由：`__root.ts` 将 `loaderData.settings.themeMode` 动态注入内联主题脚本（读写 `data-me-color-mode`，与 `src/lib/theme.ts` 一致），并在 `getServerBootstrap()` 中同步预取已登录用户的未读通知数 `unread`（初始化 `_app.component.vue` 的 `shell-unread` 角标）；`__root.component.vue` 在 SSR 阶段把 `body` 渲染为 `app-theme-<brand>`，客户端由 `applyBrandToDocument()` 同步（共享 `theme.css` 通过 `body.app-theme-*` 切换主色，不再使用 `html[data-brand]`）。
     - Auth/Admin 布局：`_app/_auth.ts` 与 `_admin.ts` 的 `beforeLoad` 负责鉴权；`/`, `/chat`, `/chat/$agentId`, `/news`, `/news/$id`, `/pricing`, `/attachments`, `/profile` 均配 `loader` 通过 `server/fns/data.ts` 做 SSR 首屏数据加载。
+- **Web 端样式层**：`src/assets/css/main.css` 依次引入 Tailwind、Nuxt UI、共享 `theme.css`、`tokens.css`（`@theme inline` 把 `--app-*` 映射为字号/语义色/圆角/阴影工具类，并桥接 Nuxt UI `--ui-*`）与 `components.css`（`@layer components` 内按 `--app-*` 令牌实现 `app-*` 组件类）。业务模板统一使用 `--app-*` 派生语义类（`text-strong` / `bg-surface-2` / `border-line` 等），不要直接引用旧变量（`--surface` / `--brand-*` 等已不存在），也不要在业务代码里硬编码字号（`text-[11px]` 等改用 `text-xxs` / `text-xs`）。
 - 用户外壳 `_app.component.vue` 为「顶部粘性导航（`h-16`）+ 居中主区（`max-w-7xl`）+ 页脚」，`< lg` 收进右侧抽屉。
 - 对话区 `ChatPane.vue` 与 Mobile `ChatView.vue`、`theme.css`、x18n 等约定保持不变；新增 `@iconify-json/mdi` 图标修改 `generate-icons.mjs` 的 `NAMES` 后运行 `pnpm --filter @repo/webapp icons`。
 

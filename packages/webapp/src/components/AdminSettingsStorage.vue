@@ -253,7 +253,7 @@ async function remove(item: StorageConfigItem) {
                             <span v-if="c.forcePathStyle" class="app-badge app-badge-info">path-style</span>
                         </div>
                         <p class="text-muted-2 mt-1.5 font-mono text-xs">{{ c.endpoint }} / {{ c.bucket }} · {{ c.region }}</p>
-                        <p class="text-faint mt-1 text-[11px]">
+                        <p class="text-faint mt-1 text-xs">
                             {{ c.hasCredentials ? c.accessKeyIdPreview : t('adminForm.storageNoCredentials') }} · {{ c.prefix }}/ · ≤{{ c.maxFileSizeMb }}MB
                             <template v-if="c.attachmentCount">
                                 · {{ c.attachmentCount }} {{ t('storage.attFilesUnit') }} / {{ formatBytes(c.attachmentBytes) }}
@@ -263,7 +263,7 @@ async function remove(item: StorageConfigItem) {
                     <div class="flex shrink-0 items-center gap-2 text-xs">
                         <button v-if="!c.isDefault" class="app-link" @click="toggleDefault(c)">{{ t('adminForm.storageSetDefault') }}</button>
                         <button class="app-link" @click="openEdit(c)">{{ t('common.edit') }}</button>
-                        <button class="text-[color:var(--danger)] hover:underline" @click="remove(c)">{{ t('common.delete') }}</button>
+                        <button class="text-danger hover:underline" @click="remove(c)">{{ t('common.delete') }}</button>
                     </div>
                 </div>
             </div>
@@ -273,7 +273,7 @@ async function remove(item: StorageConfigItem) {
             <span class="app-empty-icon">🗄️</span>
             <p class="app-empty-title">{{ t('storage.noConfig') }}</p>
             <p class="app-empty-desc">{{ t('storage.noConfigHint') }}</p>
-            <p class="text-faint mt-3 font-mono text-[11px]">{{ t('storage.rustfsHint') }}</p>
+            <p class="text-faint mt-3 font-mono text-xs">{{ t('storage.rustfsHint') }}</p>
         </div>
 
         <!-- 存储配置新增/编辑抽屉 -->

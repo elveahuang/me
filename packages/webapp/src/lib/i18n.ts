@@ -11,7 +11,7 @@ export const DEFAULT_SITE_SETTINGS: AppSiteSettings = {
     siteTitle: 'ME',
     defaultLocale: 'zh-CN',
     themeMode: 'system',
-    themeBrand: 'green',
+    themeBrand: 'purple',
 };
 
 export function isAppLocale(value: unknown): value is AppLocale {

@@ -238,7 +238,7 @@ function levelLabel(value: string) {
                             </span>
                         </div>
                         <p class="text-muted-2 mt-1.5 line-clamp-2 text-xs">{{ row.content || '—' }}</p>
-                        <p class="text-faint mt-1.5 text-[11px] tabular-nums">
+                        <p class="text-faint mt-1.5 text-xs tabular-nums">
                             {{ t('storage.sortOrder') }} {{ row.sortOrder }} · {{ bulletinWindowText(row.startsAt, row.endsAt) }}
                         </p>
                     </div>

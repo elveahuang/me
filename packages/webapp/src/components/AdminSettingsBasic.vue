@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { extractApiError } from '@commons/contract';
+import { BRAND_PRESETS, extractApiError, presetText } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 
 interface BasicSettings {
@@ -9,7 +9,7 @@ interface BasicSettings {
     themeBrand: string;
 }
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const loading = ref(true);
 const saving = ref(false);
@@ -27,18 +27,19 @@ const modes = [
     { key: 'dark', label: 'adminForm.basicModeDark' },
     { key: 'system', label: 'adminForm.basicModeSystem' },
 ];
-const brands = [
-    { key: 'blue', class: 'bg-blue-500', labelKey: 'adminForm.colorBlue' },
-    { key: 'green', class: 'bg-emerald-500', labelKey: 'adminForm.colorGreen' },
-    { key: 'yellow', class: 'bg-amber-500', labelKey: 'adminForm.colorYellow' },
-    { key: 'red', class: 'bg-red-500', labelKey: 'adminForm.colorRed' },
-];
+const brands = computed(() =>
+    BRAND_PRESETS.map((preset) => ({
+        key: preset.value,
+        swatch: preset.swatch,
+        label: presetText(preset, locale.value),
+    })),
+);
 
 const form = reactive<BasicSettings>({
     siteTitle: 'ME',
     defaultLocale: 'zh-CN',
     themeMode: 'system',
-    themeBrand: 'green',
+    themeBrand: 'purple',
 });
 
 async function load() {
@@ -108,7 +109,7 @@ async function save() {
                     :placeholder="t('adminForm.basicSiteTitlePlaceholder')"
                     class="app-input max-w-md"
                 />
-                <p class="text-faint text-[11px]">{{ t('adminForm.basicSiteTitleHint') }}</p>
+                <p class="text-faint text-xs">{{ t('adminForm.basicSiteTitleHint') }}</p>
             </div>
 
             <div class="space-y-1.5">
@@ -116,7 +117,7 @@ async function save() {
                 <select id="settings-default-locale" v-model="form.defaultLocale" class="app-input max-w-md">
                     <option v-for="option in locales" :key="option.key" :value="option.key">{{ option.label }}</option>
                 </select>
-                <p class="text-faint text-[11px]">{{ t('adminForm.basicDefaultLocaleHint') }}</p>
+                <p class="text-faint text-xs">{{ t('adminForm.basicDefaultLocaleHint') }}</p>
             </div>
 
             <div class="space-y-1.5">
@@ -137,19 +138,20 @@ async function save() {
 
             <div class="space-y-1.5">
                 <p id="settings-theme-brand-label" class="text-strong text-sm font-bold">{{ t('adminForm.basicThemeBrand') }}</p>
-                <div role="group" aria-labelledby="settings-theme-brand-label" class="flex gap-2.5">
+                <div role="group" aria-labelledby="settings-theme-brand-label" class="flex flex-wrap gap-2.5">
                     <button
                         v-for="swatch in brands"
                         :key="swatch.key"
                         type="button"
                         class="h-8 w-8 rounded-full transition"
-                        :class="[swatch.class, form.themeBrand === swatch.key ? 'ring-brand' : 'hover:opacity-75']"
-                        :aria-label="t('adminForm.brandColorOption', { color: t(swatch.labelKey) })"
+                        :class="form.themeBrand === swatch.key ? 'ring-brand' : 'hover:opacity-75'"
+                        :style="{ backgroundColor: swatch.swatch }"
+                        :aria-label="t('adminForm.brandColorOption', { color: swatch.label })"
                         :aria-pressed="form.themeBrand === swatch.key"
                         @click="form.themeBrand = swatch.key"
                     />
                 </div>
-                <p class="text-faint text-[11px]">{{ t('adminForm.basicThemeHint') }}</p>
+                <p class="text-faint text-xs">{{ t('adminForm.basicThemeHint') }}</p>
             </div>
 
             <div class="border-line flex justify-end border-t pt-4">

@@ -192,11 +192,11 @@ async function logout() {
 
         <header
             class="sticky top-0 z-30 border-b backdrop-blur-md"
-            style="border-color: var(--line); background-color: color-mix(in oklab, var(--surface) 85%, transparent)"
+            style="border-color: var(--app-border-color-subtle); background-color: color-mix(in oklab, var(--app-surface) 85%, transparent)"
         >
             <div class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
                 <Link to="/" class="group flex shrink-0 items-center gap-2.5">
-                    <span class="app-avatar h-9 w-9 text-sm shadow-xs transition-transform group-hover:scale-105">ME</span>
+                    <span class="app-avatar-brand h-9 w-9 text-sm shadow-xs transition-transform group-hover:scale-105">ME</span>
                     <span class="text-brand hidden text-lg font-black tracking-tight sm:inline">{{ siteTitle }}</span>
                 </Link>
 
@@ -225,7 +225,7 @@ async function logout() {
                         <AppIcon name="bell-outline" :size="18" />
                         <span
                             v-if="unreadCount"
-                            class="app-badge-danger-solid absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold"
+                            class="app-badge-danger-solid absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xxs font-bold"
                         >
                             {{ unreadCount > 99 ? '99+' : unreadCount }}
                         </span>
@@ -290,12 +290,12 @@ async function logout() {
             <Outlet />
         </main>
 
-        <footer class="app-divider" style="border-color: var(--line)">
+        <footer class="border-t border-line" style="border-color: var(--app-border-color-subtle)">
             <div class="text-faint mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs sm:flex-row sm:px-6">
                 <span>© {{ new Date().getFullYear() }} {{ siteTitle }}</span>
                 <nav class="flex items-center gap-4">
-                    <Link to="/pricing" class="transition-colors hover:text-[color:var(--content-soft)]">{{ t('nav.pricing') }}</Link>
-                    <Link to="/" class="transition-colors hover:text-[color:var(--content-soft)]">{{ t('nav.chat') }}</Link>
+                    <Link to="/pricing" class="transition-colors hover:text-soft">{{ t('nav.pricing') }}</Link>
+                    <Link to="/" class="transition-colors hover:text-soft">{{ t('nav.chat') }}</Link>
                 </nav>
             </div>
         </footer>
@@ -316,9 +316,9 @@ async function logout() {
                     aria-modal="true"
                     :aria-label="t('common.navigation')"
                 >
-                    <div class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--line)">
+                    <div class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--app-border-color-subtle)">
                         <span class="flex items-center gap-2.5">
-                            <span class="app-avatar h-8 w-8 text-xs">ME</span>
+                            <span class="app-avatar-brand h-8 w-8 text-xs">ME</span>
                             <span class="text-sm font-black">{{ siteTitle }}</span>
                         </span>
                         <button
@@ -335,10 +335,10 @@ async function logout() {
                     <div class="app-drawer-body space-y-4">
                         <!-- 登录态摘要 -->
                         <div v-if="session" class="app-panel flex items-center gap-3 p-3">
-                            <span class="app-avatar h-10 w-10 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
+                            <span class="app-avatar-brand h-10 w-10 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
                             <div class="min-w-0">
                                 <p class="truncate text-xs font-bold">{{ session.user.name }}</p>
-                                <p class="text-faint truncate text-[11px]">{{ session.user.email }}</p>
+                                <p class="text-faint truncate text-xs">{{ session.user.email }}</p>
                             </div>
                         </div>
 
@@ -360,13 +360,13 @@ async function logout() {
                             </Link>
                         </nav>
 
-                        <div class="app-divider" />
+                        <div class="border-t border-line" />
 
                         <div class="px-1">
                             <ThemeSwitcher variant="panel" />
                         </div>
 
-                        <div class="app-divider" />
+                        <div class="border-t border-line" />
 
                         <!-- 抽屉是导航面板而非 role=menu，这里不能标 menuitem -->
                         <button type="button" class="app-dropdown-item" @click="switchLocale()">

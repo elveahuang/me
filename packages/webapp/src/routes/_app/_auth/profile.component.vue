@@ -86,7 +86,7 @@ async function logout() {
 
         <div class="app-card flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div class="flex items-center gap-5">
-                <div class="app-avatar h-16 w-16 text-2xl">
+                <div class="app-avatar-brand h-16 w-16 text-2xl">
                     {{ session?.user.name?.[0]?.toUpperCase() || 'U' }}
                 </div>
                 <div class="min-w-0 flex-1">
@@ -120,7 +120,7 @@ async function logout() {
                         >
                             <AppIcon :name="item.icon" :size="17" />
                             <span>{{ item.label }}</span>
-                            <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger ml-auto !px-1.5 !text-[10px] max-md:ml-1">
+                            <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger ml-auto !px-1.5 !text-xxs max-md:ml-1">
                                 {{ unreadCount > 99 ? '99+' : unreadCount }}
                             </span>
                         </Link>

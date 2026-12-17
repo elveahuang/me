@@ -27,16 +27,17 @@ packages/
 
 ## 主题与多端一致性
 
-- **主题**：浅色 / 深色 / 跟随系统 + 蓝色 / 绿色 / 黄色 / 红色四套品牌色，Web 与移动端共用
-  `packages/commons/src/styles/theme.css` 的令牌（`--brand-*` / `--surface*` / `--content*`）。
-  Web 端由 `src/lib/theme.ts`（`data-brand` cookie + localStorage 模式偏好，SSR 直出无闪色）
-  驱动；移动端由 `src/composables/useTheme.ts`（localStorage + `<html data-brand>`）驱动。
+- **主题**：浅色 / 深色 / 跟随系统 + 灰 / 红 / 黄 / 绿 / 蓝 / 紫六套品牌色，Web 与移动端共用
+  `packages/commons/src/styles/theme.css` 的 `--app-*` 令牌（表面 / 文本 / 描边 / 主色 / 圆角 / 阴影 / 字号）。
+  共享主题通过 `body.app-theme-*` 切换主色，Web 端由 `src/lib/theme.ts`（cookie + localStorage 模式偏好，
+  SSR 输出 `<body class="app-theme-*">`）驱动；`src/assets/css/tokens.css` 把 `--app-*` 映射为 Tailwind 语义类并桥接
+  Nuxt UI 的 `--ui-*` 变量，`components.css` 按同一套令牌重建 `app-*` 业务组件类。
   页面样式统一使用语义类：`app-card` / `app-btn-primary` / `app-input` / `bg-brand` / `text-soft` …，
   换主题只改变量，不需要改模板。
 - **接口契约**：两端接口类型、错误文案归一化（`extractApiError`）、金额/日期/额度格式化都来自
   `packages/commons/src/contract/index.ts`（两端通过 `@commons/contract` 引用），避免 Web 与移动端解析同一接口时字段不一致。
-- **移动端样式**：`packages/mobile` 通过 `@tailwindcss/vite` 接入 Tailwind v4，与 Web 共用同一套令牌；
-  Ionic 组件（toolbar / content / tab-bar / input）在 `src/theme/theme.css` 中映射到同一批 CSS 变量。
+- **移动端样式**：`packages/mobile` 通过 `@tailwindcss/vite` 接入 Tailwind v4，并引用同一份共享 `theme.css`；
+  Ionic 组件（toolbar / content / tab-bar / input）在 `src/theme/base.css` 中映射到同一套 `--app-*` 令牌。
 - **移动端鉴权**：浏览器与开发环境走同源 cookie；原生壳使用 better-auth bearer 插件，
   微信回跳地址为 `<MOBILE_APP_URL>wechat-callback#token=...`，token 存 localStorage 后由
   `src/api/client.ts` 统一附加 `Authorization`。打包原生 App 时用 `VITE_API_BASE` 指向远端后端。

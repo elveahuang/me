@@ -611,7 +611,7 @@ export const systemSettings = pgTable('system_settings', {
     siteTitle: text('site_title').notNull().default('ME'),
     defaultLocale: text('default_locale').notNull().default('zh-CN'), // zh-CN | en-US
     themeMode: text('theme_mode').notNull().default('system'), // light | dark | system
-    themeBrand: text('theme_brand').notNull().default('green'), // blue | green | yellow | red
+    themeBrand: text('theme_brand').notNull().default('green'), // gray | red | yellow | green | blue | purple
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 

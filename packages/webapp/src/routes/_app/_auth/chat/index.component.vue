@@ -111,10 +111,10 @@ async function removeConversation(id: string) {
                     <li v-if="loading" class="space-y-1.5 py-1.5">
                         <div v-for="n in 4" :key="n" class="app-skeleton h-11 !rounded-xl" />
                     </li>
-                    <li v-for="c in conversations" :key="c.id" class="group relative rounded-xl transition-colors hover:bg-[color:var(--surface-2)]">
+                    <li v-for="c in conversations" :key="c.id" class="group relative rounded-xl transition-colors hover:bg-surface-2">
                         <Link :to="`/chat/${c.agentId}?c=${c.id}`" class="block min-w-0 py-2.5 pr-8 pl-2.5 text-xs">
                             <p class="group-hover-brand truncate font-semibold transition-colors">{{ c.title }}</p>
-                            <p class="text-faint mt-1 flex items-center gap-1.5 text-[10px]">
+                            <p class="text-faint mt-1 flex items-center gap-1.5 text-xxs">
                                 <span class="truncate">{{ c.agentName }}</span>
                                 <span>·</span>
                                 <span class="whitespace-nowrap">{{ formatDate(c.updatedAt) }}</span>
@@ -200,8 +200,8 @@ async function removeConversation(id: string) {
                         class="absolute top-3.5 right-3.5 flex h-8 w-8 items-center justify-center rounded-full text-base transition-all active:scale-90"
                         :class="
                             favorites.includes(agent.id)
-                                ? 'bg-[color:var(--surface-3)] text-[color:var(--warning)]'
-                                : 'text-faint text-hover-muted hover:bg-[color:var(--surface-3)]'
+                                ? 'bg-surface-3 text-warning'
+                                : 'text-faint text-hover-muted hover:bg-surface-3'
                         "
                         :aria-pressed="favorites.includes(agent.id)"
                         :title="favorites.includes(agent.id) ? t('common.cancel') : t('agents.topPin')"
@@ -221,10 +221,10 @@ async function removeConversation(id: string) {
 
                     <!-- 技能标签收敛成一行并弱化，主行动点交给下方按钮 -->
                     <div v-if="agent.skills?.length" class="mt-3 flex gap-1.5 overflow-hidden">
-                        <span v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="app-chip shrink-0 !px-2 !text-[9px]">
+                        <span v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="app-chip shrink-0 !px-2 !text-xxs">
                             {{ s.name }}
                         </span>
-                        <span v-if="agent.skills.length > 2" class="app-chip shrink-0 !px-2 !text-[9px]">+{{ agent.skills.length - 2 }}</span>
+                        <span v-if="agent.skills.length > 2" class="app-chip shrink-0 !px-2 !text-xxs">+{{ agent.skills.length - 2 }}</span>
                     </div>
 
                     <span class="app-btn app-btn-sm app-btn-block app-card-cta mt-4">

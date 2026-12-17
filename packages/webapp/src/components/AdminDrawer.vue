@@ -34,10 +34,10 @@ useDrawerFocus(
 
 <template>
     <Teleport to="body">
-        <Transition name="admin-drawer">
+        <Transition name="admin-drawer" :duration="{ enter: 280, leave: 280 }">
             <div v-if="open" class="fixed inset-0 z-50 flex justify-end">
                 <!-- 遮罩：点击关闭 -->
-                <div class="absolute inset-0 bg-[color:var(--overlay)] backdrop-blur-xs" @click="emit('close')"></div>
+                <div class="bg-overlay absolute inset-0 backdrop-blur-xs" @click="emit('close')"></div>
 
                 <!-- 右侧滑出面板 -->
                 <div
@@ -52,7 +52,7 @@ useDrawerFocus(
                         <h2 class="text-strong text-base font-bold">{{ title }}</h2>
                         <button
                             type="button"
-                            class="text-faint text-hover-strong flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[color:var(--surface-3)]"
+                            class="text-faint text-hover-strong hover:bg-surface-3 flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
                             :title="t('common.close')"
                             :aria-label="t('common.close')"
                             @click="emit('close')"

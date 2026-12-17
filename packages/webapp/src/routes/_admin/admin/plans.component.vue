@@ -296,7 +296,7 @@ async function remove(id: string) {
                         <td class="text-strong font-mono font-bold">{{ p.code }}</td>
                         <td>
                             <div class="text-strong font-bold">{{ p.name }}</div>
-                            <div class="text-faint mt-0.5 max-w-xs truncate text-[11px]">{{ p.description }}</div>
+                            <div class="text-faint mt-0.5 max-w-xs truncate text-xs">{{ p.description }}</div>
                         </td>
                         <td class="text-soft font-semibold">{{ p.chatQuotaPerDay ?? t('adminForm.planQuotaUnlimited') }}</td>
                         <td class="text-strong font-black tabular-nums">¥{{ formatYuan(p.monthlyPriceCents) }}</td>

@@ -26,7 +26,7 @@ import { readSystemSettings, setCurrentSystemSettings, writeSystemSettings, type
 
 const LOCALES = ['zh-CN', 'en-US'];
 const THEME_MODES = ['light', 'dark', 'system'];
-const THEME_BRANDS = ['blue', 'green', 'yellow', 'red'];
+const THEME_BRANDS = ['gray', 'red', 'yellow', 'green', 'blue', 'purple'];
 const SITE_TITLE_MAX = 60;
 
 const ORDER_STATUSES = new Set(['pending', 'paid', 'closed', 'refunded']);

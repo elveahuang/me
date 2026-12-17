@@ -206,7 +206,7 @@ async function removeUser(userId: string) {
                 <div>
                     <p class="app-stat-label">{{ t('admin.usersCount') }}</p>
                     <p class="app-stat-value text-strong">{{ stats?.total ?? '-' }}</p>
-                    <p class="text-faint mt-1 text-[11px]">{{ t('adminForm.statTotalUsersHint') }}</p>
+                    <p class="text-faint mt-1 text-xs">{{ t('adminForm.statTotalUsersHint') }}</p>
                 </div>
                 <span class="app-stat-icon">👥</span>
             </div>
@@ -214,15 +214,15 @@ async function removeUser(userId: string) {
                 <div>
                     <p class="app-stat-label">{{ t('adminForm.statAdmins') }}</p>
                     <p class="app-stat-value text-strong">{{ stats?.adminCount ?? '-' }}</p>
-                    <p class="text-faint mt-1 text-[11px]">{{ t('adminForm.statAdminsHint') }}</p>
+                    <p class="text-faint mt-1 text-xs">{{ t('adminForm.statAdminsHint') }}</p>
                 </div>
                 <span class="app-stat-icon">🛡️</span>
             </div>
             <div class="app-stat">
                 <div>
                     <p class="app-stat-label">{{ t('adminForm.statBanned') }}</p>
-                    <p class="app-stat-value text-[color:var(--danger)]">{{ stats?.bannedCount ?? '-' }}</p>
-                    <p class="text-faint mt-1 text-[11px]">{{ t('adminForm.statBannedHint') }}</p>
+                    <p class="app-stat-value text-danger">{{ stats?.bannedCount ?? '-' }}</p>
+                    <p class="text-faint mt-1 text-xs">{{ t('adminForm.statBannedHint') }}</p>
                 </div>
                 <span class="app-stat-icon">⛔</span>
             </div>
@@ -279,7 +279,7 @@ async function removeUser(userId: string) {
                     <tr v-for="u in users" :key="u.id">
                         <td>
                             <div class="flex items-center gap-3">
-                                <div class="app-avatar h-8 w-8 shrink-0 !rounded-full text-xs">{{ u.name?.[0]?.toUpperCase() || 'U' }}</div>
+                                <div class="app-avatar-brand h-8 w-8 shrink-0 !rounded-full text-xs">{{ u.name?.[0]?.toUpperCase() || 'U' }}</div>
                                 <span class="text-strong font-bold">{{ u.name }}</span>
                             </div>
                         </td>
@@ -320,7 +320,7 @@ async function removeUser(userId: string) {
                             <!-- 区分「加载失败」与「筛选无结果」 -->
                             <div v-if="loadError" class="app-empty">
                                 <span class="app-empty-icon">⚠️</span>
-                                <p class="app-empty-title !text-[color:var(--danger)]">{{ loadError }}</p>
+                                <p class="app-empty-title !text-danger">{{ loadError }}</p>
                                 <button type="button" class="app-link mt-2 text-xs" @click="load()">{{ t('common.retry') }}</button>
                             </div>
                             <div v-else class="app-empty">

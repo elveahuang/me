@@ -166,11 +166,11 @@ function textOf(parts: MessageRow['parts']) {
                             <tr v-for="c in filteredConversations" :key="c.id" :class="detail?.conversation?.id === c.id ? 'bg-brand-soft' : ''">
                                 <td>
                                     <p class="text-strong max-w-[200px] truncate font-bold">{{ c.title }}</p>
-                                    <p class="text-faint mt-0.5 text-[11px]">{{ c.agentName }} · {{ formatDate(c.updatedAt) }}</p>
+                                    <p class="text-faint mt-0.5 text-xs">{{ c.agentName }} · {{ formatDate(c.updatedAt) }}</p>
                                 </td>
                                 <td>
                                     <p class="text-soft font-semibold">{{ c.userName }}</p>
-                                    <p class="text-faint max-w-[150px] truncate text-[10px]">{{ c.userEmail }}</p>
+                                    <p class="text-faint max-w-[150px] truncate text-xxs">{{ c.userEmail }}</p>
                                 </td>
                                 <td>
                                     <div class="app-table-actions">
@@ -217,7 +217,7 @@ function textOf(parts: MessageRow['parts']) {
                                 m.role === 'user' ? 'border-brand-soft bg-brand-soft ml-8' : 'border-line bg-surface-2 mr-8',
                             ]"
                         >
-                            <p class="mb-1 text-[10px] font-bold tracking-wider uppercase" :class="m.role === 'user' ? 'text-brand' : 'text-muted-2'">
+                            <p class="mb-1 text-xxs font-bold tracking-wider uppercase" :class="m.role === 'user' ? 'text-brand' : 'text-muted-2'">
                                 {{ m.role === 'user' ? '👤 User' : '🤖 Assistant' }}
                             </p>
                             <p class="text-strong leading-relaxed whitespace-pre-wrap">{{ textOf(m.parts) || t('adminForm.convNoPlainText') }}</p>

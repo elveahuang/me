@@ -119,7 +119,7 @@ async function removeConversation(id: string) {
 
 <template>
     <aside :class="rootClass">
-        <div class="app-divider border-t-0 p-3">
+        <div class="p-3">
             <Link to="/chat" class="text-muted-2 text-hover-brand flex items-center gap-1.5 text-xs font-semibold transition-colors">
                 <span>{{ backArrow }}{{ t('nav.agents') }}</span>
             </Link>
@@ -134,8 +134,8 @@ async function removeConversation(id: string) {
             <input v-model="searchQuery" :placeholder="t('chat.searchChat')" :aria-label="t('chat.searchChat')" class="app-input !px-2.5 !py-1 !text-xs" />
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger mx-2.5 mb-2 !text-[11px]">{{ error }}</div>
-        <div v-if="actionError" class="app-alert app-alert-danger mx-2.5 mb-2 !text-[11px]">{{ actionError }}</div>
+        <div v-if="error" class="app-alert app-alert-danger mx-2.5 mb-2 !text-xs">{{ error }}</div>
+        <div v-if="actionError" class="app-alert app-alert-danger mx-2.5 mb-2 !text-xs">{{ actionError }}</div>
 
         <ul class="flex-1 space-y-1 overflow-y-auto px-2 pb-3">
             <li v-if="loading" class="space-y-1.5">
@@ -157,13 +157,13 @@ async function removeConversation(id: string) {
                     <button
                         :class="[
                             'w-full truncate rounded-xl px-3 py-2 pr-14 text-left text-xs transition-colors',
-                            c.id === activeId ? 'bg-brand-soft font-semibold' : 'text-soft hover:bg-[color:var(--surface-3)]',
+                            c.id === activeId ? 'bg-brand-soft font-semibold' : 'text-soft hover:bg-surface-3',
                         ]"
                         :title="c.title"
                         @click="emit('select', { id: c.id, agentId: c.agentId })"
                     >
                         {{ c.title }}
-                        <span v-if="showAgentName" class="text-faint mt-0.5 block truncate text-[10px]">{{ c.agentName }}</span>
+                        <span v-if="showAgentName" class="text-faint mt-0.5 block truncate text-xxs">{{ c.agentName }}</span>
                     </button>
                     <div class="app-hover-reveal absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
                         <button

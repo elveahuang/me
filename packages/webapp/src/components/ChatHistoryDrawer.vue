@@ -57,7 +57,7 @@ function onCreate() {
     <div v-if="open" class="md:hidden">
         <div class="app-drawer-backdrop" @click="emit('close')" />
         <aside ref="panel" class="app-drawer app-drawer-left safe-top safe-bottom" role="dialog" aria-modal="true" :aria-label="t('chat.recentConversations')">
-            <div class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--line)">
+            <div class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--app-border-color-subtle)">
                 <span class="text-sm font-bold">{{ t('chat.recentConversations') }}</span>
                 <button type="button" data-drawer-close class="app-btn app-btn-ghost app-btn-icon" :aria-label="t('common.close')" @click="emit('close')">
                     <AppIcon name="close" :size="18" />

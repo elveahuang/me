@@ -683,17 +683,17 @@ export function quotaUsedPercent(used: number | null | undefined, quota: number 
 }
 
 // ============================================================
-// 主题（浅色/深色 + 蓝/绿/黄/红四色）
+// 主题（浅色/深色 + gray/red/yellow/green/blue/purple 六色）
 // ============================================================
 
-export const THEME_BRANDS = ['blue', 'green', 'yellow', 'red'] as const;
+export const THEME_BRANDS = ['gray', 'red', 'yellow', 'green', 'blue', 'purple'] as const;
 export type ThemeBrand = (typeof THEME_BRANDS)[number];
 
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 
 export const THEME_STORAGE_KEY = 'ee_theme';
-export const DEFAULT_BRAND: ThemeBrand = 'green';
+export const DEFAULT_BRAND: ThemeBrand = 'purple';
 export const DEFAULT_MODE: ThemeMode = 'system';
 
 export interface ThemeState {
@@ -730,14 +730,16 @@ export function resolveDarkClass(mode: ThemeMode, prefersDark: boolean): boolean
     return prefersDark;
 }
 
-/** 四色主题的展示信息（两端切换器共用） */
+/** 主题品牌的展示信息（两端切换器共用） */
 export const BRAND_PRESETS: { value: ThemeBrand; label: string; labelEn: string; swatch: string }[] = [
-    // swatch 取各品牌自身的 --brand-500（theme.css 中的 html[data-brand='x']），
-    // 不能写成 var(--brand-500)，否则圆点会全部跟随当前品牌，失去预览作用。
-    { value: 'blue', label: '蓝色', labelEn: 'Blue', swatch: 'oklch(62.3% 0.214 259.815)' },
-    { value: 'green', label: '绿色', labelEn: 'Green', swatch: 'oklch(72.3% 0.219 149.579)' },
-    { value: 'yellow', label: '黄色', labelEn: 'Yellow', swatch: 'oklch(79.5% 0.184 86.047)' },
-    { value: 'red', label: '红色', labelEn: 'Red', swatch: 'oklch(63.7% 0.237 25.331)' },
+    // swatch 取各品牌自身的主色（theme.css 中 body.app-theme-* 的 --app-primary-color），
+    // 不能写成 var(--app-primary-color)，否则圆点会全部跟随当前品牌，失去预览作用。
+    { value: 'gray', label: '灰色', labelEn: 'Gray', swatch: '#4b5563' },
+    { value: 'red', label: '红色', labelEn: 'Red', swatch: '#b91c1c' },
+    { value: 'yellow', label: '黄色', labelEn: 'Yellow', swatch: '#b45309' },
+    { value: 'green', label: '绿色', labelEn: 'Green', swatch: '#047857' },
+    { value: 'blue', label: '蓝色', labelEn: 'Blue', swatch: '#1d4ed8' },
+    { value: 'purple', label: '紫色', labelEn: 'Purple', swatch: '#6d28d9' },
 ];
 
 export const MODE_PRESETS: { value: ThemeMode; label: string; labelEn: string; icon: string }[] = [

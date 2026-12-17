@@ -224,7 +224,7 @@ async function remove(id: string) {
                             <td class="app-table-cell-wrap">
                                 <p class="text-strong font-medium">{{ s.name }}</p>
                                 <p class="text-faint font-mono text-xs">{{ s.url }}</p>
-                                <p v-if="toolInfo(s).message" class="mt-1 text-xs" :class="toolInfo(s).ok ? 'text-muted-2' : 'text-[color:var(--danger)]'">
+                                <p v-if="toolInfo(s).message" class="mt-1 text-xs" :class="toolInfo(s).ok ? 'text-muted-2' : 'text-danger'">
                                     {{ toolInfo(s).message }}
                                 </p>
                             </td>

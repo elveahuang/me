@@ -1,19 +1,5 @@
-﻿@import 'tailwindcss';
+@import 'tailwindcss';
 @import '@nuxt/ui';
 @import '@repo/commons/styles/theme.css';
-
-/* Nuxt UI Vue 模式没有 Nuxt 的 colors 插件，这里把 primary 映射到共享品牌色令牌 */
-:root {
-    --ui-color-primary-50: var(--brand-50);
-    --ui-color-primary-100: var(--brand-100);
-    --ui-color-primary-200: var(--brand-200);
-    --ui-color-primary-300: var(--brand-300);
-    --ui-color-primary-400: var(--brand-400);
-    --ui-color-primary-500: var(--brand-500);
-    --ui-color-primary-600: var(--brand-600);
-    --ui-color-primary-700: var(--brand-700);
-    --ui-color-primary-800: var(--brand-800);
-    --ui-color-primary-900: var(--brand-900);
-    --ui-color-primary-950: var(--brand-950);
-    --ui-primary: var(--brand-600);
-}
+@import './tokens.css';
+@import './components.css';

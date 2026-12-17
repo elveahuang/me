@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
         <div :class="['relative max-w-[85%] px-4 py-3 text-sm leading-relaxed', isUser ? 'app-bubble-user' : 'app-bubble-assistant']">
             <!-- 工具调用标记 -->
             <div v-if="!isUser && toolNames.length" class="mb-2.5 flex flex-wrap gap-1.5">
-                <span v-for="name in toolNames" :key="name" class="app-chip !text-[10px]"> 🔧 {{ name }} </span>
+                <span v-for="name in toolNames" :key="name" class="app-chip !text-xxs"> 🔧 {{ name }} </span>
             </div>
 
             <template v-for="(seg, i) in segments" :key="i">
@@ -144,25 +144,25 @@ onBeforeUnmount(() => {
                 <div
                     v-if="seg.kind === 'reasoning'"
                     class="my-1 mb-2.5 overflow-hidden rounded-xl border text-xs shadow-2xs backdrop-blur-xs transition-all"
-                    style="border-color: color-mix(in oklab, var(--info) 30%, transparent); background-color: color-mix(in oklab, var(--info) 8%, transparent)"
+                    style="border-color: color-mix(in oklab, var(--app-info-color) 30%, transparent); background-color: color-mix(in oklab, var(--app-info-color) 8%, transparent)"
                 >
                     <button
                         type="button"
                         class="flex w-full items-center justify-between px-3 py-2 text-left font-medium select-none hover:opacity-90"
-                        style="color: var(--info)"
+                        style="color: var(--app-info-color)"
                         @click="reasoningExpanded = !reasoningExpanded"
                     >
                         <div class="flex items-center gap-2">
                             <span class="text-sm">💭</span>
                             <span class="font-bold">{{ t('chat.reasoning') }}</span>
-                            <span class="app-chip !py-0.5 !text-[9px]">Deep Thinking</span>
+                            <span class="app-chip !py-0.5 !text-xxs">Deep Thinking</span>
                         </div>
                         <span class="text-xs transition-transform duration-200" :class="{ 'rotate-180': reasoningExpanded }"> ▼ </span>
                     </button>
                     <div
                         v-show="reasoningExpanded"
-                        class="text-soft max-h-60 overflow-y-auto px-3 py-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap"
-                        style="border-top: 1px solid color-mix(in oklab, var(--info) 20%, transparent)"
+                        class="text-soft max-h-60 overflow-y-auto px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap"
+                        style="border-top: 1px solid color-mix(in oklab, var(--app-info-color) 20%, transparent)"
                     >
                         {{ seg.value }}
                     </div>
@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
                         v-if="seg.isImage"
                         type="button"
                         class="overflow-hidden rounded-xl border"
-                        style="border-color: var(--line); max-width: 16rem"
+                        style="border-color: var(--app-border-color-subtle); max-width: 16rem"
                         :title="seg.value"
                         @click="imagePreview = seg.url"
                     >
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
                     >
                         <AppIcon name="file-outline" :size="14" />
                         <span class="truncate">{{ seg.value }}</span>
-                        <span class="text-faint text-[10px]">{{ t('chat.downloadFile') }}</span>
+                        <span class="text-faint text-xxs">{{ t('chat.downloadFile') }}</span>
                     </a>
                 </div>
             </template>
@@ -209,15 +209,15 @@ onBeforeUnmount(() => {
                 v-if="hasText"
                 type="button"
                 :class="[
-                    'app-hover-reveal absolute -bottom-3 flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium shadow-xs transition-all',
+                    'app-hover-reveal absolute -bottom-3 flex items-center gap-1 rounded-md border px-2 py-0.5 text-xxs font-medium shadow-xs transition-all',
                     isUser ? 'left-2' : 'right-2',
                 ]"
                 :style="
                     copied
-                        ? { borderColor: 'var(--success)', backgroundColor: 'var(--surface)', color: 'var(--success)' }
+                        ? { borderColor: 'var(--app-success-color)', backgroundColor: 'var(--app-surface)', color: 'var(--app-success-color)' }
                         : copyFailed
-                          ? { borderColor: 'var(--danger)', backgroundColor: 'var(--surface)', color: 'var(--danger)' }
-                          : { borderColor: 'var(--line)', backgroundColor: 'var(--surface)', color: 'var(--content-muted)' }
+                          ? { borderColor: 'var(--app-error-color)', backgroundColor: 'var(--app-surface)', color: 'var(--app-error-color)' }
+                          : { borderColor: 'var(--app-border-color-subtle)', backgroundColor: 'var(--app-surface)', color: 'var(--app-text-color-muted)' }
                 "
                 :title="copyFailed ? t('common.copyFailed') : t('common.copy')"
                 @click="copyMessageText"

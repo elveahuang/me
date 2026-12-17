@@ -273,7 +273,7 @@ function planActionLabel(plan: Plan): string {
         <!-- 加载失败提示：否则页面无套餐卡片，用户会以为平台不提供会员 -->
         <div v-if="loadError" class="app-alert app-alert-danger mx-auto flex max-w-2xl items-center justify-between gap-3">
             <span class="text-xs">{{ loadError }}</span>
-            <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-[11px]" @click="loadData">
+            <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-xs" @click="loadData">
                 {{ t('common.retry') }}
             </button>
         </div>
@@ -334,7 +334,7 @@ function planActionLabel(plan: Plan): string {
             >
                 <div
                     v-if="p.code === 'pro'"
-                    class="bg-brand-gradient absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 text-[10px] font-black tracking-wider uppercase shadow-xs"
+                    class="bg-brand-gradient absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 text-xxs font-black tracking-wider uppercase shadow-xs"
                 >
                     {{ t('billing.hotBadge') }}
                 </div>
@@ -408,7 +408,7 @@ function planActionLabel(plan: Plan): string {
 
                         <div v-if="activeOrder?.mode === 'mock'" class="app-alert app-alert-warning my-4 text-left">
                             <p class="text-xs font-bold">🛠️ {{ t('billing.mockPay') }}</p>
-                            <p class="mt-1 text-[11px] opacity-90">{{ t('billing.mockPayHint') }}</p>
+                            <p class="mt-1 text-xs opacity-90">{{ t('billing.mockPayHint') }}</p>
                             <button class="app-btn app-btn-soft mt-3 w-full" @click="handleMockPay">{{ t('billing.mockPayConfirm') }}</button>
                         </div>
 
@@ -468,7 +468,7 @@ function planActionLabel(plan: Plan): string {
                     </thead>
                     <tbody>
                         <tr v-for="o in orders" :key="o.id">
-                            <td class="text-muted-2 font-mono text-[11px]">{{ o.orderNo }}</td>
+                            <td class="text-muted-2 font-mono text-xs">{{ o.orderNo }}</td>
                             <td class="font-semibold">{{ o.planCode }}</td>
                             <td class="text-soft">{{ o.period === 'yearly' ? t('billing.yearly') : t('billing.monthly') }}</td>
                             <td class="font-bold">¥{{ formatYuan(o.amountCents) }}</td>
