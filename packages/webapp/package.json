@@ -20,8 +20,8 @@
     "dependencies": {
         "@ai-sdk/deepseek": "^3.0.100",
         "@ai-sdk/mcp": "^2.0.117",
-        "@ai-sdk/openai": "^4.0.137",
-        "@ai-sdk/vue": "^4.0.199",
+        "@ai-sdk/openai": "^4.0.138",
+        "@ai-sdk/vue": "^4.0.200",
         "@aws-sdk/client-s3": "^3.1192.0",
         "@aws-sdk/s3-presigned-post": "^3.1192.0",
         "@aws-sdk/s3-request-presigner": "^3.1192.0",
@@ -44,9 +44,9 @@
         "@tanstack/vue-start": "^1.170.1",
         "@tanstack/vue-store": "^0.11.3",
         "@tanstack/vue-table": "^9.3.1",
-        "@tanstack/vue-virtual": "^3.14.2",
+        "@tanstack/vue-virtual": "^3.14.3",
         "@vueuse/core": "^15.1.0",
-        "ai": "^7.1.9",
+        "ai": "^7.1.10",
         "better-auth": "^1.7.30",
         "better-wechatpay": "^1.1.0",
         "drizzle-orm": "^0.45.4",
@@ -73,6 +73,6 @@
         "tsx": "^4.23.16",
         "typescript": "6.0.3",
         "vite": "^8.4.4",
-        "vue-tsc": "^3.4.2"
+        "vue-tsc": "^3.4.3"
     }
 }
