@@ -137,7 +137,7 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
 
         <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-3">
             <span>{{ error }}</span>
-            <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-xxs" @click="load">{{ t('common.retry') }}</button>
+            <button type="button" class="app-btn app-btn-soft !text-xxs shrink-0 !px-3 !py-1" @click="load">{{ t('common.retry') }}</button>
         </div>
         <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
 
@@ -160,7 +160,7 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
             >
                 {{ t('notifications.filterUnread') }}
             </button>
-            <span class="mx-1 h-4 w-px bg-line" />
+            <span class="bg-line mx-1 h-4 w-px" />
             <button
                 type="button"
                 class="app-chip transition-colors"
@@ -200,7 +200,7 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
                 @keydown.space.prevent="markRead(item)"
             >
                 <div class="flex items-start gap-3">
-                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3">
+                    <span class="bg-surface-3 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
                         <AppIcon
                             :name="item.type === 'billing' ? 'credit-card-outline' : item.type === 'activity' ? 'gift-outline' : 'bell-outline'"
                             :size="16"
@@ -213,7 +213,7 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
                             <span v-if="!item.read" class="app-badge app-badge-danger !text-xxs">{{ t('notifications.unread') }}</span>
                         </div>
                         <p v-if="item.content" class="text-muted-2 mt-1.5 text-xs leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
-                        <div class="mt-2 flex items-center gap-3 text-xxs">
+                        <div class="text-xxs mt-2 flex items-center gap-3">
                             <span class="text-faint">{{ formatRelativeTime(item.createdAt, locale) }}</span>
                             <a v-if="item.linkUrl" :href="item.linkUrl" class="app-link" target="_blank" rel="noopener" @click.stop>
                                 {{ t('common.viewDetail') }}

@@ -177,7 +177,7 @@ const currentRouteName = computed(() => {
             <div class="flex items-center gap-3 sm:gap-4">
                 <button
                     type="button"
-                    class="border-line text-soft text-hover-strong flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-surface-3 lg:hidden"
+                    class="border-line text-soft text-hover-strong hover:bg-surface-3 flex h-9 w-9 items-center justify-center rounded-lg border transition-colors lg:hidden"
                     :aria-label="t('nav.menu')"
                     @click="mobileMenuOpen = !mobileMenuOpen"
                 >
@@ -185,7 +185,7 @@ const currentRouteName = computed(() => {
                 </button>
                 <button
                     type="button"
-                    class="border-line text-soft text-hover-strong hidden h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-surface-3 lg:flex"
+                    class="border-line text-soft text-hover-strong hover:bg-surface-3 hidden h-9 w-9 items-center justify-center rounded-lg border transition-colors lg:flex"
                     :title="t('nav.toggleSidebar')"
                     @click="toggleSidebar"
                 >
@@ -256,7 +256,7 @@ const currentRouteName = computed(() => {
                         <button
                             v-if="!sidebarCollapsed"
                             type="button"
-                            class="text-faint text-hover-muted flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-bold tracking-wider uppercase transition-colors hover:bg-surface-3"
+                            class="text-faint text-hover-muted hover:bg-surface-3 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-bold tracking-wider uppercase transition-colors"
                             :aria-expanded="isGroupOpen(group.key)"
                             @click="toggleGroup(group.key)"
                         >
@@ -289,7 +289,7 @@ const currentRouteName = computed(() => {
             <template v-if="mobileMenuOpen">
                 <div class="app-drawer-backdrop lg:hidden" @click="mobileMenuOpen = false"></div>
                 <div ref="mobileMenuRef" class="app-drawer app-drawer-left lg:hidden" role="dialog" aria-modal="true" :aria-label="t('common.adminAppName')">
-                    <div class="border-t border-line flex items-center justify-between px-4 py-3.5">
+                    <div class="border-line flex items-center justify-between border-t px-4 py-3.5">
                         <span class="text-strong text-sm font-bold">{{ t('common.adminAppName') }}</span>
                         <button type="button" class="text-faint text-hover-strong p-2" :aria-label="t('common.close')" @click="mobileMenuOpen = false">
                             ✕

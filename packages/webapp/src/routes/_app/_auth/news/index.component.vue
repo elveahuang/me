@@ -93,7 +93,7 @@ function goPage(next: number) {
 
         <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-3">
             <span>{{ error }}</span>
-            <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-xxs" @click="load">{{ t('common.retry') }}</button>
+            <button type="button" class="app-btn app-btn-soft !text-xxs shrink-0 !px-3 !py-1" @click="load">{{ t('common.retry') }}</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -129,7 +129,7 @@ function goPage(next: number) {
 
         <div v-else-if="items.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Link v-for="item in items" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover group flex flex-col overflow-hidden">
-                <div class="relative h-40 overflow-hidden bg-surface-3">
+                <div class="bg-surface-3 relative h-40 overflow-hidden">
                     <img
                         v-if="item.coverImage"
                         :src="item.coverImage"
@@ -139,7 +139,7 @@ function goPage(next: number) {
                     <div v-else class="text-faint flex h-full items-center justify-center">
                         <AppIcon name="newspaper-variant-outline" :size="38" />
                     </div>
-                    <span v-if="item.pinned" class="app-chip app-chip-brand absolute top-2 left-2 !text-xxs">
+                    <span v-if="item.pinned" class="app-chip app-chip-brand !text-xxs absolute top-2 left-2">
                         <AppIcon name="pin-outline" :size="11" />
                         <span>{{ t('agents.topPin') }}</span>
                     </span>
@@ -147,7 +147,7 @@ function goPage(next: number) {
                 <div class="flex flex-1 flex-col p-4">
                     <h2 class="group-hover-brand line-clamp-2 text-sm font-black transition-colors">{{ item.title }}</h2>
                     <p class="text-muted-2 mt-2 line-clamp-3 flex-1 text-xs leading-relaxed">{{ item.summary || t('common.none') }}</p>
-                    <div class="border-t border-line mt-3 flex items-center justify-between pt-2 text-xxs">
+                    <div class="border-line text-xxs mt-3 flex items-center justify-between border-t pt-2">
                         <span class="text-faint">{{ formatDate(item.publishedAt || item.createdAt) }}</span>
                         <span class="text-faint inline-flex items-center gap-1">
                             <AppIcon name="eye-outline" :size="12" />

@@ -163,7 +163,7 @@ async function removeConversation(id: string) {
                         @click="emit('select', { id: c.id, agentId: c.agentId })"
                     >
                         {{ c.title }}
-                        <span v-if="showAgentName" class="text-faint mt-0.5 block truncate text-xxs">{{ c.agentName }}</span>
+                        <span v-if="showAgentName" class="text-faint text-xxs mt-0.5 block truncate">{{ c.agentName }}</span>
                     </button>
                     <div class="app-hover-reveal absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
                         <button

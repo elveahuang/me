@@ -275,7 +275,7 @@ function iconFor(mime: string): string {
         <div v-if="error" class="app-alert app-alert-danger flex items-center gap-2">
             <AppIcon name="alert-outline" :size="16" class="shrink-0" />
             <span class="min-w-0 flex-1">{{ error }}</span>
-            <button v-if="loadFailed" type="button" class="app-btn app-btn-soft ml-auto shrink-0 !px-3 !py-1 !text-xxs" @click="load">
+            <button v-if="loadFailed" type="button" class="app-btn app-btn-soft !text-xxs ml-auto shrink-0 !px-3 !py-1" @click="load">
                 {{ t('common.retry') }}
             </button>
         </div>
@@ -327,8 +327,8 @@ function iconFor(mime: string): string {
             <div class="mt-3 space-y-2">
                 <div v-for="row in stats.byCategory" :key="row.category" class="flex items-center gap-3">
                     <span class="text-faint w-20 shrink-0 text-xs">{{ categoryLabel(row.category) }}</span>
-                    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3">
-                        <div class="h-full rounded-full bg-brand" :style="{ width: usageWidth(row.bytes) }" />
+                    <div class="bg-surface-3 h-1.5 flex-1 overflow-hidden rounded-full">
+                        <div class="bg-brand h-full rounded-full" :style="{ width: usageWidth(row.bytes) }" />
                     </div>
                     <span class="text-faint w-24 shrink-0 text-right text-xs">{{ formatBytes(row.bytes) }} · {{ row.count }}</span>
                 </div>
@@ -344,7 +344,7 @@ function iconFor(mime: string): string {
                 <div class="flex items-start gap-3">
                     <button
                         type="button"
-                        class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-3"
+                        class="bg-surface-3 flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl"
                         :class="item.isImage && item.url ? 'cursor-zoom-in' : 'cursor-default'"
                         @click="item.isImage ? preview(item) : undefined"
                     >
@@ -357,11 +357,11 @@ function iconFor(mime: string): string {
                         <p class="text-faint mt-0.5 text-xs">{{ formatDate(item.createdAt) }}</p>
                     </div>
                 </div>
-                <div class="border-t border-line flex items-center gap-3 pt-2 text-xs">
+                <div class="border-line flex items-center gap-3 border-t pt-2 text-xs">
                     <a v-if="item.url" :href="item.url" target="_blank" rel="noopener" class="app-link">{{ t('common.viewDetail') }}</a>
                     <button type="button" class="app-link" @click="download(item)">{{ t('attachments.download') }}</button>
                     <button type="button" class="app-link" @click="copyLink(item)">{{ t('attachments.copyLink') }}</button>
-                    <button type="button" class="app-link ml-auto !text-danger" @click="remove(item)">{{ t('common.delete') }}</button>
+                    <button type="button" class="app-link !text-danger ml-auto" @click="remove(item)">{{ t('common.delete') }}</button>
                 </div>
             </div>
         </div>

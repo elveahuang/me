@@ -10,22 +10,22 @@
         "typecheck": "vue-tsc --noEmit"
     },
     "dependencies": {
-        "@ai-sdk/vue": "^4.0.197",
+        "@ai-sdk/vue": "^4.0.199",
         "@capacitor/camera": "^9.0.1",
         "@capacitor/core": "^9.2.0",
         "@comark/vue": "^0.10.1",
-        "@ionic/core": "^9.1.0",
-        "@ionic/vue": "^9.1.0",
-        "@ionic/vue-router": "^9.1.0",
+        "@ionic/core": "^9.1.1",
+        "@ionic/vue": "^9.1.1",
+        "@ionic/vue-router": "^9.1.1",
         "@repo/config": "workspace:*",
         "@repo/commons": "workspace:*",
-        "ai": "^7.1.7",
+        "ai": "^7.1.9",
         "better-auth": "^1.7.30",
         "ionicons": "^8.1.1",
         "qrcode": "^1.5.4",
         "vue": "^3.5.47",
         "vue-i18n": "^11.5.2",
-        "vue-router": "^5.7.1"
+        "vue-router": "^5.7.2"
     },
     "devDependencies": {
         "@capacitor/cli": "9.2.0",

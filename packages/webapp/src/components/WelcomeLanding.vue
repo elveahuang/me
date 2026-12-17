@@ -48,7 +48,7 @@ const featureDefs = [
                 </div>
 
                 <!-- 平台关键指标 -->
-                <div class="border-t border-line mt-12 grid grid-cols-2 gap-4 pt-8 sm:grid-cols-4">
+                <div class="border-line mt-12 grid grid-cols-2 gap-4 border-t pt-8 sm:grid-cols-4">
                     <div>
                         <div class="text-2xl font-black">4+</div>
                         <div class="text-faint mt-0.5 text-xs">{{ t('welcome.statModels') }}</div>

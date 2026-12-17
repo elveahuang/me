@@ -321,7 +321,7 @@ onUnmounted(() => {
                                 {{ t(orderStatusLabelKey(o.status)) }}
                             </span>
                         </td>
-                        <td class="app-table-cell-wrap text-faint font-mono text-xxs" :title="o.providerTradeNo || o.refundNo || ''">
+                        <td class="app-table-cell-wrap text-faint text-xxs font-mono" :title="o.providerTradeNo || o.refundNo || ''">
                             <div>{{ o.providerTradeNo || '—' }}</div>
                             <div v-if="o.refundNo" class="text-xxs opacity-75">RF: {{ o.refundNo }}</div>
                         </td>

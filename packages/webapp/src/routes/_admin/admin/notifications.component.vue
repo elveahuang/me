@@ -309,7 +309,7 @@ function readPercent(row: AdminNotificationRow): number {
                                 v-for="user in userOptions"
                                 :key="user.id"
                                 type="button"
-                                class="border-line flex w-full items-center justify-between border-b px-3 py-2 text-left text-xs hover:bg-surface-3"
+                                class="border-line hover:bg-surface-3 flex w-full items-center justify-between border-b px-3 py-2 text-left text-xs"
                                 @click="addUser(user)"
                             >
                                 <span>
@@ -375,7 +375,7 @@ function readPercent(row: AdminNotificationRow): number {
                             </td>
                             <td>
                                 <div class="flex items-center gap-2">
-                                    <div class="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3">
+                                    <div class="bg-surface-3 h-1.5 w-16 overflow-hidden rounded-full">
                                         <div class="bg-brand h-full rounded-full" :style="{ width: `${readPercent(row)}%` }" />
                                     </div>
                                     <span class="text-muted-2 text-xs">{{ readRate(row) }}</span>

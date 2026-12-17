@@ -33,7 +33,7 @@ async function logout() {
             <button
                 v-bind="attrs"
                 type="button"
-                class="rounded-full border border-line bg-surface p-0.5 transition-colors hover:border-brand"
+                class="border-line bg-surface hover:border-brand rounded-full border p-0.5 transition-colors"
                 :title="session.user.name"
                 :aria-label="session.user.name"
                 @click="toggle"

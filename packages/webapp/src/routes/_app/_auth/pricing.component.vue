@@ -334,7 +334,7 @@ function planActionLabel(plan: Plan): string {
             >
                 <div
                     v-if="p.code === 'pro'"
-                    class="bg-brand-gradient absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 text-xxs font-black tracking-wider uppercase shadow-xs"
+                    class="bg-brand-gradient text-xxs absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 font-black tracking-wider uppercase shadow-xs"
                 >
                     {{ t('billing.hotBadge') }}
                 </div>

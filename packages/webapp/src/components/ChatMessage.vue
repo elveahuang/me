@@ -144,7 +144,10 @@ onBeforeUnmount(() => {
                 <div
                     v-if="seg.kind === 'reasoning'"
                     class="my-1 mb-2.5 overflow-hidden rounded-xl border text-xs shadow-2xs backdrop-blur-xs transition-all"
-                    style="border-color: color-mix(in oklab, var(--app-info-color) 30%, transparent); background-color: color-mix(in oklab, var(--app-info-color) 8%, transparent)"
+                    style="
+                        border-color: color-mix(in oklab, var(--app-info-color) 30%, transparent);
+                        background-color: color-mix(in oklab, var(--app-info-color) 8%, transparent);
+                    "
                 >
                     <button
                         type="button"
@@ -155,7 +158,7 @@ onBeforeUnmount(() => {
                         <div class="flex items-center gap-2">
                             <span class="text-sm">💭</span>
                             <span class="font-bold">{{ t('chat.reasoning') }}</span>
-                            <span class="app-chip !py-0.5 !text-xxs">Deep Thinking</span>
+                            <span class="app-chip !text-xxs !py-0.5">Deep Thinking</span>
                         </div>
                         <span class="text-xs transition-transform duration-200" :class="{ 'rotate-180': reasoningExpanded }"> ▼ </span>
                     </button>
@@ -209,7 +212,7 @@ onBeforeUnmount(() => {
                 v-if="hasText"
                 type="button"
                 :class="[
-                    'app-hover-reveal absolute -bottom-3 flex items-center gap-1 rounded-md border px-2 py-0.5 text-xxs font-medium shadow-xs transition-all',
+                    'app-hover-reveal text-xxs absolute -bottom-3 flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium shadow-xs transition-all',
                     isUser ? 'left-2' : 'right-2',
                 ]"
                 :style="

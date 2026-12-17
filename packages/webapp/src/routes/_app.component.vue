@@ -225,7 +225,7 @@ async function logout() {
                         <AppIcon name="bell-outline" :size="18" />
                         <span
                             v-if="unreadCount"
-                            class="app-badge-danger-solid absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xxs font-bold"
+                            class="app-badge-danger-solid text-xxs absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-bold"
                         >
                             {{ unreadCount > 99 ? '99+' : unreadCount }}
                         </span>
@@ -290,12 +290,12 @@ async function logout() {
             <Outlet />
         </main>
 
-        <footer class="border-t border-line" style="border-color: var(--app-border-color-subtle)">
+        <footer class="border-line border-t" style="border-color: var(--app-border-color-subtle)">
             <div class="text-faint mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs sm:flex-row sm:px-6">
                 <span>© {{ new Date().getFullYear() }} {{ siteTitle }}</span>
                 <nav class="flex items-center gap-4">
-                    <Link to="/pricing" class="transition-colors hover:text-soft">{{ t('nav.pricing') }}</Link>
-                    <Link to="/" class="transition-colors hover:text-soft">{{ t('nav.chat') }}</Link>
+                    <Link to="/pricing" class="hover:text-soft transition-colors">{{ t('nav.pricing') }}</Link>
+                    <Link to="/" class="hover:text-soft transition-colors">{{ t('nav.chat') }}</Link>
                 </nav>
             </div>
         </footer>
@@ -360,13 +360,13 @@ async function logout() {
                             </Link>
                         </nav>
 
-                        <div class="border-t border-line" />
+                        <div class="border-line border-t" />
 
                         <div class="px-1">
                             <ThemeSwitcher variant="panel" />
                         </div>
 
-                        <div class="border-t border-line" />
+                        <div class="border-line border-t" />
 
                         <!-- 抽屉是导航面板而非 role=menu，这里不能标 menuitem -->
                         <button type="button" class="app-dropdown-item" @click="switchLocale()">

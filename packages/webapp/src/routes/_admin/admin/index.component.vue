@@ -146,7 +146,7 @@ const assetCards = computed<StatCard[]>(() => {
                 <div v-for="card in assetCards" :key="card.label" class="app-panel flex items-center justify-between gap-3 px-4 py-3">
                     <div class="min-w-0">
                         <p class="text-faint truncate text-xs font-bold">{{ card.label }}</p>
-                        <p v-if="card.hint" class="text-faint mt-0.5 truncate text-xxs">{{ card.hint }}</p>
+                        <p v-if="card.hint" class="text-faint text-xxs mt-0.5 truncate">{{ card.hint }}</p>
                     </div>
                     <p class="text-strong shrink-0 text-lg font-black tabular-nums">{{ card.value }}</p>
                 </div>
@@ -157,7 +157,7 @@ const assetCards = computed<StatCard[]>(() => {
         <div v-if="stats" class="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <!-- 模型调用活跃度排行 -->
             <div class="app-card p-6">
-                <div class="border-t border-line mb-4 flex items-center justify-between pb-3">
+                <div class="border-line mb-4 flex items-center justify-between border-t pb-3">
                     <h3 class="text-strong flex items-center gap-2 text-sm font-black">
                         <span>⚡</span>
                         <span>{{ t('admin.modelUsage') }}</span>
@@ -180,7 +180,7 @@ const assetCards = computed<StatCard[]>(() => {
                     </div>
                 </div>
                 <!-- 空态保留坐标轴与虚拟柱形，而不是把版面塌成一句话 -->
-                <div v-else class="border-t border-line flex h-[168px] flex-col justify-end gap-2 pt-2">
+                <div v-else class="border-line flex h-[168px] flex-col justify-end gap-2 border-t pt-2">
                     <div class="flex h-full items-end gap-2 opacity-50">
                         <div v-for="n in 7" :key="n" class="bg-surface-3 flex-1 rounded-t" :style="{ height: [30, 52, 24, 64, 40, 20, 46][n - 1] + '%' }" />
                     </div>
@@ -190,7 +190,7 @@ const assetCards = computed<StatCard[]>(() => {
 
             <!-- 最新活跃会话 -->
             <div class="app-card p-6">
-                <div class="border-t border-line mb-3 flex items-center justify-between pb-3">
+                <div class="border-line mb-3 flex items-center justify-between border-t pb-3">
                     <h3 class="text-strong flex items-center gap-2 text-sm font-black">
                         <span>💬</span>
                         <span>{{ t('admin.recentConversations') }}</span>
@@ -204,7 +204,7 @@ const assetCards = computed<StatCard[]>(() => {
                             <span class="text-base">{{ conv.agentEmoji || '🤖' }}</span>
                             <div class="min-w-0">
                                 <p class="text-strong truncate font-bold">{{ conv.title }}</p>
-                                <p class="text-faint truncate text-xxs">{{ conv.agentName }}</p>
+                                <p class="text-faint text-xxs truncate">{{ conv.agentName }}</p>
                             </div>
                         </div>
                         <span class="text-faint text-xxs whitespace-nowrap tabular-nums">
@@ -226,7 +226,7 @@ const assetCards = computed<StatCard[]>(() => {
 
             <!-- 最新入驻用户 -->
             <div class="app-card p-6">
-                <div class="border-t border-line mb-3 flex items-center justify-between pb-3">
+                <div class="border-line mb-3 flex items-center justify-between border-t pb-3">
                     <h3 class="text-strong flex items-center gap-2 text-sm font-black">
                         <span>👥</span>
                         <span>{{ t('admin.recentUsers') }}</span>
@@ -242,7 +242,7 @@ const assetCards = computed<StatCard[]>(() => {
                             </div>
                             <div class="min-w-0">
                                 <p class="text-strong truncate font-bold">{{ u.name }}</p>
-                                <p class="text-faint truncate text-xxs">{{ u.email }}</p>
+                                <p class="text-faint text-xxs truncate">{{ u.email }}</p>
                             </div>
                         </div>
                         <span class="app-chip shrink-0">{{ u.role === 'admin' ? 'Admin' : 'User' }}</span>

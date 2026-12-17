@@ -60,7 +60,7 @@ function dismiss(id: string) {
             <div class="min-w-0 flex-1">
                 <p class="text-xs font-bold">{{ item.title }}</p>
                 <p v-if="item.content" class="mt-0.5 text-xs leading-relaxed opacity-90">{{ item.content }}</p>
-                <p v-if="item.endsAt" class="mt-1 text-xxs opacity-70">{{ t('common.endsAt', { date: formatDate(item.endsAt) }) }}</p>
+                <p v-if="item.endsAt" class="text-xxs mt-1 opacity-70">{{ t('common.endsAt', { date: formatDate(item.endsAt) }) }}</p>
             </div>
             <a v-if="item.linkUrl" :href="item.linkUrl" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-xs" target="_blank" rel="noopener">
                 {{ item.linkText || t('common.more') }}

@@ -120,7 +120,7 @@ async function logout() {
                         >
                             <AppIcon :name="item.icon" :size="17" />
                             <span>{{ item.label }}</span>
-                            <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger ml-auto !px-1.5 !text-xxs max-md:ml-1">
+                            <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger !text-xxs ml-auto !px-1.5 max-md:ml-1">
                                 {{ unreadCount > 99 ? '99+' : unreadCount }}
                             </span>
                         </Link>

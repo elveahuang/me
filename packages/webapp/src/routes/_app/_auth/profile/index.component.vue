@@ -55,14 +55,19 @@ const quotaPercent = computed(() => quotaUsedPercent(membership.value?.usedToday
                             class="h-full rounded-full transition-all duration-500"
                             :style="{
                                 width: `${quotaPercent}%`,
-                                backgroundColor: quotaPercent >= 90 ? 'var(--app-error-color)' : quotaPercent >= 70 ? 'var(--app-warning-color)' : 'var(--app-primary-color)',
+                                backgroundColor:
+                                    quotaPercent >= 90
+                                        ? 'var(--app-error-color)'
+                                        : quotaPercent >= 70
+                                          ? 'var(--app-warning-color)'
+                                          : 'var(--app-primary-color)',
                             }"
                         />
                     </div>
                 </div>
             </div>
 
-            <div class="border-t border-line mt-6 flex items-center justify-between pt-4 text-xs">
+            <div class="border-line mt-6 flex items-center justify-between border-t pt-4 text-xs">
                 <span class="text-faint">{{ t('billing.expiresAt') }}:</span>
                 <span class="font-bold">
                     {{ membership?.expiresAt ? formatDate(membership.expiresAt) : t('billing.unlimited') }}

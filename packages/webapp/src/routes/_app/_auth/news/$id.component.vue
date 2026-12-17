@@ -86,12 +86,12 @@ watch(
 
             <MarkdownContent :value="article.content" />
 
-            <section v-if="article.related?.length" class="border-t border-line space-y-3 pt-5">
+            <section v-if="article.related?.length" class="border-line space-y-3 border-t pt-5">
                 <h2 class="text-sm font-black">{{ t('news.relatedTitle') }}</h2>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <Link v-for="item in article.related" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover p-3">
                         <p class="line-clamp-2 text-xs font-bold">{{ item.title }}</p>
-                        <p class="text-faint mt-1.5 text-xxs">{{ formatDate(item.publishedAt || item.createdAt) }}</p>
+                        <p class="text-faint text-xxs mt-1.5">{{ formatDate(item.publishedAt || item.createdAt) }}</p>
                     </Link>
                 </div>
             </section>

@@ -82,7 +82,7 @@ function handleLocaleChange(e: Event) {
             </div>
         </div>
 
-        <div class="border-t border-line text-faint mt-6 flex items-center justify-between pt-4 text-xs">
+        <div class="border-line text-faint mt-6 flex items-center justify-between border-t pt-4 text-xs">
             <span>ME Agent Platform</span>
             <span>v26.4.0</span>
         </div>
