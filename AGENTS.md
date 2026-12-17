@@ -36,7 +36,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 - 真实导出入口（见 `packages/commons/package.json` `exports`）：
     1. `./contract`（`packages/commons/src/contract/index.ts`）：业务代码通过 `@commons/contract` 引用（接口类型、错误归一化、金额/日期/配额/主题预设、订单/徽章映射）。
     2. `./markdown-export`（`packages/commons/src/markdown-export.ts`）：通过 `@commons/markdown-export` 引用（Web `ChatPane.vue` 与 Mobile `ChatView.vue` 共用；导出文案由调用方经 `labels` 传入）。
-    3. `./styles/core.css`（`packages/commons/src/styles/core.css`）：唯一共享样式来源，包含 `--app-*` 设计令牌、浅/深色与品牌色切换、基础元素样式、以及全部 `app-` 前缀语义类（`app-bg-*`、`app-text-*`、`app-border-*`、`app-markdown` 等）。不再扩展 Tailwind 工具类，自定义类统一 `app-` 前缀。
+    3. `./styles/core.css`（`packages/commons/src/styles/core.css`）：唯一共享样式来源，包含 `--app-*` 设计令牌、浅/深色与品牌色切换、基础元素样式、以及全部 `app-` 前缀语义类（`app-bg-*`、`app-text-*`、`app-border-*`、`app-hover-*`、`app-safe-*` 等；Markdown 渲染由 `markdown.css` 的 `.markdown-body` 提供）。不再扩展 Tailwind 工具类，自定义类统一 `app-` 前缀。
     4. `./styles/daisyui.css`（`packages/commons/src/styles/daisyui.css`）：DaisyUI 插件加载（`themes: false`）与 `--color-*` 主题变量桥接。
 - **contract 必须保持零 DOM 引用**：服务端 `import type` 或运行时引用时不能依赖浏览器 DOM 类型，否则无 DOM lib 的 tsconfig 会报错。
 - Web 别名在 `packages/webapp/vite.config.js` 与 `packages/webapp/tsconfig.json`：`~/`、`@/` 指向 `packages/webapp/src/`，`@commons*` 指向 `packages/commons/src` 对应入口。

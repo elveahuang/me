@@ -8,6 +8,7 @@
     "exports": {
         "./styles/core.css": "./src/styles/core.css",
         "./styles/daisyui.css": "./src/styles/daisyui.css",
+        "./styles/markdown.css": "./src/styles/markdown.css",
         "./contract": "./src/contract/index.ts",
         "./markdown-export": "./src/markdown-export.ts"
     },

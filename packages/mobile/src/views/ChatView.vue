@@ -702,7 +702,7 @@ async function copyConversationMarkdown() {
                                         </a>
                                     </div>
                                     <Suspense v-else>
-                                        <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="app-markdown" />
+                                        <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="markdown-body" />
                                         <template #fallback>
                                             <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                                         </template>

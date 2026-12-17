@@ -10,7 +10,7 @@ defineProps<{ value: string }>();
 
 <template>
     <Suspense>
-        <Markdown :value="value || ''" class="app-markdown text-[12px]" />
+        <Markdown :value="value || ''" class="markdown-body" style="font-size: var(--app-font-size-xs)" />
         <template #fallback>
             <div class="text-[12px] whitespace-pre-wrap">{{ value }}</div>
         </template>

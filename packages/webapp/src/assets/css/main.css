@@ -2,5 +2,6 @@
 @import 'tailwindcss';
 @import '@repo/commons/styles/core.css';
 @import '@repo/commons/styles/daisyui.css';
+@import '@repo/commons/styles/markdown.css';
 @import 'nuxt.css';
 @import './components.css';

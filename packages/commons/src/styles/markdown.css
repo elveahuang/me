@@ -256,3 +256,56 @@
     color: var(--app-text-color-muted);
     border-top: 1px solid var(--app-border-color-subtle);
 }
+
+/* 用户气泡内 Markdown：继承气泡前景色，代码块/表格/引用使用 on-brand 半透明层 */
+.app-bubble-user .markdown-body {
+    --fgColor-default: inherit;
+    --fgColor-muted: color-mix(in oklab, var(--app-primary-color-on) 80%, transparent);
+    --fgColor-accent: inherit;
+    --bgColor-default: transparent;
+    --bgColor-muted: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+    --bgColor-neutral-muted: color-mix(in oklab, var(--app-primary-color-on) 18%, transparent);
+    --borderColor-default: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    --borderColor-muted: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    --borderColor-neutral-muted: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    color: inherit;
+    background-color: transparent;
+}
+
+.app-bubble-user .markdown-body,
+.app-bubble-user .markdown-body code,
+.app-bubble-user .markdown-body blockquote,
+.app-bubble-user .markdown-body a,
+.app-bubble-user .markdown-body strong,
+.app-bubble-user .markdown-body h1,
+.app-bubble-user .markdown-body h2,
+.app-bubble-user .markdown-body h3,
+.app-bubble-user .markdown-body h4,
+.app-bubble-user .markdown-body h5,
+.app-bubble-user .markdown-body h6,
+.app-bubble-user .markdown-body th {
+    color: inherit;
+}
+
+.app-bubble-user .markdown-body code {
+    background-color: color-mix(in oklab, var(--app-primary-color-on) 18%, transparent);
+    border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+}
+
+.app-bubble-user .markdown-body pre {
+    background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+    border-color: color-mix(in oklab, var(--app-primary-color-on) 26%, transparent);
+}
+
+.app-bubble-user .markdown-body blockquote {
+    border-left-color: color-mix(in oklab, var(--app-primary-color-on) 45%, transparent);
+}
+
+.app-bubble-user .markdown-body th,
+.app-bubble-user .markdown-body td {
+    border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+}
+
+.app-bubble-user .markdown-body th {
+    background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+}

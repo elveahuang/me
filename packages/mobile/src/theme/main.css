@@ -2,6 +2,7 @@
 @import 'tailwindcss';
 @import '@repo/commons/styles/core.css';
 @import '@repo/commons/styles/daisyui.css';
+@import '@repo/commons/styles/markdown.css';
 @import 'ionic.css';
 @import './components.css';
 

@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
 
                 <!-- 正文 (Markdown + json-render 生成式 UI) -->
                 <Suspense v-else-if="seg.kind === 'text'">
-                    <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="app-markdown" />
+                    <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="markdown-body" />
                     <template #fallback>
                         <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                     </template>
