@@ -224,7 +224,7 @@ async function remove(item: StorageConfigItem) {
 <template>
     <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-faint text-xs">{{ t('settings.storageHint') }}</p>
+            <p class="app-text-faint text-xs">{{ t('settings.storageHint') }}</p>
             <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">
                 {{ t('storage.addConfig') }}
             </button>
@@ -245,15 +245,15 @@ async function remove(item: StorageConfigItem) {
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="text-strong text-sm font-bold">{{ c.name }}</h3>
+                            <h3 class="app-text-strong text-sm font-bold">{{ c.name }}</h3>
                             <span v-if="c.isDefault" class="app-chip app-chip-brand">{{ t('adminForm.storageDefaultChip') }}</span>
                             <span :class="c.enabled ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
                                 {{ c.enabled ? t('common.enabled') : t('common.disabled') }}
                             </span>
                             <span v-if="c.forcePathStyle" class="app-badge app-badge-info">path-style</span>
                         </div>
-                        <p class="text-muted-2 mt-1.5 font-mono text-xs">{{ c.endpoint }} / {{ c.bucket }} · {{ c.region }}</p>
-                        <p class="text-faint mt-1 text-xs">
+                        <p class="app-text-muted mt-1.5 font-mono text-xs">{{ c.endpoint }} / {{ c.bucket }} · {{ c.region }}</p>
+                        <p class="app-text-faint mt-1 text-xs">
                             {{ c.hasCredentials ? c.accessKeyIdPreview : t('adminForm.storageNoCredentials') }} · {{ c.prefix }}/ · ≤{{ c.maxFileSizeMb }}MB
                             <template v-if="c.attachmentCount">
                                 · {{ c.attachmentCount }} {{ t('storage.attFilesUnit') }} / {{ formatBytes(c.attachmentBytes) }}
@@ -263,7 +263,7 @@ async function remove(item: StorageConfigItem) {
                     <div class="flex shrink-0 items-center gap-2 text-xs">
                         <button v-if="!c.isDefault" class="app-link" @click="toggleDefault(c)">{{ t('adminForm.storageSetDefault') }}</button>
                         <button class="app-link" @click="openEdit(c)">{{ t('common.edit') }}</button>
-                        <button class="text-danger hover:underline" @click="remove(c)">{{ t('common.delete') }}</button>
+                        <button class="app-text-danger hover:underline" @click="remove(c)">{{ t('common.delete') }}</button>
                     </div>
                 </div>
             </div>
@@ -273,7 +273,7 @@ async function remove(item: StorageConfigItem) {
             <span class="app-empty-icon">🗄️</span>
             <p class="app-empty-title">{{ t('storage.noConfig') }}</p>
             <p class="app-empty-desc">{{ t('storage.noConfigHint') }}</p>
-            <p class="text-faint mt-3 font-mono text-xs">{{ t('storage.rustfsHint') }}</p>
+            <p class="app-text-faint mt-3 font-mono text-xs">{{ t('storage.rustfsHint') }}</p>
         </div>
 
         <!-- 存储配置新增/编辑抽屉 -->
@@ -318,11 +318,11 @@ async function remove(item: StorageConfigItem) {
                         :placeholder="t('storage.publicBaseUrlHint')"
                         class="app-input !font-mono !text-xs sm:col-span-2"
                     />
-                    <label class="text-soft flex items-center gap-2 text-sm">
+                    <label class="app-text-soft flex items-center gap-2 text-sm">
                         <input v-model="form.forcePathStyle" type="checkbox" class="app-checkbox" />
                         <span>{{ t('storage.forcePathStyle') }}</span>
                     </label>
-                    <label class="text-soft flex items-center gap-2 text-sm">
+                    <label class="app-text-soft flex items-center gap-2 text-sm">
                         <input v-model="form.isDefault" type="checkbox" class="app-checkbox" />
                         <span>{{ t('storage.isDefault') }}</span>
                     </label>
@@ -335,9 +335,9 @@ async function remove(item: StorageConfigItem) {
                             :aria-label="t('storage.maxFileSizeMb')"
                             class="app-input !w-24"
                         />
-                        <span class="text-muted-2 text-xs">{{ t('storage.maxFileSizeMb') }}</span>
+                        <span class="app-text-muted text-xs">{{ t('storage.maxFileSizeMb') }}</span>
                     </div>
-                    <label class="text-soft flex items-center gap-2 text-sm">
+                    <label class="app-text-soft flex items-center gap-2 text-sm">
                         <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
                         <span>{{ t('common.enabled') }}</span>
                     </label>

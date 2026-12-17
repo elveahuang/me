@@ -66,8 +66,8 @@ async function submit() {
         <ion-content>
             <div class="flex min-h-full flex-col justify-center p-5">
                 <div class="app-card overflow-hidden">
-                    <div class="bg-brand-gradient px-6 py-6 text-center">
-                        <div class="on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black">ME</div>
+                    <div class="app-bg-brand-gradient px-6 py-6 text-center">
+                        <div class="app-on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black">ME</div>
                         <h1 class="mt-3 text-lg font-black">{{ t('nav.register') }}</h1>
                         <p class="mt-1 text-[11px] opacity-85">{{ t('auth.registerHint') }}</p>
                     </div>
@@ -110,7 +110,7 @@ async function submit() {
                     </form>
                 </div>
 
-                <p class="text-muted-2 mt-5 text-center text-xs">
+                <p class="app-text-muted mt-5 text-center text-xs">
                     {{ t('auth.hasAccount') }}
                     <router-link to="/login" class="app-link">{{ t('nav.login') }}</router-link>
                 </p>

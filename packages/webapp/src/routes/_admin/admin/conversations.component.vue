@@ -108,7 +108,7 @@ function textOf(parts: MessageRow['parts']) {
     <div class="space-y-6">
         <div class="app-page-header !mb-0">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('nav.conversations') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('nav.conversations') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.convSubtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -136,7 +136,7 @@ function textOf(parts: MessageRow['parts']) {
                 <button
                     v-if="searchKeyword"
                     type="button"
-                    class="text-faint absolute top-1/2 right-3 -translate-y-1/2 text-xs hover:opacity-70"
+                    class="app-text-faint absolute top-1/2 right-3 -translate-y-1/2 text-xs hover:opacity-70"
                     :aria-label="t('common.clear')"
                     @click="searchKeyword = ''"
                 >
@@ -163,14 +163,14 @@ function textOf(parts: MessageRow['parts']) {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="c in filteredConversations" :key="c.id" :class="detail?.conversation?.id === c.id ? 'bg-brand-soft' : ''">
+                            <tr v-for="c in filteredConversations" :key="c.id" :class="detail?.conversation?.id === c.id ? 'app-bg-brand-soft' : ''">
                                 <td>
-                                    <p class="text-strong max-w-[200px] truncate font-bold">{{ c.title }}</p>
-                                    <p class="text-faint mt-0.5 text-xs">{{ c.agentName }} · {{ formatDate(c.updatedAt) }}</p>
+                                    <p class="app-text-strong max-w-[200px] truncate font-bold">{{ c.title }}</p>
+                                    <p class="app-text-faint mt-0.5 text-xs">{{ c.agentName }} · {{ formatDate(c.updatedAt) }}</p>
                                 </td>
                                 <td>
-                                    <p class="text-soft font-semibold">{{ c.userName }}</p>
-                                    <p class="text-faint text-xxs max-w-[150px] truncate">{{ c.userEmail }}</p>
+                                    <p class="app-text-soft font-semibold">{{ c.userName }}</p>
+                                    <p class="app-text-faint app-text-xxs max-w-[150px] truncate">{{ c.userEmail }}</p>
                                 </td>
                                 <td>
                                     <div class="app-table-actions">
@@ -200,12 +200,12 @@ function textOf(parts: MessageRow['parts']) {
             <div class="w-full lg:w-1/2">
                 <!-- sticky 只在 lg 双栏时有意义；窄屏单列下吸顶会盖住列表内容 -->
                 <div v-if="detail" class="app-card space-y-4 p-6 lg:sticky lg:top-20">
-                    <div class="border-line flex items-center justify-between border-b pb-3">
+                    <div class="app-border-line flex items-center justify-between border-b pb-3">
                         <div class="min-w-0">
-                            <h2 class="text-strong max-w-full truncate text-base font-black">{{ detail.conversation.title }}</h2>
-                            <p class="text-faint mt-0.5 truncate text-xs">{{ detail.conversation.agentName }} · {{ detail.conversation.userEmail }}</p>
+                            <h2 class="app-text-strong max-w-full truncate text-base font-black">{{ detail.conversation.title }}</h2>
+                            <p class="app-text-faint mt-0.5 truncate text-xs">{{ detail.conversation.agentName }} · {{ detail.conversation.userEmail }}</p>
                         </div>
-                        <button class="text-faint shrink-0 p-1.5 hover:opacity-70" :aria-label="t('common.close')" @click="closeDetail">✕</button>
+                        <button class="app-text-faint shrink-0 p-1.5 hover:opacity-70" :aria-label="t('common.close')" @click="closeDetail">✕</button>
                     </div>
 
                     <div class="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
@@ -214,13 +214,13 @@ function textOf(parts: MessageRow['parts']) {
                             :key="m.id"
                             :class="[
                                 'rounded-2xl border p-3.5 text-xs',
-                                m.role === 'user' ? 'border-brand-soft bg-brand-soft ml-8' : 'border-line bg-surface-2 mr-8',
+                                m.role === 'user' ? 'app-border-brand-soft app-bg-brand-soft ml-8' : 'app-border-line app-bg-surface-2 mr-8',
                             ]"
                         >
-                            <p class="text-xxs mb-1 font-bold tracking-wider uppercase" :class="m.role === 'user' ? 'text-brand' : 'text-muted-2'">
+                            <p class="app-text-xxs mb-1 font-bold tracking-wider uppercase" :class="m.role === 'user' ? 'app-text-brand' : 'app-text-muted'">
                                 {{ m.role === 'user' ? '👤 User' : '🤖 Assistant' }}
                             </p>
-                            <p class="text-strong leading-relaxed whitespace-pre-wrap">{{ textOf(m.parts) || t('adminForm.convNoPlainText') }}</p>
+                            <p class="app-text-strong leading-relaxed whitespace-pre-wrap">{{ textOf(m.parts) || t('adminForm.convNoPlainText') }}</p>
                         </div>
                     </div>
                 </div>

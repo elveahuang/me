@@ -187,7 +187,7 @@ async function logout() {
 </script>
 
 <template>
-    <div class="bg-surface-2 text-strong flex min-h-screen flex-col antialiased">
+    <div class="app-bg-surface-2 app-text-strong flex min-h-screen flex-col antialiased">
         <a href="#main" class="app-skip-link">{{ t('common.skipToContent') }}</a>
 
         <header
@@ -197,7 +197,7 @@ async function logout() {
             <div class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
                 <Link to="/" class="group flex shrink-0 items-center gap-2.5">
                     <span class="app-avatar-brand h-9 w-9 text-sm shadow-xs transition-transform group-hover:scale-105">ME</span>
-                    <span class="text-brand hidden text-lg font-black tracking-tight sm:inline">{{ siteTitle }}</span>
+                    <span class="app-text-brand hidden text-lg font-black tracking-tight sm:inline">{{ siteTitle }}</span>
                 </Link>
 
                 <!-- 桌面端主导航（纯文字） -->
@@ -225,7 +225,7 @@ async function logout() {
                         <AppIcon name="bell-outline" :size="18" />
                         <span
                             v-if="unreadCount"
-                            class="app-badge-danger-solid text-xxs absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-bold"
+                            class="app-badge-danger-solid app-text-xxs absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-bold"
                         >
                             {{ unreadCount > 99 ? '99+' : unreadCount }}
                         </span>
@@ -290,12 +290,12 @@ async function logout() {
             <Outlet />
         </main>
 
-        <footer class="border-line border-t" style="border-color: var(--app-border-color-subtle)">
-            <div class="text-faint mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs sm:flex-row sm:px-6">
+        <footer class="app-border-line border-t" style="border-color: var(--app-border-color-subtle)">
+            <div class="app-text-faint mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs sm:flex-row sm:px-6">
                 <span>© {{ new Date().getFullYear() }} {{ siteTitle }}</span>
                 <nav class="flex items-center gap-4">
-                    <Link to="/pricing" class="hover:text-soft transition-colors">{{ t('nav.pricing') }}</Link>
-                    <Link to="/" class="hover:text-soft transition-colors">{{ t('nav.chat') }}</Link>
+                    <Link to="/pricing" class="app-hover-text-soft transition-colors">{{ t('nav.pricing') }}</Link>
+                    <Link to="/" class="app-hover-text-soft transition-colors">{{ t('nav.chat') }}</Link>
                 </nav>
             </div>
         </footer>
@@ -311,7 +311,7 @@ async function logout() {
                 <aside
                     id="shell-drawer"
                     ref="drawerRef"
-                    class="app-drawer app-drawer-right safe-top safe-bottom"
+                    class="app-drawer app-drawer-right app-safe-top app-safe-bottom"
                     role="dialog"
                     aria-modal="true"
                     :aria-label="t('common.navigation')"
@@ -338,7 +338,7 @@ async function logout() {
                             <span class="app-avatar-brand h-10 w-10 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
                             <div class="min-w-0">
                                 <p class="truncate text-xs font-bold">{{ session.user.name }}</p>
-                                <p class="text-faint truncate text-xs">{{ session.user.email }}</p>
+                                <p class="app-text-faint truncate text-xs">{{ session.user.email }}</p>
                             </div>
                         </div>
 
@@ -360,13 +360,13 @@ async function logout() {
                             </Link>
                         </nav>
 
-                        <div class="border-line border-t" />
+                        <div class="app-border-line border-t" />
 
                         <div class="px-1">
                             <ThemeSwitcher variant="panel" />
                         </div>
 
-                        <div class="border-line border-t" />
+                        <div class="app-border-line border-t" />
 
                         <!-- 抽屉是导航面板而非 role=menu，这里不能标 menuitem -->
                         <button type="button" class="app-dropdown-item" @click="switchLocale()">

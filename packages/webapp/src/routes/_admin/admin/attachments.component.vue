@@ -107,7 +107,7 @@ function goPage(next: number) {
     <div class="space-y-6">
         <div class="app-page-header !mb-0">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('storage.attTitle') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('storage.attTitle') }}</h1>
                 <p class="app-page-subtitle">{{ t('storage.attSubtitle') }}</p>
             </div>
         </div>
@@ -120,12 +120,12 @@ function goPage(next: number) {
 
         <div class="app-card p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="text-muted-2 flex items-center gap-4 text-xs">
+                <div class="app-text-muted flex items-center gap-4 text-xs">
                     <span
-                        >{{ t('storage.attTotal') }}: <b class="text-strong font-medium tabular-nums">{{ attTotal }}</b></span
+                        >{{ t('storage.attTotal') }}: <b class="app-text-strong font-medium tabular-nums">{{ attTotal }}</b></span
                     >
                     <span
-                        >{{ t('storage.attBytes') }}: <b class="text-strong font-medium tabular-nums">{{ formatBytes(attBytes) }}</b></span
+                        >{{ t('storage.attBytes') }}: <b class="app-text-strong font-medium tabular-nums">{{ formatBytes(attBytes) }}</b></span
                     >
                 </div>
                 <input
@@ -154,17 +154,17 @@ function goPage(next: number) {
                     <tbody>
                         <tr v-for="row in att" :key="row.id">
                             <td class="app-table-cell-wrap">
-                                <p class="text-strong font-medium" :title="row.filename">{{ row.filename }}</p>
-                                <p class="text-faint text-xs">{{ formatBytes(row.size) }} · {{ row.mimeType }}</p>
+                                <p class="app-text-strong font-medium" :title="row.filename">{{ row.filename }}</p>
+                                <p class="app-text-faint text-xs">{{ formatBytes(row.size) }} · {{ row.mimeType }}</p>
                             </td>
-                            <td class="text-soft text-xs">
+                            <td class="app-text-soft text-xs">
                                 <p class="font-medium">{{ row.userName }}</p>
-                                <p class="text-faint text-xs">{{ row.userEmail }}</p>
+                                <p class="app-text-faint text-xs">{{ row.userEmail }}</p>
                             </td>
-                            <td class="text-muted-2 text-xs">{{ row.storageName }}</td>
+                            <td class="app-text-muted text-xs">{{ row.storageName }}</td>
                             <td>
                                 <button
-                                    class="text-faint text-hover-brand max-w-[16rem] truncate font-mono text-xs"
+                                    class="app-text-faint app-hover-text-brand max-w-[16rem] truncate font-mono text-xs"
                                     :title="row.objectKey"
                                     @click="copyKey(row.objectKey)"
                                 >
@@ -191,7 +191,7 @@ function goPage(next: number) {
 
             <div v-if="attTotal > attPageSize" class="mt-3 flex items-center justify-end gap-2 text-xs">
                 <button class="app-btn app-btn-outline app-btn-sm" :disabled="attPage <= 1" @click="goPage(attPage - 1)">{{ t('admin.prevPage') }}</button>
-                <span class="text-muted-2 tabular-nums">{{ attPage }} / {{ Math.ceil(attTotal / attPageSize) }}</span>
+                <span class="app-text-muted tabular-nums">{{ attPage }} / {{ Math.ceil(attTotal / attPageSize) }}</span>
                 <button class="app-btn app-btn-outline app-btn-sm" :disabled="attPage >= Math.ceil(attTotal / attPageSize)" @click="goPage(attPage + 1)">
                     {{ t('admin.nextPage') }}
                 </button>

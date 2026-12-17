@@ -14,21 +14,21 @@ const quotaPercent = computed(() => quotaUsedPercent(membership.value?.usedToday
     <div class="space-y-6">
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div class="app-card p-5">
-                <div class="text-faint flex items-center justify-between text-xs font-medium">
+                <div class="app-text-faint flex items-center justify-between text-xs font-medium">
                     <span>{{ t('nav.conversations') }}</span>
                     <AppIcon name="chat-outline" :size="16" />
                 </div>
                 <div class="mt-2 text-2xl font-black">{{ stats?.totalConversations ?? 0 }}</div>
             </div>
             <div class="app-card p-5">
-                <div class="text-faint flex items-center justify-between text-xs font-medium">
+                <div class="app-text-faint flex items-center justify-between text-xs font-medium">
                     <span>{{ t('billing.usedToday') }}</span>
                     <AppIcon name="lightning-bolt-outline" :size="16" />
                 </div>
                 <div class="mt-2 text-2xl font-black">{{ membership?.usedToday ?? 0 }}</div>
             </div>
             <div class="app-card p-5">
-                <div class="text-faint flex items-center justify-between text-xs font-medium">
+                <div class="app-text-faint flex items-center justify-between text-xs font-medium">
                     <span>{{ t('profile.memberLevel') }}</span>
                     <AppIcon name="crown-outline" :size="16" />
                 </div>
@@ -40,10 +40,10 @@ const quotaPercent = computed(() => quotaUsedPercent(membership.value?.usedToday
         <div class="app-card p-6">
             <div>
                 <h2 class="text-base font-black">{{ t('profile.quotaUsage') }}</h2>
-                <p class="text-faint mt-0.5 text-xs">{{ t('billing.subtitle') }}</p>
+                <p class="app-text-faint mt-0.5 text-xs">{{ t('billing.subtitle') }}</p>
 
                 <div class="app-panel mt-5 p-4">
-                    <div class="text-soft flex items-center justify-between text-xs font-semibold">
+                    <div class="app-text-soft flex items-center justify-between text-xs font-semibold">
                         <span>{{ t('billing.usedToday') }}</span>
                         <span>
                             {{ membership?.usedToday ?? 0 }} /
@@ -67,8 +67,8 @@ const quotaPercent = computed(() => quotaUsedPercent(membership.value?.usedToday
                 </div>
             </div>
 
-            <div class="border-line mt-6 flex items-center justify-between border-t pt-4 text-xs">
-                <span class="text-faint">{{ t('billing.expiresAt') }}:</span>
+            <div class="app-border-line mt-6 flex items-center justify-between border-t pt-4 text-xs">
+                <span class="app-text-faint">{{ t('billing.expiresAt') }}:</span>
                 <span class="font-bold">
                     {{ membership?.expiresAt ? formatDate(membership.expiresAt) : t('billing.unlimited') }}
                 </span>

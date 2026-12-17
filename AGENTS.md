@@ -23,7 +23,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/webapp`          | `@repo/webapp`：TanStack Start (Vue 3) 全栈应用；`src/routes/` 是文件路由页面与 `api/**` Server Routes，`src/server/` 是 API 处理器与数据层 |
 | `packages/mobile`          | `@repo/mobile`：Ionic 9 + Vue 3 + Vite 前端、Capacitor 9 壳；调用 `@repo/webapp` 后端                                                       |
-| `packages/commons`         | `@repo/commons`：精简共享包，仅保留 `contract/`、`markdown-export.ts` 与 `styles/theme.css`                                                 |
+| `packages/commons`         | `@repo/commons`：精简共享包，保留 `contract/`、`markdown-export.ts` 与 `styles/`（Tailwind + DaisyUI 基础样式层）                           |
 | `packages/console`         | `@repo/console`：基于 `@x18n/cli` 的多语言文案工具 + 运维 CLI 种子（纯 Node，无框架依赖）                                                   |
 | `packages/config`          | `@repo/config`：ESLint、Prettier、Stylelint、Commitlint、TypeScript 共享配置（自带插件解析）                                                |
 | `scripts`、`tools`         | 根构建/依赖脚本（`scripts/build.mjs`、`scripts/update.mjs` 等）与数据库/部署脚本（`tools/db/`、`tools/deploy/dockerfile`）                  |
@@ -33,10 +33,11 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 
 **共享契约与 `@repo/commons` 边界：**
 
-- 真实导出入口（见 `packages/commons/package.json` `exports`）共 3 个，与 `packages/commons/src/` 目录严格一一对应：
+- 真实导出入口（见 `packages/commons/package.json` `exports`）：
     1. `./contract`（`packages/commons/src/contract/index.ts`）：业务代码通过 `@commons/contract` 引用（接口类型、错误归一化、金额/日期/配额/主题预设、订单/徽章映射）。
     2. `./markdown-export`（`packages/commons/src/markdown-export.ts`）：通过 `@commons/markdown-export` 引用（Web `ChatPane.vue` 与 Mobile `ChatView.vue` 共用；导出文案由调用方经 `labels` 传入）。
-    3. `./styles/theme.css`（`packages/commons/src/styles/theme.css`）：通过 `@repo/commons/styles/theme.css` 引用。
+    3. `./styles/core.css`（`packages/commons/src/styles/core.css`）：唯一共享样式来源，包含 `--app-*` 设计令牌、浅/深色与品牌色切换、基础元素样式、以及全部 `app-` 前缀语义类（`app-bg-*`、`app-text-*`、`app-border-*`、`app-markdown` 等）。不再扩展 Tailwind 工具类，自定义类统一 `app-` 前缀。
+    4. `./styles/daisyui.css`（`packages/commons/src/styles/daisyui.css`）：DaisyUI 插件加载（`themes: false`）与 `--color-*` 主题变量桥接。
 - **contract 必须保持零 DOM 引用**：服务端 `import type` 或运行时引用时不能依赖浏览器 DOM 类型，否则无 DOM lib 的 tsconfig 会报错。
 - Web 别名在 `packages/webapp/vite.config.js` 与 `packages/webapp/tsconfig.json`：`~/`、`@/` 指向 `packages/webapp/src/`，`@commons*` 指向 `packages/commons/src` 对应入口。
 - Mobile 别名在 `packages/mobile/tsconfig.json`：`@/*` → `packages/mobile/src/*`，`@commons/*` → `packages/commons/src/*`。
@@ -113,11 +114,12 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 ### Web 端路由、主题与引导层（`packages/webapp/src/`）
 
 - **TanStack 文件路由**：页面 `*.ts` + `*.component.vue`，无 `definePageMeta` 残留：
-    - 根路由：`__root.ts` 将 `loaderData.settings.themeMode` 动态注入内联主题脚本（读写 `data-me-color-mode`，与 `src/lib/theme.ts` 一致），并在 `getServerBootstrap()` 中同步预取已登录用户的未读通知数 `unread`（初始化 `_app.component.vue` 的 `shell-unread` 角标）；`__root.component.vue` 在 SSR 阶段把 `body` 渲染为 `app-theme-<brand>`，客户端由 `applyBrandToDocument()` 同步（共享 `theme.css` 通过 `body.app-theme-*` 切换主色，不再使用 `html[data-brand]`）。
+    - 根路由：`__root.ts` 将 `loaderData.settings.themeMode` 动态注入内联主题脚本（读写 `data-me-color-mode`，与 `src/lib/theme.ts` 一致），并在 `getServerBootstrap()` 中同步预取已登录用户的未读通知数 `unread`（初始化 `_app.component.vue` 的 `shell-unread` 角标）；`__root.component.vue` 在 SSR 阶段把 `body` 渲染为 `app-theme-<brand>`，客户端由 `applyBrandToDocument()` 同步（共享 `core.css` 通过 `body.app-theme-*` 切换主色，不再使用 `html[data-brand]`）。
     - Auth/Admin 布局：`_app/_auth.ts` 与 `_admin.ts` 的 `beforeLoad` 负责鉴权；`/`, `/chat`, `/chat/$agentId`, `/news`, `/news/$id`, `/pricing`, `/attachments`, `/profile` 均配 `loader` 通过 `server/fns/data.ts` 做 SSR 首屏数据加载。
-- **Web 端样式层**：`src/assets/css/main.css` 依次引入 Tailwind、Nuxt UI、共享 `theme.css`、`tokens.css`（`@theme inline` 把 `--app-*` 映射为字号/语义色/圆角/阴影工具类，并桥接 Nuxt UI `--ui-*`）与 `components.css`（`@layer components` 内按 `--app-*` 令牌实现 `app-*` 组件类）。业务模板统一使用 `--app-*` 派生语义类（`text-strong` / `bg-surface-2` / `border-line` 等），不要直接引用旧变量（`--surface` / `--brand-*` 等已不存在），也不要在业务代码里硬编码字号（`text-[11px]` 等改用 `text-xxs` / `text-xs`）。
+- **Web 端样式层**：`src/assets/css/main.css` 依次引入 Tailwind、共享 `core.css`、`daisyui.css`、`nuxt.css`（`@import '@nuxt/ui'` 并把 `--ui-*` / `--ui-color-*` 桥接到 `--app-*`，自身不再定义颜色/字号/圆角/阴影令牌）与 Webapp `components.css`（Web 端自建 `app-*` 组件类与布局样式）。Web 端业务优先使用 Nuxt UI 组件；业务模板语义类统一为 `app-` 前缀（`app-text-strong` / `app-bg-surface-2` / `app-border-line` 等），不要直接引用旧变量（`--surface` / `--brand-*` 等已不存在），也不要在业务代码里硬编码字号（`text-[11px]` 等改用 `text-xxs` / `text-xs`）。
+- **Mobile 端样式层**：`src/theme/main.css` 依次引入 Tailwind、共享 `core.css`、`daisyui.css`、`ionic.css`（Ionic 基础样式 + toolbar / content / tab-bar / input / searchbar / modal / spinner / item 对 `--app-*` 的变量桥接）与 Mobile `components.css`；`@custom-variant dark` 在入口只声明一次。Mobile 业务优先使用 Ionic 组件，模板同样使用共享 `app-` 前缀语义类。
 - 用户外壳 `_app.component.vue` 为「顶部粘性导航（`h-16`）+ 居中主区（`max-w-7xl`）+ 页脚」，`< lg` 收进右侧抽屉。
-- 对话区 `ChatPane.vue` 与 Mobile `ChatView.vue`、`theme.css`、x18n 等约定保持不变；新增 `@iconify-json/mdi` 图标修改 `generate-icons.mjs` 的 `NAMES` 后运行 `pnpm --filter @repo/webapp icons`。
+- 对话区 `ChatPane.vue` 与 Mobile `ChatView.vue`、共享样式层（`core.css` / `daisyui.css`）、两端适配层（`nuxt.css` / `ionic.css`）与自定义 `components.css`、x18n 等约定保持一致；新增 `@iconify-json/mdi` 图标修改 `generate-icons.mjs` 的 `NAMES` 后运行 `pnpm --filter @repo/webapp icons`。
 
 ## 6. 服务端业务模块与不变量
 

@@ -180,7 +180,7 @@ async function remove(id: string) {
         </div>
         <div class="app-page-header">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('adminForm.toolTitle') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('adminForm.toolTitle') }}</h1>
                 <p class="app-page-subtitle">
                     {{ t('adminForm.toolSubtitle') }}
                 </p>
@@ -255,7 +255,7 @@ async function remove(id: string) {
                     />
                 </template>
 
-                <label class="text-soft flex items-center gap-1.5 text-sm">
+                <label class="app-text-soft flex items-center gap-1.5 text-sm">
                     <input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}
                 </label>
                 <p v-if="formError" class="app-help-error">{{ formError }}</p>
@@ -285,8 +285,8 @@ async function remove(id: string) {
                     <!-- 循环变量命名为 tool 而非 t：避免遮蔽 i18n 的 t() 函数 -->
                     <tr v-for="tool in tools" :key="tool.id">
                         <td class="app-table-cell-wrap">
-                            <p class="text-strong font-medium">{{ tool.name }}</p>
-                            <p class="text-faint text-xs">{{ tool.description }}</p>
+                            <p class="app-text-strong font-medium">{{ tool.name }}</p>
+                            <p class="app-text-faint text-xs">{{ tool.description }}</p>
                         </td>
                         <td>
                             <span :class="tool.type === 'http' ? 'app-badge-info' : 'app-badge-neutral'" class="app-badge">

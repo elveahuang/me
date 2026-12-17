@@ -11,7 +11,7 @@ const { t } = useI18n();
     <ion-page>
         <ion-tabs>
             <ion-router-outlet />
-            <ion-tab-bar slot="bottom" class="border-t" style="border-color: var(--line)">
+            <ion-tab-bar slot="bottom" class="app-border-line border-t">
                 <ion-tab-button tab="home" href="/tabs/home">
                     <ion-icon :icon="gridOutline" />
                     <ion-label>{{ t('nav.home') }}</ion-label>

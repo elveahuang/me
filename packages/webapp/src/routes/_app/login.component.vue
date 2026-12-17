@@ -69,8 +69,8 @@ function loginWithWechat() {
     <div class="mx-auto mt-10 w-full max-w-md">
         <div class="app-card overflow-hidden">
             <!-- 顶部品牌区 -->
-            <div class="bg-brand-gradient px-8 py-7 text-center">
-                <div class="on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black backdrop-blur-sm">ME</div>
+            <div class="app-bg-brand-gradient px-8 py-7 text-center">
+                <div class="app-on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black backdrop-blur-sm">ME</div>
                 <h1 class="mt-3 text-xl font-black">{{ t('nav.login') }}</h1>
                 <p class="mt-1 text-xs opacity-85">{{ t('auth.welcomeBack', { app: t('common.appName') }) }}</p>
             </div>
@@ -78,11 +78,11 @@ function loginWithWechat() {
             <div class="p-8">
                 <form class="space-y-4" @submit.prevent="submit">
                     <div>
-                        <label for="login-email" class="text-soft mb-1.5 block text-xs font-bold">{{ t('profile.email') }}</label>
+                        <label for="login-email" class="app-text-soft mb-1.5 block text-xs font-bold">{{ t('profile.email') }}</label>
                         <input id="login-email" v-model="email" type="email" required autocomplete="email" class="app-input" placeholder="you@example.com" />
                     </div>
                     <div>
-                        <label for="login-password" class="text-soft mb-1.5 block text-xs font-bold">{{ t('auth.password') }}</label>
+                        <label for="login-password" class="app-text-soft mb-1.5 block text-xs font-bold">{{ t('auth.password') }}</label>
                         <input
                             id="login-password"
                             v-model="password"
@@ -103,9 +103,9 @@ function loginWithWechat() {
 
                 <div v-if="wechatEnabled" class="mt-6">
                     <div class="relative my-4">
-                        <div class="absolute inset-0 flex items-center"><div class="border-line w-full border-t" /></div>
-                        <div class="text-xxs relative flex justify-center uppercase">
-                            <span class="text-faint px-2" style="background-color: var(--app-surface)">OR</span>
+                        <div class="absolute inset-0 flex items-center"><div class="app-border-line w-full border-t" /></div>
+                        <div class="app-text-xxs relative flex justify-center uppercase">
+                            <span class="app-text-faint px-2" style="background-color: var(--app-surface)">OR</span>
                         </div>
                     </div>
                     <button type="button" class="app-btn app-btn-outline w-full !py-3" @click="loginWithWechat">
@@ -114,7 +114,7 @@ function loginWithWechat() {
                     </button>
                 </div>
 
-                <p class="text-muted-2 mt-6 text-center text-xs">
+                <p class="app-text-muted mt-6 text-center text-xs">
                     {{ t('auth.noAccount') }}
                     <Link to="/register" class="app-link">{{ t('nav.register') }}</Link>
                 </p>

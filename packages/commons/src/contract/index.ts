@@ -732,7 +732,7 @@ export function resolveDarkClass(mode: ThemeMode, prefersDark: boolean): boolean
 
 /** 主题品牌的展示信息（两端切换器共用） */
 export const BRAND_PRESETS: { value: ThemeBrand; label: string; labelEn: string; swatch: string }[] = [
-    // swatch 取各品牌自身的主色（theme.css 中 body.app-theme-* 的 --app-primary-color），
+    // swatch 取各品牌自身的主色（core.css 中 body.app-theme-* 的 --app-primary-color），
     // 不能写成 var(--app-primary-color)，否则圆点会全部跟随当前品牌，失去预览作用。
     { value: 'gray', label: '灰色', labelEn: 'Gray', swatch: '#4b5563' },
     { value: 'red', label: '红色', labelEn: 'Red', swatch: '#b91c1c' },

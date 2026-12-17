@@ -237,7 +237,7 @@ function goPage(next: number) {
     <div class="space-y-6">
         <div class="app-page-header !mb-0">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('nav.news') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('nav.news') }}</h1>
                 <p class="app-page-subtitle">{{ t('news.subtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -290,7 +290,7 @@ function goPage(next: number) {
                             :disabled="loadingContent || contentFailed"
                             class="app-input !font-mono !text-xs"
                         />
-                        <p v-if="loadingContent" class="text-faint mt-1 text-xs">{{ t('adminForm.loadingContent') }}</p>
+                        <p v-if="loadingContent" class="app-text-faint mt-1 text-xs">{{ t('adminForm.loadingContent') }}</p>
                         <p v-else-if="contentFailed" class="app-help-error mt-1 text-xs">
                             {{ t('adminForm.contentLoadFailed') }}
                             <button type="button" class="underline hover:no-underline" @click="retryContent">{{ t('common.retry') }}</button>
@@ -303,7 +303,7 @@ function goPage(next: number) {
                         <option value="published">{{ t('adminForm.statusPublished') }}</option>
                     </select>
                     <input v-model="form.publishedAt" type="date" :aria-label="t('news.publishedAt')" class="app-input !w-auto" />
-                    <label class="text-soft flex items-center gap-2 text-sm">
+                    <label class="app-text-soft flex items-center gap-2 text-sm">
                         <input v-model="form.pinned" type="checkbox" class="app-checkbox" />
                         <span>{{ t('adminForm.pin') }}</span>
                     </label>
@@ -326,7 +326,7 @@ function goPage(next: number) {
                     <option value="draft">{{ t('adminForm.statusDraft') }}</option>
                     <option value="published">{{ t('adminForm.statusPublished') }}</option>
                 </select>
-                <span class="text-faint text-xs">{{ t('common.total') }} {{ total }}</span>
+                <span class="app-text-faint text-xs">{{ t('common.total') }} {{ total }}</span>
             </div>
 
             <div v-if="loading" class="space-y-2">
@@ -351,12 +351,12 @@ function goPage(next: number) {
                                 <div class="flex items-center gap-2">
                                     <span v-if="row.pinned" aria-hidden="true">📌</span>
                                     <div class="min-w-0">
-                                        <p class="text-strong font-medium">{{ row.title }}</p>
-                                        <p class="text-faint text-xs">{{ row.summary }}</p>
+                                        <p class="app-text-strong font-medium">{{ row.title }}</p>
+                                        <p class="app-text-faint text-xs">{{ row.summary }}</p>
                                     </div>
                                 </div>
                             </td>
-                            <td class="text-muted-2 text-xs">{{ row.category }}</td>
+                            <td class="app-text-muted text-xs">{{ row.category }}</td>
                             <td>
                                 <button
                                     :class="row.status === 'published' ? 'app-badge-success' : 'app-badge-neutral'"
@@ -366,8 +366,8 @@ function goPage(next: number) {
                                     {{ row.status === 'published' ? t('adminForm.statusPublished') : t('adminForm.statusDraft') }}
                                 </button>
                             </td>
-                            <td class="text-muted-2 text-xs tabular-nums">{{ row.viewCount }}</td>
-                            <td class="text-faint text-xs">{{ formatDate(row.publishedAt || row.createdAt) }}</td>
+                            <td class="app-text-muted text-xs tabular-nums">{{ row.viewCount }}</td>
+                            <td class="app-text-faint text-xs">{{ formatDate(row.publishedAt || row.createdAt) }}</td>
                             <td>
                                 <div class="app-table-actions">
                                     <button class="app-btn app-btn-ghost app-btn-sm" @click="togglePin(row)">
@@ -393,7 +393,7 @@ function goPage(next: number) {
 
             <div v-if="totalPages > 1" class="mt-4 flex items-center justify-end gap-2 text-xs">
                 <button class="app-btn app-btn-outline app-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">{{ t('admin.prevPage') }}</button>
-                <span class="text-muted-2 tabular-nums">{{ page }} / {{ totalPages }}</span>
+                <span class="app-text-muted tabular-nums">{{ page }} / {{ totalPages }}</span>
                 <button class="app-btn app-btn-outline app-btn-sm" :disabled="page >= totalPages" @click="goPage(page + 1)">{{ t('admin.nextPage') }}</button>
             </div>
         </div>

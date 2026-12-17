@@ -207,7 +207,7 @@ function preview(item: AttachmentRecord) {
             </ion-toolbar>
             <div class="flex items-center gap-2 px-4 pb-2">
                 <button type="button" class="app-chip app-chip-brand" @click="showCategorySheet = true">🗂 {{ categoryLabel }}</button>
-                <span class="text-faint text-[11px]">{{ t('attachments.totalCount', { n: total }) }}</span>
+                <span class="app-text-faint text-[11px]">{{ t('attachments.totalCount', { n: total }) }}</span>
             </div>
         </ion-header>
 
@@ -233,8 +233,8 @@ function preview(item: AttachmentRecord) {
                         <span>{{ t('attachments.uploading') }}</span>
                         <span class="font-bold">{{ progress }}%</span>
                     </div>
-                    <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--surface-3)]">
-                        <div class="h-full rounded-full bg-[color:var(--brand-500)] transition-all" :style="{ width: `${progress}%` }" />
+                    <div class="app-bg-surface-3 mt-2 h-1.5 w-full overflow-hidden rounded-full">
+                        <div class="app-bg-brand h-full rounded-full transition-all" :style="{ width: `${progress}%` }" />
                     </div>
                 </div>
 
@@ -246,7 +246,7 @@ function preview(item: AttachmentRecord) {
                     <div v-for="item in items" :key="item.id" class="app-card flex items-center gap-3 p-3">
                         <button
                             type="button"
-                            class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[color:var(--surface-3)]"
+                            class="app-bg-surface-3 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl"
                             @click="preview(item)"
                         >
                             <img v-if="item.isImage && thumbUrl(item)" :src="thumbUrl(item)" :alt="item.filename" class="h-full w-full object-cover" />
@@ -254,20 +254,20 @@ function preview(item: AttachmentRecord) {
                         </button>
                         <div class="min-w-0 flex-1" @click="preview(item)">
                             <p class="truncate text-xs font-bold">{{ item.filename }}</p>
-                            <p class="text-faint mt-0.5 text-[10px]">{{ formatBytes(item.size) }} · {{ formatDate(item.createdAt) }}</p>
+                            <p class="app-text-faint mt-0.5 text-[10px]">{{ formatBytes(item.size) }} · {{ formatDate(item.createdAt) }}</p>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
                             <button type="button" class="app-btn app-btn-ghost !px-2 !py-1 !text-[11px]" @click="openAttachment(item)">
                                 {{ t('common.viewDetail') }}
                             </button>
-                            <button type="button" class="app-btn app-btn-ghost !px-2 !py-1 !text-[11px] text-[color:var(--danger)]" @click="remove(item)">
+                            <button type="button" class="app-btn app-btn-ghost app-text-danger !px-2 !py-1 !text-[11px]" @click="remove(item)">
                                 {{ t('common.delete') }}
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div v-else-if="!error" class="text-faint py-16 text-center text-xs">
+                <div v-else-if="!error" class="app-text-faint py-16 text-center text-xs">
                     <p class="mb-2 text-3xl">📎</p>
                     <p class="font-bold">{{ t('attachments.empty') }}</p>
                     <p class="mt-1">{{ t('attachments.emptyHint') }}</p>

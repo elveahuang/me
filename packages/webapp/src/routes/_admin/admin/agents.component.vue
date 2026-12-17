@@ -277,7 +277,7 @@ async function remove(id: string) {
         </div>
         <div class="app-page-header !mb-0">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('adminForm.agentTitle') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('adminForm.agentTitle') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.agentSubtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -372,7 +372,7 @@ async function remove(id: string) {
                         />
                     </div>
                 </div>
-                <div class="text-soft flex items-center gap-4 text-sm">
+                <div class="app-text-soft flex items-center gap-4 text-sm">
                     <label class="flex items-center gap-1.5">
                         <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
                         {{ t('adminForm.enable') }}
@@ -403,9 +403,9 @@ async function remove(id: string) {
                         >
                             <input v-model="form.toolIds" type="checkbox" :value="tool.id" class="app-checkbox" />
                             {{ tool.name }}
-                            <span class="text-faint !text-xxs">{{ tool.type === 'http' ? 'HTTP' : t('adminForm.builtinTag') }}</span>
+                            <span class="app-text-faint app-text-xxs">{{ tool.type === 'http' ? 'HTTP' : t('adminForm.builtinTag') }}</span>
                         </label>
-                        <span v-if="!toolList.length" class="text-faint text-xs">{{ t('adminForm.agentNoTools') }}</span>
+                        <span v-if="!toolList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoTools') }}</span>
                     </div>
                 </div>
                 <div>
@@ -415,7 +415,7 @@ async function remove(id: string) {
                             <input v-model="form.kbIds" type="checkbox" :value="kb.id" class="app-checkbox" />
                             {{ kb.name }}
                         </label>
-                        <span v-if="!kbList.length" class="text-faint text-xs">{{ t('adminForm.agentNoKb') }}</span>
+                        <span v-if="!kbList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoKb') }}</span>
                     </div>
                 </div>
                 <div>
@@ -425,7 +425,7 @@ async function remove(id: string) {
                             <input v-model="form.mcpIds" type="checkbox" :value="m.id" class="app-checkbox" />
                             {{ m.name }}
                         </label>
-                        <span v-if="!mcpList.length" class="text-faint text-xs">{{ t('adminForm.agentNoMcp') }}</span>
+                        <span v-if="!mcpList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoMcp') }}</span>
                     </div>
                 </div>
                 <p v-if="formError" class="app-help-error text-sm">{{ formError }}</p>
@@ -455,28 +455,28 @@ async function remove(id: string) {
                 <tbody>
                     <tr v-for="a in agents" :key="a.id">
                         <td class="app-table-cell-wrap">
-                            <p class="text-strong font-medium">
+                            <p class="app-text-strong font-medium">
                                 <span aria-hidden="true">{{ a.emoji || a.avatar || '🤖' }}</span> {{ a.name }}
                                 <span v-if="a.selfConfig" class="app-badge app-badge-info ml-1" :title="t('adminForm.agentSelfConfigHint')">
                                     {{ t('adminForm.agentSelfConfigBadge') }}
                                 </span>
                             </p>
-                            <p class="text-faint text-xs">{{ a.description }}</p>
+                            <p class="app-text-faint text-xs">{{ a.description }}</p>
                         </td>
-                        <td class="app-table-cell-wrap text-muted-2 font-mono text-xs">
+                        <td class="app-table-cell-wrap app-text-muted font-mono text-xs">
                             {{ a.provider?.name ?? t('adminForm.defaultProvider') }} / {{ a.model }}
                         </td>
                         <td>
                             <span v-for="s in a.skills" :key="s.id" class="app-chip mr-1">{{ s.name }}</span>
-                            <span v-if="!a.skills?.length" class="text-faint">-</span>
+                            <span v-if="!a.skills?.length" class="app-text-faint">-</span>
                         </td>
                         <td>
                             <span v-for="tool in a.tools" :key="tool.id" class="app-chip mr-1">{{ tool.name }}</span>
-                            <span v-if="!a.tools?.length" class="text-faint">-</span>
+                            <span v-if="!a.tools?.length" class="app-text-faint">-</span>
                         </td>
                         <td>
                             <span v-for="kb in a.knowledgeBases" :key="kb.id" class="app-chip mr-1">{{ kb.name }}</span>
-                            <span v-if="!a.knowledgeBases?.length" class="text-faint">-</span>
+                            <span v-if="!a.knowledgeBases?.length" class="app-text-faint">-</span>
                         </td>
                         <td>
                             <span :class="a.enabled ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
@@ -521,12 +521,14 @@ async function remove(id: string) {
         >
             <div class="app-card w-full max-w-lg p-6 !shadow-xl">
                 <div class="mb-4 flex items-center justify-between">
-                    <h3 class="text-strong flex items-center gap-2 text-lg font-bold">
+                    <h3 class="app-text-strong flex items-center gap-2 text-lg font-bold">
                         <span aria-hidden="true">✨</span> {{ t('adminForm.agentAutoTitle') }}
                     </h3>
-                    <button type="button" class="text-faint text-hover-strong" :aria-label="t('common.close')" @click="autoConfigModalOpen = false">✕</button>
+                    <button type="button" class="app-text-faint app-hover-text-strong" :aria-label="t('common.close')" @click="autoConfigModalOpen = false">
+                        ✕
+                    </button>
                 </div>
-                <p class="text-muted-2 mb-3 text-xs">
+                <p class="app-text-muted mb-3 text-xs">
                     {{ t('adminForm.agentAutoDesc') }}
                 </p>
                 <textarea

@@ -25,7 +25,7 @@ function setTab(key: TabKey) {
 <template>
     <div class="space-y-6">
         <div>
-            <h1 class="app-page-title text-strong">{{ t('settings.title') }}</h1>
+            <h1 class="app-page-title app-text-strong">{{ t('settings.title') }}</h1>
             <p class="app-page-subtitle">{{ t('settings.subtitle') }}</p>
         </div>
 

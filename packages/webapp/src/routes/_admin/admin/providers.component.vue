@@ -155,7 +155,7 @@ async function remove(id: string) {
         <div v-if="success" class="app-alert app-alert-success mb-4">{{ success }}</div>
         <div class="app-page-header">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('adminForm.providerTitle') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('adminForm.providerTitle') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.providerSubtitle') }}</p>
             </div>
             <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">
@@ -196,7 +196,7 @@ async function remove(id: string) {
                     :placeholder="t('adminForm.providerModelsPlaceholder')"
                     class="app-input !font-mono !text-xs"
                 />
-                <div class="text-soft flex items-center gap-4 text-sm">
+                <div class="app-text-soft flex items-center gap-4 text-sm">
                     <label class="flex items-center gap-1"
                         ><input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}</label
                     >
@@ -231,15 +231,15 @@ async function remove(id: string) {
                 <tbody>
                     <tr v-for="p in providers" :key="p.id">
                         <td>
-                            <p class="text-strong font-medium">
+                            <p class="app-text-strong font-medium">
                                 {{ p.name }}
                                 <span v-if="p.isDefault" class="app-badge app-badge-success ml-1">{{ t('adminForm.providerDefaultBadge') }}</span>
                             </p>
-                            <p v-if="testResult[p.id]" class="text-faint mt-0.5 text-xs">{{ testResult[p.id] }}</p>
+                            <p v-if="testResult[p.id]" class="app-text-faint mt-0.5 text-xs">{{ testResult[p.id] }}</p>
                         </td>
-                        <td class="app-table-cell-wrap text-muted-2 font-mono text-xs">{{ p.baseUrl }}</td>
-                        <td class="app-table-cell-wrap text-muted-2 font-mono text-xs">{{ p.apiKey || t('adminForm.providerApiKeyUnset') }}</td>
-                        <td class="text-muted-2 tabular-nums">{{ p.models?.length ?? 0 }}</td>
+                        <td class="app-table-cell-wrap app-text-muted font-mono text-xs">{{ p.baseUrl }}</td>
+                        <td class="app-table-cell-wrap app-text-muted font-mono text-xs">{{ p.apiKey || t('adminForm.providerApiKeyUnset') }}</td>
+                        <td class="app-text-muted tabular-nums">{{ p.models?.length ?? 0 }}</td>
                         <td>
                             <button
                                 type="button"

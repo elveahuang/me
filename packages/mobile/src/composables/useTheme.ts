@@ -15,7 +15,7 @@ import { readonly, ref } from 'vue';
  * 把主题写到 <html> 上（从 contract 搬回唯一消费方）：
  * - `.dark` 类：Tailwind / Nuxt UI / Ionic 深色主题开关
  * - `ion-palette-dark`：Ionic 的深色调色板
- * - `data-brand`：四色主题令牌（theme.css 中的 --brand-*）
+ * - `data-brand`：当前品牌标识（与 webapp 共用 core.css 的 --app-* 令牌）
  * - `color-scheme`：让浏览器原生控件（滚动条、输入框）跟随
  *
  * contract 是服务端也会 import 的共享层，不能引用 DOM 类型（server tsconfig 无 DOM lib，

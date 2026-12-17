@@ -267,7 +267,7 @@ function planActionLabel(plan: Plan): string {
         <!-- 头部标题 -->
         <div class="mx-auto max-w-2xl text-center">
             <h1 class="text-3xl font-black tracking-tight sm:text-4xl">{{ t('billing.title') }}</h1>
-            <p class="text-muted-2 mt-2 text-sm">{{ t('billing.subtitle') }}</p>
+            <p class="app-text-muted mt-2 text-sm">{{ t('billing.subtitle') }}</p>
         </div>
 
         <!-- 加载失败提示：否则页面无套餐卡片，用户会以为平台不提供会员 -->
@@ -290,13 +290,13 @@ function planActionLabel(plan: Plan): string {
                             {{ statusData.expiresAt ? t('common.enabled') : t('billing.currentPlan') }}
                         </span>
                     </div>
-                    <p class="text-faint mt-1.5 text-xs">
+                    <p class="app-text-faint mt-1.5 text-xs">
                         {{ statusData.expiresAt ? `${t('billing.expiresAt')}${t('common.colon')}${formatDate(statusData.expiresAt)}` : t('billing.unlimited') }}
                     </p>
                 </div>
 
                 <div class="min-w-[220px]">
-                    <div class="text-soft mb-1.5 flex items-center justify-between text-xs font-semibold">
+                    <div class="app-text-soft mb-1.5 flex items-center justify-between text-xs font-semibold">
                         <span>{{ t('billing.usedToday') }}</span>
                         <span class="font-bold"> {{ statusData.usedToday }} / {{ statusData.chatQuotaPerDay ?? '∞' }} </span>
                     </div>
@@ -334,7 +334,7 @@ function planActionLabel(plan: Plan): string {
             >
                 <div
                     v-if="p.code === 'pro'"
-                    class="bg-brand-gradient text-xxs absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 font-black tracking-wider uppercase shadow-xs"
+                    class="app-bg-brand-gradient app-text-xxs absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 font-black tracking-wider uppercase shadow-xs"
                 >
                     {{ t('billing.hotBadge') }}
                 </div>
@@ -344,26 +344,26 @@ function planActionLabel(plan: Plan): string {
                         <h3 class="text-xl font-black">{{ p.name }}</h3>
                         <span v-if="p.code === statusData?.plan?.code" class="app-badge app-badge-success">{{ t('billing.currentPlan') }}</span>
                     </div>
-                    <p class="text-muted-2 mt-2 min-h-[36px] text-xs leading-relaxed">{{ p.description }}</p>
+                    <p class="app-text-muted mt-2 min-h-[36px] text-xs leading-relaxed">{{ p.description }}</p>
 
                     <div class="mt-6 flex items-baseline gap-1">
                         <span class="text-3xl font-black"> ¥{{ period === 'yearly' ? formatYuan(p.yearlyPriceCents) : formatYuan(p.monthlyPriceCents) }} </span>
-                        <span class="text-faint text-xs font-medium">{{ period === 'yearly' ? t('billing.perYear') : t('billing.perMonth') }}</span>
+                        <span class="app-text-faint text-xs font-medium">{{ period === 'yearly' ? t('billing.perYear') : t('billing.perMonth') }}</span>
                     </div>
 
-                    <ul class="text-soft mt-6 space-y-3 text-xs">
+                    <ul class="app-text-soft mt-6 space-y-3 text-xs">
                         <li class="flex items-center gap-2">
-                            <span class="text-brand font-bold">✓</span>
+                            <span class="app-text-brand font-bold">✓</span>
                             <span
                                 >{{ t('billing.dailyQuota') }}{{ t('common.colon') }}<strong>{{ p.chatQuotaPerDay ?? t('billing.unlimited') }}</strong></span
                             >
                         </li>
                         <li class="flex items-center gap-2">
-                            <span class="text-brand font-bold">✓</span>
+                            <span class="app-text-brand font-bold">✓</span>
                             <span>{{ t('billing.featureReAct') }}</span>
                         </li>
                         <li class="flex items-center gap-2">
-                            <span class="text-brand font-bold">✓</span>
+                            <span class="app-text-brand font-bold">✓</span>
                             <span>{{ t('billing.featureMcpUi') }}</span>
                         </li>
                     </ul>
@@ -391,19 +391,19 @@ function planActionLabel(plan: Plan): string {
 
                 <div class="app-modal-body text-center">
                     <template v-if="paySuccess">
-                        <div class="text-brand mb-2 text-5xl">✓</div>
+                        <div class="app-text-brand mb-2 text-5xl">✓</div>
                         <h4 class="text-lg font-bold">{{ t('billing.paySuccess') }}</h4>
                     </template>
 
                     <template v-else>
-                        <p class="text-muted-2 text-xs">
+                        <p class="app-text-muted text-xs">
                             {{ t('billing.orderNo') }}{{ t('common.colon') }}<span class="font-mono">{{ activeOrder?.orderNo }}</span>
                         </p>
                         <p class="mt-2 text-2xl font-black">¥{{ formatYuan(activeOrder?.amountCents) }}</p>
 
                         <div v-if="activeOrder?.mode === 'qrcode' && qrDataUrl" class="my-4 flex flex-col items-center">
-                            <img :src="qrDataUrl" alt="WeChat Pay QR" class="border-line h-48 w-48 rounded-2xl border p-2" />
-                            <p class="text-faint mt-2 text-xs">{{ t('billing.scanToPay') }}</p>
+                            <img :src="qrDataUrl" alt="WeChat Pay QR" class="app-border-line h-48 w-48 rounded-2xl border p-2" />
+                            <p class="app-text-faint mt-2 text-xs">{{ t('billing.scanToPay') }}</p>
                         </div>
 
                         <div v-if="activeOrder?.mode === 'mock'" class="app-alert app-alert-warning my-4 text-left">
@@ -414,8 +414,8 @@ function planActionLabel(plan: Plan): string {
 
                         <p v-if="payError" class="app-alert app-alert-danger mt-3">{{ payError }}</p>
 
-                        <div class="text-faint mt-4 flex items-center justify-center gap-2 text-xs">
-                            <span class="bg-brand inline-block h-2 w-2 animate-ping rounded-full" />
+                        <div class="app-text-faint mt-4 flex items-center justify-center gap-2 text-xs">
+                            <span class="app-bg-brand inline-block h-2 w-2 animate-ping rounded-full" />
                             {{ t('billing.paying') }}
                         </div>
                     </template>
@@ -434,16 +434,16 @@ function planActionLabel(plan: Plan): string {
                     <span>❓</span>
                     <span>{{ t('billing.faqTitle') }}</span>
                 </h3>
-                <p class="text-faint mt-1 text-xs">{{ t('billing.faqSubtitle') }}</p>
+                <p class="app-text-faint mt-1 text-xs">{{ t('billing.faqSubtitle') }}</p>
             </div>
             <div class="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
                 <div class="app-panel p-4">
                     <p class="text-default text-sm font-bold">💡 {{ t('billing.faq1Q') }}</p>
-                    <p class="text-muted-2 mt-2 text-xs leading-relaxed">{{ t('billing.faq1A') }}</p>
+                    <p class="app-text-muted mt-2 text-xs leading-relaxed">{{ t('billing.faq1A') }}</p>
                 </div>
                 <div class="app-panel p-4">
                     <p class="text-default text-sm font-bold">💳 {{ t('billing.faq2Q') }}</p>
-                    <p class="text-muted-2 mt-2 text-xs leading-relaxed">{{ t('billing.faq2A') }}</p>
+                    <p class="app-text-muted mt-2 text-xs leading-relaxed">{{ t('billing.faq2A') }}</p>
                 </div>
             </div>
         </div>
@@ -451,7 +451,7 @@ function planActionLabel(plan: Plan): string {
         <!-- 历史订单记录 -->
         <div class="app-card p-6 sm:p-8">
             <h3 class="text-lg font-black">{{ t('nav.orders') }}</h3>
-            <p class="text-faint mt-0.5 text-xs">{{ t('billing.recentOrdersHint') }}</p>
+            <p class="app-text-faint mt-0.5 text-xs">{{ t('billing.recentOrdersHint') }}</p>
 
             <div class="mt-4 overflow-x-auto">
                 <table class="app-table">
@@ -468,18 +468,18 @@ function planActionLabel(plan: Plan): string {
                     </thead>
                     <tbody>
                         <tr v-for="o in orders" :key="o.id">
-                            <td class="text-muted-2 font-mono text-xs">{{ o.orderNo }}</td>
+                            <td class="app-text-muted font-mono text-xs">{{ o.orderNo }}</td>
                             <td class="font-semibold">{{ o.planCode }}</td>
-                            <td class="text-soft">{{ o.period === 'yearly' ? t('billing.yearly') : t('billing.monthly') }}</td>
+                            <td class="app-text-soft">{{ o.period === 'yearly' ? t('billing.yearly') : t('billing.monthly') }}</td>
                             <td class="font-bold">¥{{ formatYuan(o.amountCents) }}</td>
-                            <td class="text-soft">{{ o.provider === 'wechat' ? t('billing.wechatPay') : t('billing.mockPay') }}</td>
+                            <td class="app-text-soft">{{ o.provider === 'wechat' ? t('billing.wechatPay') : t('billing.mockPay') }}</td>
                             <td>
                                 <span :class="['app-badge', orderStatusTone(o.status)]">{{ t(orderStatusLabelKey(o.status)) }}</span>
                             </td>
-                            <td class="text-faint">{{ formatDate(o.createdAt) }}</td>
+                            <td class="app-text-faint">{{ formatDate(o.createdAt) }}</td>
                         </tr>
                         <tr v-if="!orders.length">
-                            <td colspan="7" class="text-faint py-8 text-center text-xs">{{ t('admin.tableEmpty') }}</td>
+                            <td colspan="7" class="app-text-faint py-8 text-center text-xs">{{ t('admin.tableEmpty') }}</td>
                         </tr>
                     </tbody>
                 </table>

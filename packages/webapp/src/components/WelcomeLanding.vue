@@ -23,7 +23,7 @@ const featureDefs = [
 
         <!-- Hero 主视觉 -->
         <section class="app-card relative overflow-hidden p-8 text-center sm:p-14">
-            <div class="bg-brand-soft-gradient pointer-events-none absolute inset-0 opacity-70" />
+            <div class="app-bg-brand-soft-gradient pointer-events-none absolute inset-0 opacity-70" />
             <div class="relative">
                 <div class="app-chip app-chip-brand mx-auto !px-4 !py-1.5 !text-xs !font-bold">
                     <span>🚀</span>
@@ -32,10 +32,10 @@ const featureDefs = [
 
                 <h1 class="mt-6 text-3xl font-black tracking-tight sm:text-5xl lg:text-6xl">
                     {{ t('welcome.heroTitleA') }}
-                    <span class="text-brand"> {{ t('welcome.heroTitleB') }} </span>
+                    <span class="app-text-brand"> {{ t('welcome.heroTitleB') }} </span>
                 </h1>
 
-                <p class="text-muted-2 mx-auto mt-4 max-w-2xl text-xs leading-relaxed sm:text-sm">
+                <p class="app-text-muted mx-auto mt-4 max-w-2xl text-xs leading-relaxed sm:text-sm">
                     {{ t('welcome.heroDesc') }}
                 </p>
 
@@ -48,22 +48,22 @@ const featureDefs = [
                 </div>
 
                 <!-- 平台关键指标 -->
-                <div class="border-line mt-12 grid grid-cols-2 gap-4 border-t pt-8 sm:grid-cols-4">
+                <div class="app-border-line mt-12 grid grid-cols-2 gap-4 border-t pt-8 sm:grid-cols-4">
                     <div>
                         <div class="text-2xl font-black">4+</div>
-                        <div class="text-faint mt-0.5 text-xs">{{ t('welcome.statModels') }}</div>
+                        <div class="app-text-faint mt-0.5 text-xs">{{ t('welcome.statModels') }}</div>
                     </div>
                     <div>
-                        <div class="text-brand text-2xl font-black">100%</div>
-                        <div class="text-faint mt-0.5 text-xs">{{ t('welcome.statRag') }}</div>
+                        <div class="app-text-brand text-2xl font-black">100%</div>
+                        <div class="app-text-faint mt-0.5 text-xs">{{ t('welcome.statRag') }}</div>
                     </div>
                     <div>
                         <div class="text-2xl font-black">&lt; 10ms</div>
-                        <div class="text-faint mt-0.5 text-xs">{{ t('welcome.statRateLimit') }}</div>
+                        <div class="app-text-faint mt-0.5 text-xs">{{ t('welcome.statRateLimit') }}</div>
                     </div>
                     <div>
-                        <div class="text-soft text-2xl font-black">Web + Native</div>
-                        <div class="text-faint mt-0.5 text-xs">{{ t('welcome.statCross') }}</div>
+                        <div class="app-text-soft text-2xl font-black">Web + Native</div>
+                        <div class="app-text-faint mt-0.5 text-xs">{{ t('welcome.statCross') }}</div>
                     </div>
                 </div>
             </div>
@@ -73,7 +73,7 @@ const featureDefs = [
         <section class="space-y-6">
             <div class="text-center">
                 <h2 class="text-2xl font-black tracking-tight">{{ t('welcome.pillarsTitle') }}</h2>
-                <p class="text-faint mt-1 text-xs">{{ t('welcome.pillarsSubtitle') }}</p>
+                <p class="app-text-faint mt-1 text-xs">{{ t('welcome.pillarsSubtitle') }}</p>
             </div>
 
             <div class="grid gap-5 sm:grid-cols-2">
@@ -83,7 +83,7 @@ const featureDefs = [
                         <span class="app-chip font-mono">{{ f.tag }}</span>
                     </div>
                     <h3 class="mt-4 text-base font-black">{{ t(f.titleKey) }}</h3>
-                    <p class="text-muted-2 mt-2 text-xs leading-relaxed">{{ t(f.descKey) }}</p>
+                    <p class="app-text-muted mt-2 text-xs leading-relaxed">{{ t(f.descKey) }}</p>
                 </div>
             </div>
         </section>

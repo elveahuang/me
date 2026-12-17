@@ -192,7 +192,7 @@ async function removeUser(userId: string) {
         </div>
         <div class="app-page-header !mb-0">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('nav.users') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('nav.users') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.usersSubtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -205,24 +205,24 @@ async function removeUser(userId: string) {
             <div class="app-stat">
                 <div>
                     <p class="app-stat-label">{{ t('admin.usersCount') }}</p>
-                    <p class="app-stat-value text-strong">{{ stats?.total ?? '-' }}</p>
-                    <p class="text-faint mt-1 text-xs">{{ t('adminForm.statTotalUsersHint') }}</p>
+                    <p class="app-stat-value app-text-strong">{{ stats?.total ?? '-' }}</p>
+                    <p class="app-text-faint mt-1 text-xs">{{ t('adminForm.statTotalUsersHint') }}</p>
                 </div>
                 <span class="app-stat-icon">👥</span>
             </div>
             <div class="app-stat">
                 <div>
                     <p class="app-stat-label">{{ t('adminForm.statAdmins') }}</p>
-                    <p class="app-stat-value text-strong">{{ stats?.adminCount ?? '-' }}</p>
-                    <p class="text-faint mt-1 text-xs">{{ t('adminForm.statAdminsHint') }}</p>
+                    <p class="app-stat-value app-text-strong">{{ stats?.adminCount ?? '-' }}</p>
+                    <p class="app-text-faint mt-1 text-xs">{{ t('adminForm.statAdminsHint') }}</p>
                 </div>
                 <span class="app-stat-icon">🛡️</span>
             </div>
             <div class="app-stat">
                 <div>
                     <p class="app-stat-label">{{ t('adminForm.statBanned') }}</p>
-                    <p class="app-stat-value text-danger">{{ stats?.bannedCount ?? '-' }}</p>
-                    <p class="text-faint mt-1 text-xs">{{ t('adminForm.statBannedHint') }}</p>
+                    <p class="app-stat-value app-text-danger">{{ stats?.bannedCount ?? '-' }}</p>
+                    <p class="app-text-faint mt-1 text-xs">{{ t('adminForm.statBannedHint') }}</p>
                 </div>
                 <span class="app-stat-icon">⛔</span>
             </div>
@@ -254,7 +254,7 @@ async function removeUser(userId: string) {
                 <button
                     v-if="q"
                     type="button"
-                    class="text-faint absolute top-1/2 right-2.5 -translate-y-1/2 text-xs hover:opacity-70"
+                    class="app-text-faint absolute top-1/2 right-2.5 -translate-y-1/2 text-xs hover:opacity-70"
                     :aria-label="t('common.clear')"
                     @click="clearFilters"
                 >
@@ -280,10 +280,10 @@ async function removeUser(userId: string) {
                         <td>
                             <div class="flex items-center gap-3">
                                 <div class="app-avatar-brand h-8 w-8 shrink-0 !rounded-full text-xs">{{ u.name?.[0]?.toUpperCase() || 'U' }}</div>
-                                <span class="text-strong font-bold">{{ u.name }}</span>
+                                <span class="app-text-strong font-bold">{{ u.name }}</span>
                             </div>
                         </td>
-                        <td class="text-soft font-medium">{{ u.email }}</td>
+                        <td class="app-text-soft font-medium">{{ u.email }}</td>
                         <td>
                             <select
                                 :value="u.role"
@@ -301,7 +301,7 @@ async function removeUser(userId: string) {
                                 {{ u.banned ? t('adminForm.userBanned') : t('adminForm.userActive') }}
                             </span>
                         </td>
-                        <td class="text-faint">{{ formatDate(u.createdAt) }}</td>
+                        <td class="app-text-faint">{{ formatDate(u.createdAt) }}</td>
                         <td>
                             <div class="app-table-actions">
                                 <button class="app-btn app-btn-outline app-btn-sm" @click="openResetPassword(u)">
@@ -320,7 +320,7 @@ async function removeUser(userId: string) {
                             <!-- 区分「加载失败」与「筛选无结果」 -->
                             <div v-if="loadError" class="app-empty">
                                 <span class="app-empty-icon">⚠️</span>
-                                <p class="app-empty-title !text-danger">{{ loadError }}</p>
+                                <p class="app-empty-title app-text-danger">{{ loadError }}</p>
                                 <button type="button" class="app-link mt-2 text-xs" @click="load()">{{ t('common.retry') }}</button>
                             </div>
                             <div v-else class="app-empty">
@@ -348,8 +348,8 @@ async function removeUser(userId: string) {
         >
             <form class="space-y-3" @submit.prevent="submitResetPassword">
                 <div class="app-panel p-3 text-xs">
-                    <p class="text-strong font-bold">{{ resetTarget?.name }}</p>
-                    <p class="text-faint mt-0.5">{{ resetTarget?.email }}</p>
+                    <p class="app-text-strong font-bold">{{ resetTarget?.name }}</p>
+                    <p class="app-text-faint mt-0.5">{{ resetTarget?.email }}</p>
                 </div>
                 <div>
                     <label class="app-label" for="admin-reset-password">{{ t('adminForm.resetNewPassword') }}</label>
@@ -377,7 +377,7 @@ async function removeUser(userId: string) {
                 </div>
                 <label class="flex items-start gap-2 text-xs">
                     <input v-model="resetForm.revokeSessions" type="checkbox" class="app-checkbox mt-0.5" />
-                    <span class="text-soft">{{ t('adminForm.revokeUserSessions') }}</span>
+                    <span class="app-text-soft">{{ t('adminForm.revokeUserSessions') }}</span>
                 </label>
 
                 <p v-if="resetError" class="app-help app-help-error">{{ resetError }}</p>
@@ -393,7 +393,7 @@ async function removeUser(userId: string) {
 
         <!-- 分页：总数与列表都由服务端返回，用户量增长后不再只看到最早的一页 -->
         <div v-if="!loading && pagination.totalPages > 1" class="flex items-center justify-between">
-            <p class="text-faint text-xs">{{ t('admin.pageOf', { page: pagination.page, total: pagination.totalPages }) }}</p>
+            <p class="app-text-faint text-xs">{{ t('admin.pageOf', { page: pagination.page, total: pagination.totalPages }) }}</p>
             <div class="flex items-center gap-2">
                 <button type="button" class="app-btn app-btn-outline app-btn-sm" :disabled="pagination.page <= 1" @click="load(pagination.page - 1)">
                     {{ t('admin.prevPage') }}

@@ -176,7 +176,7 @@ async function remove(id: string) {
     <div class="space-y-6">
         <div class="app-page-header">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('nav.plans') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('nav.plans') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.plansSubtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -261,7 +261,7 @@ async function remove(id: string) {
                         <input v-model="form.sortOrder" type="number" :aria-label="t('adminForm.planSortLabel')" class="app-input" />
                     </div>
                     <div class="flex items-center gap-2 pt-6">
-                        <label class="text-soft flex cursor-pointer items-center gap-2 text-xs font-bold">
+                        <label class="app-text-soft flex cursor-pointer items-center gap-2 text-xs font-bold">
                             <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
                             <span>{{ t('adminForm.planEnabledLabel') }}</span>
                         </label>
@@ -293,15 +293,15 @@ async function remove(id: string) {
                 </thead>
                 <tbody>
                     <tr v-for="p in plans" :key="p.id">
-                        <td class="text-strong font-mono font-bold">{{ p.code }}</td>
+                        <td class="app-text-strong font-mono font-bold">{{ p.code }}</td>
                         <td>
-                            <div class="text-strong font-bold">{{ p.name }}</div>
-                            <div class="text-faint mt-0.5 max-w-xs truncate text-xs">{{ p.description }}</div>
+                            <div class="app-text-strong font-bold">{{ p.name }}</div>
+                            <div class="app-text-faint mt-0.5 max-w-xs truncate text-xs">{{ p.description }}</div>
                         </td>
-                        <td class="text-soft font-semibold">{{ p.chatQuotaPerDay ?? t('adminForm.planQuotaUnlimited') }}</td>
-                        <td class="text-strong font-black tabular-nums">¥{{ formatYuan(p.monthlyPriceCents) }}</td>
-                        <td class="text-soft tabular-nums">{{ p.yearlyPriceCents !== null ? `¥${formatYuan(p.yearlyPriceCents)}` : '—' }}</td>
-                        <td class="text-faint">{{ p.sortOrder }}</td>
+                        <td class="app-text-soft font-semibold">{{ p.chatQuotaPerDay ?? t('adminForm.planQuotaUnlimited') }}</td>
+                        <td class="app-text-strong font-black tabular-nums">¥{{ formatYuan(p.monthlyPriceCents) }}</td>
+                        <td class="app-text-soft tabular-nums">{{ p.yearlyPriceCents !== null ? `¥${formatYuan(p.yearlyPriceCents)}` : '—' }}</td>
+                        <td class="app-text-faint">{{ p.sortOrder }}</td>
                         <td>
                             <span :class="p.enabled ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
                                 {{ p.enabled ? t('common.enabled') : t('common.disabled') }}

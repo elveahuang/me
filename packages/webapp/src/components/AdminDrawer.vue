@@ -37,22 +37,22 @@ useDrawerFocus(
         <Transition name="admin-drawer" :duration="{ enter: 280, leave: 280 }">
             <div v-if="open" class="fixed inset-0 z-50 flex justify-end">
                 <!-- 遮罩：点击关闭 -->
-                <div class="bg-overlay absolute inset-0 backdrop-blur-xs" @click="emit('close')"></div>
+                <div class="app-bg-overlay absolute inset-0 backdrop-blur-xs" @click="emit('close')"></div>
 
                 <!-- 右侧滑出面板 -->
                 <div
                     ref="panelRef"
-                    class="drawer-panel border-line bg-surface relative flex h-full w-full flex-col border-l shadow-2xl"
+                    class="drawer-panel app-border-line app-bg-surface relative flex h-full w-full flex-col border-l shadow-2xl"
                     :class="widthClass"
                     role="dialog"
                     aria-modal="true"
                     :aria-label="title || undefined"
                 >
-                    <div class="border-line flex shrink-0 items-center justify-between border-b px-6 py-4">
-                        <h2 class="text-strong text-base font-bold">{{ title }}</h2>
+                    <div class="app-border-line flex shrink-0 items-center justify-between border-b px-6 py-4">
+                        <h2 class="app-text-strong text-base font-bold">{{ title }}</h2>
                         <button
                             type="button"
-                            class="text-faint text-hover-strong hover:bg-surface-3 flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
+                            class="app-text-faint app-hover-text-strong app-hover-bg-surface-3 flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
                             :title="t('common.close')"
                             :aria-label="t('common.close')"
                             @click="emit('close')"
@@ -65,7 +65,7 @@ useDrawerFocus(
                         <slot />
                     </div>
 
-                    <div v-if="$slots.footer" class="border-line flex shrink-0 items-center justify-end gap-2 border-t px-6 py-4">
+                    <div v-if="$slots.footer" class="app-border-line flex shrink-0 items-center justify-end gap-2 border-t px-6 py-4">
                         <slot name="footer" />
                     </div>
                 </div>

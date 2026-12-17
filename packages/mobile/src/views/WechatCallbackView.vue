@@ -62,7 +62,7 @@ onMounted(() => {
             <div class="flex h-full flex-col items-center justify-center p-8 text-center">
                 <template v-if="syncing">
                     <ion-spinner name="crescent" class="mb-4" />
-                    <p class="text-soft text-sm font-medium">{{ t('auth.wechatSyncing') }}</p>
+                    <p class="app-text-soft text-sm font-medium">{{ t('auth.wechatSyncing') }}</p>
                 </template>
                 <template v-else-if="errorMessage">
                     <div class="app-alert app-alert-danger max-w-xs">

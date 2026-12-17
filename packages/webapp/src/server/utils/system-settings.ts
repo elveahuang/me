@@ -51,7 +51,7 @@ export function readSystemSettings(): Promise<SystemSettings> {
         });
 }
 
-/** upsert 单行设置；新建行时缺省列沿用内建默认（与 theme.css 的默认紫色主题一致），已有行沿用当前值 */
+/** upsert 单行设置；新建行时缺省列沿用内建默认（与 core.css 的默认紫色主题一致），已有行沿用当前值 */
 export async function writeSystemSettings(patch: Partial<SystemSettings>): Promise<SystemSettings> {
     await db
         .insert(systemSettings)

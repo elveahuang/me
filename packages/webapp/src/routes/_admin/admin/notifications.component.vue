@@ -226,7 +226,7 @@ function readPercent(row: AdminNotificationRow): number {
     <div class="space-y-6">
         <div class="app-page-header !mb-0">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('nav.notifications') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('nav.notifications') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.adminNotifSubtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -279,11 +279,11 @@ function readPercent(row: AdminNotificationRow): number {
                 <!-- 受众选择 -->
                 <div class="app-panel p-3">
                     <div class="flex items-center gap-3">
-                        <label class="text-soft flex items-center gap-2 text-sm">
+                        <label class="app-text-soft flex items-center gap-2 text-sm">
                             <input v-model="form.audience" type="radio" value="all" class="app-checkbox" />
                             <span>{{ t('notifications.sendToAll') }}</span>
                         </label>
-                        <label class="text-soft flex items-center gap-2 text-sm">
+                        <label class="app-text-soft flex items-center gap-2 text-sm">
                             <input v-model="form.audience" type="radio" value="users" class="app-checkbox" />
                             <span>{{ t('notifications.sendToUsers') }}</span>
                         </label>
@@ -300,25 +300,25 @@ function readPercent(row: AdminNotificationRow): number {
                         <div v-if="selectedUsers.length" class="flex flex-wrap gap-2">
                             <span v-for="user in selectedUsers" :key="user.id" class="app-chip app-chip-brand">
                                 <span>{{ user.name }}（{{ user.email }}）</span>
-                                <button type="button" class="text-hover-strong" :aria-label="t('common.delete')" @click="removeUser(user.id)">✕</button>
+                                <button type="button" class="app-hover-text-strong" :aria-label="t('common.delete')" @click="removeUser(user.id)">✕</button>
                             </span>
                         </div>
 
-                        <div class="border-line bg-surface max-h-52 overflow-y-auto rounded-lg border">
+                        <div class="app-border-line app-bg-surface max-h-52 overflow-y-auto rounded-lg border">
                             <button
                                 v-for="user in userOptions"
                                 :key="user.id"
                                 type="button"
-                                class="border-line hover:bg-surface-3 flex w-full items-center justify-between border-b px-3 py-2 text-left text-xs"
+                                class="app-border-line app-hover-bg-surface-3 flex w-full items-center justify-between border-b px-3 py-2 text-left text-xs"
                                 @click="addUser(user)"
                             >
                                 <span>
-                                    <b class="text-strong">{{ user.name }}</b>
-                                    <span class="text-faint ml-2">{{ user.email }}</span>
+                                    <b class="app-text-strong">{{ user.name }}</b>
+                                    <span class="app-text-faint ml-2">{{ user.email }}</span>
                                 </span>
-                                <span class="text-faint text-xxs">{{ user.role }}</span>
+                                <span class="app-text-faint app-text-xxs">{{ user.role }}</span>
                             </button>
-                            <p v-if="!userOptions.length" class="text-faint px-3 py-4 text-center text-xs">
+                            <p v-if="!userOptions.length" class="app-text-faint px-3 py-4 text-center text-xs">
                                 {{ searchingUsers ? t('common.loading') : t('admin.noData') }}
                             </p>
                         </div>
@@ -336,13 +336,13 @@ function readPercent(row: AdminNotificationRow): number {
         <!-- 历史记录 -->
         <div class="app-card p-6">
             <div class="mb-4 flex flex-wrap items-center gap-3">
-                <h2 class="text-strong text-sm font-bold">{{ t('adminForm.pushHistory') }}</h2>
+                <h2 class="app-text-strong text-sm font-bold">{{ t('adminForm.pushHistory') }}</h2>
                 <select v-model="filterAudience" :aria-label="t('adminForm.selectAudience')" class="app-input !w-auto !py-1.5 !text-xs">
                     <option value="all">{{ t('common.all') }}</option>
                     <option value="broadcast">{{ t('notifications.sendToAll') }}</option>
                     <option value="targeted">{{ t('notifications.sendToUsers') }}</option>
                 </select>
-                <span class="text-faint text-xs">{{ t('common.total') }} {{ total }}</span>
+                <span class="app-text-faint text-xs">{{ t('common.total') }} {{ total }}</span>
             </div>
 
             <div v-if="loading" class="space-y-2">
@@ -364,25 +364,25 @@ function readPercent(row: AdminNotificationRow): number {
                     <tbody>
                         <tr v-for="row in items" :key="row.id">
                             <td class="app-table-cell-wrap">
-                                <p class="text-strong font-medium">{{ row.title }}</p>
-                                <p class="text-faint text-xs">{{ row.content }}</p>
+                                <p class="app-text-strong font-medium">{{ row.title }}</p>
+                                <p class="app-text-faint text-xs">{{ row.content }}</p>
                             </td>
                             <td>
                                 <span class="app-chip">{{ typeLabel(row.type) }}</span>
                             </td>
-                            <td class="text-muted-2 text-xs">
+                            <td class="app-text-muted text-xs">
                                 {{ row.audience === 'all' ? t('notifications.sendToAll') : `${row.targetCount} ${t('notifications.peopleUnit')}` }}
                             </td>
                             <td>
                                 <div class="flex items-center gap-2">
-                                    <div class="bg-surface-3 h-1.5 w-16 overflow-hidden rounded-full">
-                                        <div class="bg-brand h-full rounded-full" :style="{ width: `${readPercent(row)}%` }" />
+                                    <div class="app-bg-surface-3 h-1.5 w-16 overflow-hidden rounded-full">
+                                        <div class="app-bg-brand h-full rounded-full" :style="{ width: `${readPercent(row)}%` }" />
                                     </div>
-                                    <span class="text-muted-2 text-xs">{{ readRate(row) }}</span>
-                                    <span class="text-faint text-xxs tabular-nums">{{ readPercent(row) }}%</span>
+                                    <span class="app-text-muted text-xs">{{ readRate(row) }}</span>
+                                    <span class="app-text-faint app-text-xxs tabular-nums">{{ readPercent(row) }}%</span>
                                 </div>
                             </td>
-                            <td class="text-faint text-xs">{{ formatDate(row.createdAt) }}</td>
+                            <td class="app-text-faint text-xs">{{ formatDate(row.createdAt) }}</td>
                             <td>
                                 <div class="app-table-actions">
                                     <button class="app-btn app-btn-danger app-btn-sm" @click="remove(row)">{{ t('common.delete') }}</button>
@@ -404,7 +404,7 @@ function readPercent(row: AdminNotificationRow): number {
 
             <div v-if="totalPages > 1" class="mt-4 flex items-center justify-end gap-2 text-xs">
                 <button class="app-btn app-btn-outline app-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">{{ t('admin.prevPage') }}</button>
-                <span class="text-muted-2 tabular-nums">{{ page }} / {{ totalPages }}</span>
+                <span class="app-text-muted tabular-nums">{{ page }} / {{ totalPages }}</span>
                 <button class="app-btn app-btn-outline app-btn-sm" :disabled="page >= totalPages" @click="goPage(page + 1)">{{ t('admin.nextPage') }}</button>
             </div>
         </div>

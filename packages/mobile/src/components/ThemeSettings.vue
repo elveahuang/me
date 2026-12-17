@@ -16,7 +16,7 @@ const presetText = (item: PresetItem) => localePresetText(item, locale.value);
         <div class="app-panel flex items-center justify-between p-3.5">
             <div>
                 <p class="text-xs font-bold">{{ t('profile.appearanceMode') }}</p>
-                <p class="text-faint mt-0.5 text-[11px]">{{ t('profile.appearanceModeHint') }}</p>
+                <p class="app-text-faint mt-0.5 text-[11px]">{{ t('profile.appearanceModeHint') }}</p>
             </div>
             <div class="flex items-center gap-1">
                 <button
@@ -24,7 +24,7 @@ const presetText = (item: PresetItem) => localePresetText(item, locale.value);
                     :key="option.value"
                     type="button"
                     class="rounded-lg px-2.5 py-1.5 text-sm transition-colors"
-                    :class="mode === option.value ? 'bg-brand' : 'text-muted-2'"
+                    :class="mode === option.value ? 'app-bg-brand' : 'app-text-muted'"
                     :title="presetText(option)"
                     :aria-label="presetText(option)"
                     @click="setMode(option.value)"
@@ -38,7 +38,7 @@ const presetText = (item: PresetItem) => localePresetText(item, locale.value);
         <div class="app-panel flex items-center justify-between p-3.5">
             <div>
                 <p class="text-xs font-bold">{{ t('profile.brandColor') }}</p>
-                <p class="text-faint mt-0.5 text-[11px]">{{ t('profile.brandColorHint') }}</p>
+                <p class="app-text-faint mt-0.5 text-[11px]">{{ t('profile.brandColorHint') }}</p>
             </div>
             <div class="flex items-center gap-2">
                 <button

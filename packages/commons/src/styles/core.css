@@ -1,0 +1,724 @@
+/* ==========================================================================
+ * 共享核心样式（唯一共享样式来源）：
+ * 1. --app-* 设计令牌：浅/深色 + 品牌色切换
+ * 2. 基础元素排版、焦点环、选区、滚动条
+ * 3. 所有自定义语义类统一 app- 前缀，不扩展 Tailwind 工具类
+ * ========================================================================== */
+
+:root {
+    color: var(--app-text-color);
+    color-scheme: light;
+
+    /* 基础色板与状态色：紫色取自对话首页，其他主题色按相近明度/彩度校准 */
+    --app-white: #ffffff;
+    --app-black: #1e1a2b;
+    --app-gray-color: #4b5563;
+    --app-gray-color-rgb: 75, 85, 99;
+    --app-red-color: #b91c1c;
+    --app-red-color-rgb: 185, 28, 28;
+    --app-yellow-color: #b45309;
+    --app-yellow-color-rgb: 180, 83, 9;
+    --app-green-color: #047857;
+    --app-green-color-rgb: 4, 120, 87;
+    --app-blue-color: #1d4ed8;
+    --app-blue-color-rgb: 29, 78, 216;
+    --app-purple-color: #6d28d9;
+    --app-purple-color-rgb: 109, 40, 217;
+    --app-success-color: #10b981;
+    --app-warning-color: #f59e0b;
+    --app-error-color: #ef4444;
+    --app-info-color: #3b82f6;
+
+    --app-primary-color: var(--app-purple-color);
+    --app-primary-color-rgb: var(--app-purple-color-rgb);
+    --app-primary-color-on: var(--app-white);
+
+    /* 表面阶梯 -- 内容底/卡片 -> 次级外壳，最浅 -> 抬升填充 -> 悬停/强抬升，最深 */
+    --app-surface: #ffffff;
+    --app-surface-fill-lighter: #f3efff;
+    --app-surface-fill-light: #faf8ff;
+    --app-surface-fill: #efe9ff;
+
+    /* 文本：标题 -> 正文 -> 浅一级 -> 次要 -> 占位 */
+    --app-text-color: #2c2945;
+    --app-text-color-body: #3b3752;
+    --app-text-color-soft: #5d5876;
+    --app-text-color-muted: #77738e;
+    --app-text-color-secondary: #8b87a0;
+    --app-text-color-placeholder: #a5a1b5;
+
+    /* 描边 */
+    --app-border-color-faint: #efedf7;
+    --app-border-color-subtle: #e8e4f5;
+    --app-border-color-muted: #dedaf0;
+    --app-border-color-strong: #d9d4ec;
+
+    /* 布局背景色 */
+    --app-page-bg-color: #f4f3fa;
+    --app-card-bg-color: var(--app-surface-fill-light);
+    --app-highlight-bg-color: var(--app-surface-fill-lighter);
+    --app-header-bg-color: var(--app-surface);
+    --app-aside-bg-color: var(--app-surface);
+    --app-overlay-color: color-mix(in oklab, var(--app-black) 45%, transparent);
+
+    /* 状态柔和底与阴影阶梯 */
+    --app-warning-color-soft: color-mix(in srgb, var(--app-warning-color) 10%, var(--app-white));
+    --app-error-color-soft: color-mix(in srgb, var(--app-error-color) 10%, var(--app-white));
+    --app-shadow-sm: 0 2px 12px rgba(15, 23, 42, 0.035), 0 1px 3px rgba(15, 23, 42, 0.025);
+    --app-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
+
+    /* 字体：显式中文回退，避免中英文混排字重不一致 */
+    --app-font-sans:
+        ui-sans-serif, system-ui, -apple-system, 'Segoe UI', roboto, 'Helvetica Neue', arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+        'Noto Sans SC', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    --app-font-mono: ui-monospace, sfmono-regular, menlo, monaco, consolas, 'Liberation Mono', 'Courier New', monospace;
+
+    /* 字号：页面/组件样式必须引用以下令牌，项目禁止随意定义字号 */
+    --app-font-size-xxs: 0.625rem;
+    --app-font-size-xs: 0.75rem;
+    --app-font-size-sm: 0.875rem;
+    --app-font-size-base: 1rem;
+    --app-font-size-lg: 1.125rem;
+    --app-font-size-xl: 1.25rem;
+    --app-font-size-xxl: 1.5rem;
+    --app-font-size-3xl: calc(var(--app-font-size-xxl) * 1.25);
+    --app-font-size-4xl: calc(var(--app-font-size-xxl) * 1.5);
+    --app-font-size-5xl: calc(var(--app-font-size-xxl) * 2);
+    --app-font-size-6xl: calc(var(--app-font-size-xxl) * 2.5);
+
+    /* 行高 */
+    --app-line-height-base: 1.25;
+    --app-line-height-display: 1.25;
+    --app-line-height-title: 1.5;
+    --app-line-height-meta: 1.5;
+    --app-line-height-body: 1.5;
+    --app-line-height-prose: 1.75;
+
+    /* 间隔 */
+    --app-space-xxs: 4px;
+    --app-space-xs: 8px;
+    --app-space-sm: 12px;
+    --app-space-md: 16px;
+    --app-space-lg: 20px;
+    --app-space-xl: 24px;
+    --app-space-xxl: 32px;
+
+    /* 圆角 */
+    --app-radius-xs: 4px;
+    --app-radius-sm: 8px;
+    --app-radius-md: 12px;
+    --app-radius-lg: 16px;
+    --app-radius-pill: 999px;
+}
+
+html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* 深色主题 */
+html.dark {
+    color-scheme: dark;
+
+    --app-page-bg-color: #121020;
+    --app-surface: #1c1928;
+    --app-surface-fill-lighter: #2a253b;
+    --app-surface-fill-light: #221e30;
+    --app-surface-fill: #322b46;
+
+    --app-text-color: #eceaf5;
+    --app-text-color-body: #cfcbe0;
+    --app-text-color-soft: #d9d4e6;
+    --app-text-color-muted: #a8a2bd;
+    --app-text-color-secondary: #b8b2cc;
+    --app-text-color-placeholder: #8f88a8;
+
+    --app-border-color-faint: #2b263a;
+    --app-border-color-subtle: #332c47;
+    --app-border-color-muted: #433a58;
+    --app-border-color-strong: #564b70;
+
+    --app-warning-color-soft: color-mix(in srgb, var(--app-warning-color) 12%, var(--app-black));
+    --app-error-color-soft: color-mix(in srgb, var(--app-error-color) 12%, var(--app-black));
+    --app-overlay-color: color-mix(in oklab, var(--app-black) 66%, transparent);
+    --app-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.22);
+    --app-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+body {
+    --app-primary-color-soft: color-mix(in srgb, var(--app-primary-color) 10%, var(--app-surface));
+    --app-primary-color-soft-light: color-mix(in srgb, var(--app-primary-color) 4%, var(--app-surface));
+    --app-primary-color-border: color-mix(in srgb, var(--app-primary-color) 22%, var(--app-surface));
+    --app-primary-color-text: color-mix(in srgb, var(--app-primary-color) 84%, #000000);
+    --app-primary-color-deep: color-mix(in srgb, var(--app-primary-color) 70%, #000000);
+    --app-warning-color-text: color-mix(in srgb, var(--app-warning-color) 62%, #000000);
+    --app-primary-bg-color: color-mix(in oklch, var(--app-primary-color) 28%, #161a30);
+    --app-primary-bg-mid-color: color-mix(in oklch, var(--app-primary-color) 58%, #26294b);
+    --app-primary-bg-end-color: color-mix(in oklch, var(--app-primary-color) 72%, #6873b8);
+}
+
+html.dark body {
+    --app-primary-color-text: color-mix(in srgb, var(--app-primary-color) 65%, #ffffff);
+    --app-primary-color-deep: color-mix(in srgb, var(--app-primary-color) 58%, #ffffff);
+    --app-warning-color-text: color-mix(in srgb, var(--app-warning-color) 88%, #ffffff);
+    --app-primary-bg-color: color-mix(in oklch, var(--app-primary-color) 22%, #101322);
+    --app-primary-bg-mid-color: color-mix(in oklch, var(--app-primary-color) 48%, #1d2038);
+    --app-primary-bg-end-color: color-mix(in oklch, var(--app-primary-color) 66%, #454d82);
+}
+
+body.app-theme-gray {
+    --app-primary-color: var(--app-gray-color);
+    --app-primary-color-rgb: var(--app-gray-color-rgb);
+}
+
+body.app-theme-red {
+    --app-primary-color: var(--app-red-color);
+    --app-primary-color-rgb: var(--app-red-color-rgb);
+}
+
+body.app-theme-yellow {
+    --app-primary-color: var(--app-yellow-color);
+    --app-primary-color-rgb: var(--app-yellow-color-rgb);
+}
+
+body.app-theme-green {
+    --app-primary-color: var(--app-green-color);
+    --app-primary-color-rgb: var(--app-green-color-rgb);
+}
+
+body.app-theme-blue {
+    --app-primary-color: var(--app-blue-color);
+    --app-primary-color-rgb: var(--app-blue-color-rgb);
+}
+
+body.app-theme-purple {
+    --app-primary-color: var(--app-purple-color);
+    --app-primary-color-rgb: var(--app-purple-color-rgb);
+    --app-primary-bg-color: #1e1a5b;
+    --app-primary-bg-mid-color: #3a288f;
+    --app-primary-bg-end-color: #5c3fd4;
+}
+
+html.dark body.app-theme-purple {
+    --app-primary-color: #7c3aed;
+    --app-primary-color-rgb: 124, 58, 237;
+    --app-primary-color-on: #ffffff;
+}
+
+/* --------------------------------------------------------------------------------------------------------------------- */
+/* 基础元素样式 */
+/* --------------------------------------------------------------------------------------------------------------------- */
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        font-family: var(--app-font-sans);
+        line-height: var(--app-line-height-body);
+        color: var(--app-text-color-body);
+        background-color: var(--app-page-bg-color);
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--app-primary-color);
+        outline-offset: 2px;
+    }
+
+    ::selection {
+        background-color: color-mix(in oklab, var(--app-primary-color) 28%, transparent);
+    }
+
+    * {
+        scrollbar-color: color-mix(in oklab, var(--app-text-color-placeholder) 45%, transparent) transparent;
+        scrollbar-width: thin;
+    }
+
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background-color: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background-color: color-mix(in oklab, var(--app-text-color-placeholder) 45%, transparent);
+        border-radius: var(--app-radius-pill);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background-color: color-mix(in oklab, var(--app-text-color-placeholder) 65%, transparent);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
+
+/* --------------------------------------------------------------------------------------------------------------------- */
+/* 语义类（全部 app- 前缀，替代对 Tailwind 工具类的扩展） */
+/* --------------------------------------------------------------------------------------------------------------------- */
+
+@layer components {
+    /* 背景与前景配对类 */
+    .app-bg-page {
+        background-color: var(--app-page-bg-color);
+    }
+
+    .app-bg-surface {
+        background-color: var(--app-surface);
+    }
+
+    .app-bg-surface-2 {
+        background-color: var(--app-surface-fill-light);
+    }
+
+    .app-bg-surface-3 {
+        background-color: var(--app-surface-fill);
+    }
+
+    .app-bg-card {
+        background-color: var(--app-card-bg-color);
+    }
+
+    .app-bg-overlay {
+        background-color: var(--app-overlay-color);
+    }
+
+    .app-bg-line {
+        background-color: var(--app-border-color-subtle);
+    }
+
+    .app-bg-brand {
+        color: var(--app-primary-color-on);
+        background-color: var(--app-primary-color);
+    }
+
+    .app-bg-brand-soft {
+        color: var(--app-primary-color-text);
+        background-color: var(--app-primary-color-soft);
+    }
+
+    .app-bg-brand-gradient {
+        color: var(--app-primary-color-on);
+        background-image: linear-gradient(135deg, var(--app-primary-bg-color) 0%, var(--app-primary-bg-mid-color) 52%, var(--app-primary-bg-end-color) 100%);
+    }
+
+    .app-bg-brand-soft-gradient {
+        background-image: linear-gradient(
+            135deg,
+            color-mix(in oklab, var(--app-primary-color) 12%, transparent),
+            color-mix(in oklab, var(--app-primary-color) 22%, transparent)
+        );
+    }
+
+    .app-bg-warning {
+        background-color: var(--app-warning-color);
+    }
+
+    .app-bg-danger {
+        background-color: var(--app-error-color);
+    }
+
+    .app-bg-success {
+        background-color: var(--app-success-color);
+    }
+
+    /* 文字颜色 */
+    .app-text-strong {
+        color: var(--app-text-color);
+    }
+
+    .app-text-body {
+        color: var(--app-text-color-body);
+    }
+
+    .app-text-soft {
+        color: var(--app-text-color-soft);
+    }
+
+    .app-text-muted {
+        color: var(--app-text-color-muted);
+    }
+
+    .app-text-faint {
+        color: var(--app-text-color-secondary);
+    }
+
+    .app-text-placeholder {
+        color: var(--app-text-color-placeholder);
+    }
+
+    .app-text-brand {
+        color: var(--app-primary-color);
+    }
+
+    .app-text-brand-text {
+        color: var(--app-primary-color-text);
+    }
+
+    .app-text-on-brand {
+        color: var(--app-primary-color-on);
+    }
+
+    .app-text-danger {
+        color: var(--app-error-color);
+    }
+
+    .app-text-success {
+        color: var(--app-success-color);
+    }
+
+    .app-text-warning {
+        color: var(--app-warning-color);
+    }
+
+    .app-text-info {
+        color: var(--app-info-color);
+    }
+
+    .app-text-xxs {
+        font-size: var(--app-font-size-xxs);
+        line-height: var(--app-line-height-meta);
+    }
+
+    /* 描边 / 分隔线 */
+    .app-border-line {
+        border-color: var(--app-border-color-subtle);
+    }
+
+    .app-border-line-strong {
+        border-color: var(--app-border-color-strong);
+    }
+
+    .app-border-brand {
+        border-color: var(--app-primary-color);
+    }
+
+    .app-border-brand-soft {
+        border-color: var(--app-primary-color-border);
+    }
+
+    .app-divide-line > * + * {
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    /* 品牌底上的覆盖层与焦点环 */
+    .app-on-brand-tile {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 15%, transparent);
+    }
+
+    .app-on-brand-line {
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 22%, transparent);
+    }
+
+    .app-ring-brand {
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--app-primary-color) 28%, transparent);
+    }
+
+    .app-open-bg-surface-3[open] {
+        background-color: var(--app-surface-fill);
+    }
+
+    /* 交互态 */
+    .app-hover-bg-surface-2:hover {
+        background-color: var(--app-surface-fill-light);
+    }
+
+    .app-hover-bg-surface-3:hover {
+        background-color: var(--app-surface-fill);
+    }
+
+    .app-hover-bg-brand-strong:hover {
+        background-color: var(--app-primary-color-deep);
+    }
+
+    .app-hover-border-brand:hover {
+        border-color: var(--app-primary-color);
+    }
+
+    .app-hover-text-strong:hover,
+    .group:hover .app-group-hover-strong {
+        color: var(--app-text-color);
+    }
+
+    .app-hover-text-soft:hover {
+        color: var(--app-text-color-soft);
+    }
+
+    .app-hover-text-muted:hover {
+        color: var(--app-text-color-muted);
+    }
+
+    .app-hover-text-brand:hover,
+    .group:hover .app-group-hover-brand {
+        color: var(--app-primary-color);
+    }
+
+    .app-hover-text-danger:hover {
+        color: var(--app-error-color);
+    }
+
+    .app-active-bg-surface-3:active {
+        background-color: var(--app-surface-fill);
+    }
+
+    /* 安全区与滚动条 */
+    .app-safe-top {
+        padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .app-safe-bottom {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .app-no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .app-hover-reveal {
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.16s ease;
+    }
+
+    .app-hover-reveal:hover,
+    .app-hover-reveal:focus,
+    .app-hover-reveal:focus-within,
+    .group:hover .app-hover-reveal,
+    .group:focus-within .app-hover-reveal {
+        pointer-events: auto;
+        opacity: 1;
+    }
+
+    /* 聊天气泡 */
+    .app-bubble-user {
+        color: var(--app-primary-color-on);
+        background-color: var(--app-primary-color);
+        border-radius: 1.1rem 1.1rem 0.35rem 1.1rem;
+    }
+
+    .app-bubble-assistant {
+        color: var(--app-text-color);
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: 1.1rem 1.1rem 1.1rem 0.35rem;
+        box-shadow: var(--app-shadow-sm);
+    }
+
+    /* Markdown 渲染（两端 Comark 共用） */
+    .app-markdown {
+        font-size: var(--app-font-size-sm);
+        line-height: var(--app-line-height-prose);
+        word-break: break-word;
+        overflow-wrap: break-word;
+    }
+
+    .app-markdown > *:first-child {
+        margin-top: 0;
+    }
+
+    .app-markdown > *:last-child {
+        margin-bottom: 0;
+    }
+
+    .app-markdown p {
+        margin: 0.6em 0;
+    }
+
+    .app-markdown h1,
+    .app-markdown h2,
+    .app-markdown h3,
+    .app-markdown h4,
+    .app-markdown h5,
+    .app-markdown h6 {
+        margin: 1.15em 0 0.5em;
+        font-weight: 800;
+        line-height: var(--app-line-height-title);
+    }
+
+    .app-markdown h1 {
+        font-size: var(--app-font-size-xl);
+    }
+
+    .app-markdown h2 {
+        font-size: var(--app-font-size-lg);
+    }
+
+    .app-markdown h3 {
+        font-size: var(--app-font-size-base);
+    }
+
+    .app-markdown h4,
+    .app-markdown h5,
+    .app-markdown h6 {
+        font-size: var(--app-font-size-sm);
+    }
+
+    .app-markdown ul,
+    .app-markdown ol {
+        padding-left: 1.5em;
+        margin: 0.6em 0;
+    }
+
+    .app-markdown ul {
+        list-style: disc;
+    }
+
+    .app-markdown ul ul {
+        list-style: circle;
+    }
+
+    .app-markdown ol {
+        list-style: decimal;
+    }
+
+    .app-markdown li {
+        margin: 0.2em 0;
+    }
+
+    .app-markdown li > ul,
+    .app-markdown li > ol {
+        margin: 0.2em 0;
+    }
+
+    .app-markdown a {
+        font-weight: 600;
+        color: var(--app-primary-color-text);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    .app-markdown strong {
+        font-weight: 700;
+    }
+
+    .app-markdown em {
+        font-style: italic;
+    }
+
+    .app-markdown del {
+        opacity: 0.65;
+    }
+
+    .app-markdown code {
+        padding: 1px var(--app-space-xxs);
+        font-family: var(--app-font-mono);
+        font-size: var(--app-font-size-xs);
+        background-color: var(--app-surface-fill-lighter);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-xs);
+    }
+
+    .app-markdown pre {
+        padding: var(--app-space-sm) var(--app-space-md);
+        margin: 0.8em 0;
+        overflow-x: auto;
+        background-color: var(--app-surface-fill-lighter);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-md);
+    }
+
+    .app-markdown pre code {
+        padding: 0;
+        font-size: var(--app-font-size-xs);
+        line-height: var(--app-line-height-prose);
+        background-color: transparent;
+        border: 0;
+    }
+
+    .app-markdown blockquote {
+        padding: 2px 0 2px var(--app-space-sm);
+        margin: 0.8em 0;
+        color: var(--app-text-color-muted);
+        border-left: 3px solid var(--app-primary-color-border);
+    }
+
+    .app-markdown hr {
+        margin: 1.2em 0;
+        border: 0;
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    .app-markdown img {
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--app-radius-md);
+    }
+
+    .app-markdown table {
+        display: block;
+        width: max-content;
+        max-width: 100%;
+        margin: 0.8em 0;
+        overflow-x: auto;
+        font-size: var(--app-font-size-xs);
+        border-collapse: collapse;
+    }
+
+    .app-markdown th,
+    .app-markdown td {
+        padding: var(--app-space-xxs) var(--app-space-xs);
+        text-align: left;
+        border: 1px solid var(--app-border-color-subtle);
+    }
+
+    .app-markdown th {
+        font-weight: 700;
+        background-color: var(--app-surface-fill-lighter);
+    }
+
+    .app-markdown input[type='checkbox'] {
+        margin-right: var(--app-space-xxs);
+        accent-color: var(--app-primary-color);
+    }
+
+    .app-bubble-user .app-markdown,
+    .app-bubble-user .app-markdown code,
+    .app-bubble-user .app-markdown blockquote,
+    .app-bubble-user .app-markdown a {
+        color: inherit;
+    }
+
+    .app-bubble-user .app-markdown code {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 18%, transparent);
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    }
+
+    .app-bubble-user .app-markdown pre {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 26%, transparent);
+    }
+
+    .app-bubble-user .app-markdown blockquote {
+        border-left-color: color-mix(in oklab, var(--app-primary-color-on) 45%, transparent);
+    }
+
+    .app-bubble-user .app-markdown th,
+    .app-bubble-user .app-markdown td {
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    }
+
+    .app-bubble-user .app-markdown th {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+    }
+}

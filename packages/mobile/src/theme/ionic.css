@@ -1,11 +1,9 @@
 /* Core CSS required for Ionic components to work properly */
 @import '@ionic/vue/css/core.css';
-
 /* Basic CSS for apps built with Ionic */
 @import '@ionic/vue/css/normalize.css';
 @import '@ionic/vue/css/structure.css';
 @import '@ionic/vue/css/typography.css';
-
 /* Optional CSS utils that can be commented out */
 @import '@ionic/vue/css/display.css';
 @import '@ionic/vue/css/flex-utils.css';
@@ -13,6 +11,57 @@
 @import '@ionic/vue/css/padding.css';
 @import '@ionic/vue/css/text-alignment.css';
 @import '@ionic/vue/css/text-transformation.css';
-
-/* Ionic 深色主题（class 策略，由 useTheme 切换 ion-palette-dark） */
+/* Ionic Dark */
 @import '@ionic/vue/css/palettes/dark.class.css';
+
+/* ==========================================================================
+ * Ionic 适配层：只把 Ionic 组件变量桥接到共享 --app-* 令牌，
+ * 不在本层重复定义颜色 / 字号 / 圆角 / 阴影。
+ * ========================================================================== */
+
+ion-content {
+    --background: var(--app-page-bg-color);
+    --color: var(--app-text-color-body);
+}
+
+ion-toolbar {
+    --background: var(--app-header-bg-color);
+    --color: var(--app-text-color);
+    --border-color: var(--app-border-color-subtle);
+}
+
+ion-tab-bar {
+    --background: var(--app-surface);
+    --color: var(--app-text-color-muted);
+    --color-selected: var(--app-primary-color);
+    --border: 1px solid var(--app-border-color-subtle);
+}
+
+ion-item,
+ion-input,
+ion-textarea,
+ion-select {
+    --background: var(--app-surface);
+    --color: var(--app-text-color);
+    --border-color: var(--app-border-color-subtle);
+    --placeholder-color: var(--app-text-color-placeholder);
+    --highlight-color-focused: var(--app-primary-color);
+}
+
+ion-searchbar {
+    --background: var(--app-surface-fill);
+    --color: var(--app-text-color);
+    --placeholder-color: var(--app-text-color-placeholder);
+    --icon-color: var(--app-text-color-muted);
+    --clear-button-color: var(--app-text-color-muted);
+    --border-radius: var(--app-radius-md);
+}
+
+ion-modal {
+    --background: var(--app-surface);
+    --color: var(--app-text-color);
+}
+
+ion-spinner {
+    color: var(--app-primary-color);
+}

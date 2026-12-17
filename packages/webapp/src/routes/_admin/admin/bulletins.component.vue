@@ -150,7 +150,7 @@ function levelLabel(value: string) {
     <div class="space-y-6">
         <div class="app-page-header !mb-0">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('nav.bulletins') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('nav.bulletins') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.bulletinSubtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -199,19 +199,19 @@ function levelLabel(value: string) {
                     <option v-for="l in BULLETIN_LEVELS" :key="l.value" :value="l.value">{{ l.label }}</option>
                 </select>
                 <div class="flex items-center gap-2">
-                    <span class="text-muted-2 shrink-0 text-xs">{{ t('adminForm.bulletinSortLabel') }}</span>
+                    <span class="app-text-muted shrink-0 text-xs">{{ t('adminForm.bulletinSortLabel') }}</span>
                     <input v-model.number="form.sortOrder" type="number" :aria-label="t('adminForm.bulletinSortLabel')" class="app-input !w-20" />
                 </div>
-                <label class="text-soft flex items-center gap-2 text-sm">
+                <label class="app-text-soft flex items-center gap-2 text-sm">
                     <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
                     <span>{{ t('common.enabled') }}</span>
                 </label>
                 <div class="flex items-center gap-2">
-                    <span class="text-muted-2 shrink-0 text-xs">{{ t('adminForm.bulletinStartLabel') }}</span>
+                    <span class="app-text-muted shrink-0 text-xs">{{ t('adminForm.bulletinStartLabel') }}</span>
                     <input v-model="form.startsAt" type="date" :aria-label="t('adminForm.bulletinStartLabel')" class="app-input !w-auto" />
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="text-muted-2 shrink-0 text-xs">{{ t('adminForm.bulletinEndLabel') }}</span>
+                    <span class="app-text-muted shrink-0 text-xs">{{ t('adminForm.bulletinEndLabel') }}</span>
                     <input v-model="form.endsAt" type="date" :aria-label="t('adminForm.bulletinEndLabel')" class="app-input !w-auto" />
                 </div>
             </div>
@@ -230,15 +230,15 @@ function levelLabel(value: string) {
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="text-strong truncate text-sm font-bold">{{ row.title }}</h3>
+                            <h3 class="app-text-strong truncate text-sm font-bold">{{ row.title }}</h3>
                             <span class="app-badge app-badge-info">{{ positionLabel(row.position) }}</span>
                             <span class="app-badge app-badge-neutral">{{ levelLabel(row.level) }}</span>
                             <span :class="isBulletinActive(row) ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
                                 {{ isBulletinActive(row) ? t('storage.activeRunning') : t('storage.activePending') }}
                             </span>
                         </div>
-                        <p class="text-muted-2 mt-1.5 line-clamp-2 text-xs">{{ row.content || '—' }}</p>
-                        <p class="text-faint mt-1.5 text-xs tabular-nums">
+                        <p class="app-text-muted mt-1.5 line-clamp-2 text-xs">{{ row.content || '—' }}</p>
+                        <p class="app-text-faint mt-1.5 text-xs tabular-nums">
                             {{ t('storage.sortOrder') }} {{ row.sortOrder }} · {{ bulletinWindowText(row.startsAt, row.endsAt) }}
                         </p>
                     </div>

@@ -108,7 +108,7 @@ watch(open, (value) => {
                 {{ t('common.clear') }}
             </button>
         </div>
-        <img v-if="previewUrl" :src="previewUrl" :alt="modelValue" class="border-line max-h-32 rounded-lg border object-cover" />
+        <img v-if="previewUrl" :src="previewUrl" :alt="modelValue" class="app-border-line max-h-32 rounded-lg border object-cover" />
 
         <Teleport to="body">
             <div
@@ -122,8 +122,8 @@ watch(open, (value) => {
             >
                 <div class="app-modal">
                     <div class="app-modal-header">
-                        <h3 class="text-strong text-sm font-bold">{{ t('adminForm.pickFromAttachments') }}</h3>
-                        <button type="button" class="text-hover-strong text-faint" :aria-label="t('common.close')" @click="open = false">✕</button>
+                        <h3 class="app-text-strong text-sm font-bold">{{ t('adminForm.pickFromAttachments') }}</h3>
+                        <button type="button" class="app-hover-text-strong app-text-faint" :aria-label="t('common.close')" @click="open = false">✕</button>
                     </div>
 
                     <div class="app-modal-body space-y-3">
@@ -144,7 +144,7 @@ watch(open, (value) => {
                                 v-for="item in items"
                                 :key="item.id"
                                 type="button"
-                                class="border-line border-hover-brand overflow-hidden rounded-lg border transition-colors"
+                                class="app-border-line app-hover-border-brand overflow-hidden rounded-lg border transition-colors"
                                 :title="`${item.filename} · ${formatBytes(item.size)}`"
                                 @click="choose(item)"
                             >
@@ -155,7 +155,7 @@ watch(open, (value) => {
                                 />
                             </button>
                         </div>
-                        <p v-else class="text-faint py-8 text-center text-xs">{{ t('attachments.emptyHint') }}</p>
+                        <p v-else class="app-text-faint py-8 text-center text-xs">{{ t('attachments.emptyHint') }}</p>
                     </div>
                 </div>
             </div>

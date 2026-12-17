@@ -129,7 +129,7 @@ async function remove(id: string) {
         <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
         <div class="app-page-header">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('adminForm.skillTitle') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('adminForm.skillTitle') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.skillSubtitle') }}</p>
             </div>
             <div class="app-page-actions">
@@ -160,7 +160,7 @@ async function remove(id: string) {
                     class="app-input"
                     :placeholder="t('adminForm.skillInstructionsPlaceholder')"
                 />
-                <label class="text-soft flex items-center gap-1.5 text-sm">
+                <label class="app-text-soft flex items-center gap-1.5 text-sm">
                     <input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}
                 </label>
                 <p v-if="formError" class="app-help-error">{{ formError }}</p>
@@ -187,11 +187,11 @@ async function remove(id: string) {
                 <tbody>
                     <tr v-for="s in skills" :key="s.id">
                         <td>
-                            <p class="text-strong font-medium">{{ s.name }}</p>
-                            <p class="text-faint text-xs">{{ s.description }}</p>
+                            <p class="app-text-strong font-medium">{{ s.name }}</p>
+                            <p class="app-text-faint text-xs">{{ s.description }}</p>
                         </td>
                         <td class="app-table-cell-wrap">
-                            <p class="text-muted-2 text-xs">{{ s.instructions || t('adminForm.skillInstructionsEmpty') }}</p>
+                            <p class="app-text-muted text-xs">{{ s.instructions || t('adminForm.skillInstructionsEmpty') }}</p>
                         </td>
                         <td>
                             <button

@@ -6,7 +6,8 @@
         "access": "public"
     },
     "exports": {
-        "./styles/theme.css": "./src/styles/theme.css",
+        "./styles/core.css": "./src/styles/core.css",
+        "./styles/daisyui.css": "./src/styles/daisyui.css",
         "./contract": "./src/contract/index.ts",
         "./markdown-export": "./src/markdown-export.ts"
     },
@@ -14,6 +15,8 @@
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
+        "daisyui": "^5.8.3",
+        "github-markdown-css": "^5.9.0",
         "tailwindcss": "^4.3.5"
     },
     "devDependencies": {

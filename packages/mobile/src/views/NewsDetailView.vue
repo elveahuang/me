@@ -91,7 +91,7 @@ async function handleRefresh(event: CustomEvent) {
                             <span v-for="tag in article.tags" :key="tag" class="app-chip !text-[9px]">{{ tag }}</span>
                         </div>
                         <h1 class="text-base leading-snug font-black">{{ article.title }}</h1>
-                        <div class="text-faint flex items-center gap-3 text-[10px]">
+                        <div class="app-text-faint flex items-center gap-3 text-[10px]">
                             <span>{{ formatDate(article.publishedAt || article.createdAt) }}</span>
                             <span>👁 {{ article.viewCount }}</span>
                         </div>
@@ -105,18 +105,18 @@ async function handleRefresh(event: CustomEvent) {
                         class="max-h-72 w-full rounded-xl object-cover"
                     />
 
-                    <p v-if="article.summary" class="text-muted-2 rounded-xl bg-[color:var(--surface-3)] p-3 text-[11px] leading-relaxed">
+                    <p v-if="article.summary" class="app-text-muted app-bg-surface-3 rounded-xl p-3 text-[11px] leading-relaxed">
                         {{ article.summary }}
                     </p>
 
                     <!-- 正文：移动端沿用聊天的 Markdown 渲染能力（Comark） -->
                     <MobileMarkdownContent :value="article.content" />
 
-                    <div v-if="article.related?.length" class="space-y-2 border-t pt-4" style="border-color: var(--line)">
+                    <div v-if="article.related?.length" class="app-border-line space-y-2 border-t pt-4">
                         <h2 class="text-xs font-black">{{ t('news.relatedTitle') }}</h2>
                         <router-link v-for="item in article.related" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover block p-3">
                             <p class="line-clamp-2 text-[11px] font-bold">{{ item.title }}</p>
-                            <p class="text-faint mt-1 text-[9px]">{{ formatRelativeTime(item.publishedAt || item.createdAt, locale) }}</p>
+                            <p class="app-text-faint mt-1 text-[9px]">{{ formatRelativeTime(item.publishedAt || item.createdAt, locale) }}</p>
                         </router-link>
                     </div>
                 </article>

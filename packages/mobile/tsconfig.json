@@ -17,6 +17,6 @@
             "@commons/*": ["../commons/src/*"]
         }
     },
-    "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "capacitor.config.ts"],
+    "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "capacitor.config.ts", "vite.config.mjs"],
     "references": [{ "path": "./tsconfig.node.json" }]
 }

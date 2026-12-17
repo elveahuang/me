@@ -329,7 +329,7 @@ async function search() {
         <div class="w-full lg:w-1/2">
             <div class="app-page-header">
                 <div>
-                    <h1 class="app-page-title text-strong">{{ t('adminForm.kbTitle') }}</h1>
+                    <h1 class="app-page-title app-text-strong">{{ t('adminForm.kbTitle') }}</h1>
                     <p class="app-page-subtitle">{{ t('adminForm.kbSubtitle') }}</p>
                 </div>
                 <div class="app-page-actions">
@@ -354,13 +354,13 @@ async function search() {
                     <tbody>
                         <tr v-for="kb in kbs" :key="kb.id">
                             <td class="app-table-cell-wrap">
-                                <p class="text-strong font-medium">{{ kb.name }}</p>
-                                <p class="text-faint mt-0.5 text-xs">
+                                <p class="app-text-strong font-medium">{{ kb.name }}</p>
+                                <p class="app-text-faint mt-0.5 text-xs">
                                     {{ kb.description }} · {{ kb.providerName || t('adminForm.defaultProvider') }} /
                                     <span class="font-mono">{{ kb.embeddingModel }}</span>
                                 </p>
                             </td>
-                            <td class="text-muted-2 tabular-nums">{{ kb.documentCount }} / {{ kb.chunkCount }}</td>
+                            <td class="app-text-muted tabular-nums">{{ kb.documentCount }} / {{ kb.chunkCount }}</td>
                             <td>
                                 <div class="app-table-actions">
                                     <button class="app-btn app-btn-outline app-btn-sm" @click="open(kb)">{{ t('adminForm.kbManage') }}</button>
@@ -396,8 +396,8 @@ async function search() {
         <div v-if="current" class="w-full space-y-4 lg:w-1/2">
             <div class="app-card p-6">
                 <div class="mb-3 flex items-center justify-between gap-3">
-                    <h2 class="text-strong truncate font-bold">{{ current.name }} · {{ t('adminForm.kbDocs') }}</h2>
-                    <button type="button" class="text-hover-strong text-faint text-sm" @click="current = null">{{ t('adminForm.kbClose') }}</button>
+                    <h2 class="app-text-strong truncate font-bold">{{ current.name }} · {{ t('adminForm.kbDocs') }}</h2>
+                    <button type="button" class="app-hover-text-strong app-text-faint text-sm" @click="current = null">{{ t('adminForm.kbClose') }}</button>
                 </div>
                 <div class="space-y-2">
                     <input
@@ -411,7 +411,7 @@ async function search() {
                         :aria-label="t('adminForm.kbDocFileLabel')"
                         type="file"
                         accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.docx,.pdf"
-                        class="text-muted-2 block w-full text-xs"
+                        class="app-text-muted block w-full text-xs"
                     />
                     <textarea
                         :aria-label="t('adminForm.kbDocContentLabel')"
@@ -423,11 +423,11 @@ async function search() {
                     <button class="app-btn app-btn-primary" :disabled="uploading" @click="addDoc">
                         {{ uploading ? t('adminForm.kbDocImporting') : t('adminForm.kbDocImport') }}
                     </button>
-                    <p v-if="message" class="text-muted-2 text-xs">{{ message }}</p>
+                    <p v-if="message" class="app-text-muted text-xs">{{ message }}</p>
                 </div>
                 <ul class="mt-4 space-y-1">
                     <li v-for="d in docs" :key="d.id" class="app-list-row">
-                        <span class="text-strong min-w-0 truncate">{{ d.title }}</span>
+                        <span class="app-text-strong min-w-0 truncate">{{ d.title }}</span>
                         <span
                             class="app-badge shrink-0"
                             :class="d.status === 'processing' ? 'app-badge-warning' : d.status === 'failed' ? 'app-badge-danger' : 'app-badge-success'"
@@ -448,12 +448,12 @@ async function search() {
                             <div v-for="i in 3" :key="i" class="app-skeleton h-8 !rounded-xl" />
                         </div>
                     </li>
-                    <li v-else-if="!docs.length" class="text-faint py-4 text-center text-sm">{{ t('adminForm.kbDocEmpty') }}</li>
+                    <li v-else-if="!docs.length" class="app-text-faint py-4 text-center text-sm">{{ t('adminForm.kbDocEmpty') }}</li>
                 </ul>
             </div>
 
             <div class="app-card p-6">
-                <h3 class="text-strong mb-2 text-sm font-bold">{{ t('adminForm.kbSearchTitle') }}</h3>
+                <h3 class="app-text-strong mb-2 text-sm font-bold">{{ t('adminForm.kbSearchTitle') }}</h3>
                 <div class="flex gap-2">
                     <input
                         v-model="searchQuery"
@@ -466,12 +466,12 @@ async function search() {
                 </div>
                 <div class="mt-3 max-h-64 space-y-2 overflow-y-auto">
                     <div v-for="(hit, i) in searchHits" :key="i" class="app-panel p-3">
-                        <p class="text-muted-2 mb-1 text-xs font-semibold tabular-nums">
+                        <p class="app-text-muted mb-1 text-xs font-semibold tabular-nums">
                             {{ t('adminForm.kbSearchScore', { score: hit.score.toFixed(3) }) }}
                         </p>
-                        <p class="text-soft text-xs whitespace-pre-wrap">{{ hit.content }}</p>
+                        <p class="app-text-soft text-xs whitespace-pre-wrap">{{ hit.content }}</p>
                     </div>
-                    <p v-if="searchQuery && !searchHits.length" class="text-faint text-center text-sm">{{ t('adminForm.kbSearchEmpty') }}</p>
+                    <p v-if="searchQuery && !searchHits.length" class="app-text-faint text-center text-sm">{{ t('adminForm.kbSearchEmpty') }}</p>
                 </div>
             </div>
         </div>

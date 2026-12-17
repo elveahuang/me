@@ -101,7 +101,7 @@ function onSearch() {
                         :to="`/news/${item.id}`"
                         class="app-card app-card-hover block overflow-hidden transition-transform active:scale-[0.98]"
                     >
-                        <div class="relative h-36 bg-[color:var(--surface-3)]">
+                        <div class="app-bg-surface-3 relative h-36">
                             <!-- 相对地址在原生壳解析到 capacitor://localhost 必裂图：守卫返回空串时回退到占位图标 -->
                             <img
                                 v-if="renderableMediaUrl(item.coverImage)"
@@ -109,13 +109,13 @@ function onSearch() {
                                 :alt="item.title"
                                 class="h-full w-full object-cover"
                             />
-                            <div v-else class="text-faint flex h-full items-center justify-center text-3xl">📰</div>
+                            <div v-else class="app-text-faint flex h-full items-center justify-center text-3xl">📰</div>
                             <span v-if="item.pinned" class="app-chip app-chip-brand absolute top-2 left-2 !text-[9px]">{{ t('agents.topPin') }}</span>
                         </div>
                         <div class="p-3">
                             <h3 class="line-clamp-2 text-xs font-black">{{ item.title }}</h3>
-                            <p class="text-muted-2 mt-1 line-clamp-2 text-[10px] leading-relaxed">{{ item.summary || t('common.none') }}</p>
-                            <div class="text-faint mt-2 flex items-center justify-between text-[9px]">
+                            <p class="app-text-muted mt-1 line-clamp-2 text-[10px] leading-relaxed">{{ item.summary || t('common.none') }}</p>
+                            <div class="app-text-faint mt-2 flex items-center justify-between text-[9px]">
                                 <span>{{ formatDate(item.publishedAt || item.createdAt) }}</span>
                                 <span>👁 {{ item.viewCount }}</span>
                             </div>
@@ -123,7 +123,7 @@ function onSearch() {
                     </router-link>
                 </div>
 
-                <div v-else-if="!error" class="text-faint py-16 text-center text-xs">
+                <div v-else-if="!error" class="app-text-faint py-16 text-center text-xs">
                     <p class="mb-2 text-3xl">📰</p>
                     <p class="font-bold">{{ t('news.empty') }}</p>
                     <p class="mt-1">{{ t('news.emptyHint') }}</p>

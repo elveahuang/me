@@ -1,0 +1,54 @@
+/**
+ * Nuxt UI 适配层：只把 Nuxt UI 的 --ui-* / --ui-color-* 变量桥接到共享 --app-* 令牌。
+ *
+ * 写在 body 上而不是 :root，是因为品牌色通过 body.app-theme-* 切换，
+ * 定义在 :root 上会在 html 层提前求值，无法跟随 body 上的品牌类变化。
+ */
+
+@import '@nuxt/ui';
+
+body {
+    --ui-primary: var(--app-primary-color);
+    --ui-secondary: var(--app-primary-color-deep);
+    --ui-success: var(--app-success-color);
+    --ui-info: var(--app-info-color);
+    --ui-warning: var(--app-warning-color);
+    --ui-error: var(--app-error-color);
+
+    /* 主色色阶：供 Nuxt UI 组件与模板中的 primary-* 工具类使用 */
+    --ui-color-primary-50: color-mix(in srgb, var(--app-primary-color) 6%, var(--app-white));
+    --ui-color-primary-100: color-mix(in srgb, var(--app-primary-color) 12%, var(--app-white));
+    --ui-color-primary-200: color-mix(in srgb, var(--app-primary-color) 24%, var(--app-white));
+    --ui-color-primary-300: color-mix(in srgb, var(--app-primary-color) 38%, var(--app-white));
+    --ui-color-primary-400: color-mix(in srgb, var(--app-primary-color) 54%, var(--app-white));
+    --ui-color-primary-500: color-mix(in srgb, var(--app-primary-color) 76%, var(--app-white));
+    --ui-color-primary-600: var(--app-primary-color);
+    --ui-color-primary-700: var(--app-primary-color-deep);
+    --ui-color-primary-800: color-mix(in srgb, var(--app-primary-color) 82%, var(--app-black));
+    --ui-color-primary-900: color-mix(in srgb, var(--app-primary-color) 68%, var(--app-black));
+    --ui-color-primary-950: color-mix(in srgb, var(--app-primary-color) 52%, var(--app-black));
+
+    --ui-text-dimmed: var(--app-text-color-placeholder);
+    --ui-text-muted: var(--app-text-color-muted);
+    --ui-text-toned: var(--app-text-color-soft);
+    --ui-text: var(--app-text-color-body);
+    --ui-text-highlighted: var(--app-text-color);
+    --ui-text-inverted: var(--app-white);
+
+    --ui-bg: var(--app-surface);
+    --ui-bg-muted: var(--app-surface-fill-light);
+    --ui-bg-elevated: var(--app-surface-fill-lighter);
+    --ui-bg-accented: var(--app-surface-fill);
+    --ui-bg-inverted: var(--app-black);
+
+    --ui-border: var(--app-border-color-muted);
+    --ui-border-muted: var(--app-border-color-subtle);
+    --ui-border-accented: var(--app-border-color-strong);
+    --ui-border-inverted: var(--app-border-color-strong);
+    --ui-radius: var(--app-radius-sm);
+}
+
+html.dark body {
+    --ui-text-inverted: var(--app-black);
+    --ui-bg-inverted: var(--app-white);
+}

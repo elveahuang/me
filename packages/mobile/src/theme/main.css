@@ -1,4 +1,9 @@
-@import './ionic.css';
+/* Mobile 样式入口：Tailwind + DaisyUI 基础层（commons）→ Ionic 适配层 → Mobile 自定义样式 */
 @import 'tailwindcss';
-@import '@repo/commons/styles/theme.css';
-@import './base.css';
+@import '@repo/commons/styles/core.css';
+@import '@repo/commons/styles/daisyui.css';
+@import 'ionic.css';
+@import './components.css';
+
+/* 移动端采用 class 策略的深色模式（由 useTheme 切换 <html class="dark">） */
+@custom-variant dark (&:where(.dark, .dark *));

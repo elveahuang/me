@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
         <div
             :class="[
                 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs shadow-2xs select-none',
-                isUser ? 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200' : 'bg-surface-3 text-muted border-line border',
+                isUser ? 'app-bg-brand-soft app-text-brand-text' : 'app-bg-surface-3 app-text-muted app-border-line border',
             ]"
         >
             {{ isUser ? '👤' : '🤖' }}
@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
         <div :class="['relative max-w-[85%] px-4 py-3 text-sm leading-relaxed', isUser ? 'app-bubble-user' : 'app-bubble-assistant']">
             <!-- 工具调用标记 -->
             <div v-if="!isUser && toolNames.length" class="mb-2.5 flex flex-wrap gap-1.5">
-                <span v-for="name in toolNames" :key="name" class="app-chip !text-xxs"> 🔧 {{ name }} </span>
+                <span v-for="name in toolNames" :key="name" class="app-chip app-text-xxs"> 🔧 {{ name }} </span>
             </div>
 
             <template v-for="(seg, i) in segments" :key="i">
@@ -158,13 +158,13 @@ onBeforeUnmount(() => {
                         <div class="flex items-center gap-2">
                             <span class="text-sm">💭</span>
                             <span class="font-bold">{{ t('chat.reasoning') }}</span>
-                            <span class="app-chip !text-xxs !py-0.5">Deep Thinking</span>
+                            <span class="app-chip app-text-xxs !py-0.5">Deep Thinking</span>
                         </div>
                         <span class="text-xs transition-transform duration-200" :class="{ 'rotate-180': reasoningExpanded }"> ▼ </span>
                     </button>
                     <div
                         v-show="reasoningExpanded"
-                        class="text-soft max-h-60 overflow-y-auto px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap"
+                        class="app-text-soft max-h-60 overflow-y-auto px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap"
                         style="border-top: 1px solid color-mix(in oklab, var(--app-info-color) 20%, transparent)"
                     >
                         {{ seg.value }}
@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
 
                 <!-- 正文 (Markdown + json-render 生成式 UI) -->
                 <Suspense v-else-if="seg.kind === 'text'">
-                    <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="markdown-body" />
+                    <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="app-markdown" />
                     <template #fallback>
                         <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                     </template>
@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
                     >
                         <AppIcon name="file-outline" :size="14" />
                         <span class="truncate">{{ seg.value }}</span>
-                        <span class="text-faint text-xxs">{{ t('chat.downloadFile') }}</span>
+                        <span class="app-text-faint app-text-xxs">{{ t('chat.downloadFile') }}</span>
                     </a>
                 </div>
             </template>
@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
                 v-if="hasText"
                 type="button"
                 :class="[
-                    'app-hover-reveal text-xxs absolute -bottom-3 flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium shadow-xs transition-all',
+                    'app-hover-reveal app-text-xxs absolute -bottom-3 flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium shadow-xs transition-all',
                     isUser ? 'left-2' : 'right-2',
                 ]"
                 :style="
@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
                 <span>{{ copied ? t('common.copied') : copyFailed ? t('common.copyFailed') : t('common.copy') }}</span>
             </button>
 
-            <span v-if="!segments.length" class="text-faint">…</span>
+            <span v-if="!segments.length" class="app-text-faint">…</span>
         </div>
 
         <!-- 附件图片大图预览 -->

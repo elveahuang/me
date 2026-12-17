@@ -159,7 +159,7 @@ async function remove(id: string) {
         </div>
         <div class="app-page-header">
             <div>
-                <h1 class="app-page-title text-strong">{{ t('adminForm.mcpTitle') }}</h1>
+                <h1 class="app-page-title app-text-strong">{{ t('adminForm.mcpTitle') }}</h1>
                 <p class="app-page-subtitle">{{ t('adminForm.mcpSubtitle') }}</p>
             </div>
             <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">{{ t('adminForm.mcpNew') }}</button>
@@ -192,7 +192,7 @@ async function remove(id: string) {
                     class="app-input !font-mono !text-xs"
                     :placeholder="t('adminForm.mcpHeadersPlaceholder')"
                 />
-                <label class="text-soft flex items-center gap-1.5 text-sm"
+                <label class="app-text-soft flex items-center gap-1.5 text-sm"
                     ><input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}</label
                 >
                 <p v-if="formError" class="app-help-error">{{ formError }}</p>
@@ -222,9 +222,9 @@ async function remove(id: string) {
                     <template v-for="s in servers" :key="s.id">
                         <tr>
                             <td class="app-table-cell-wrap">
-                                <p class="text-strong font-medium">{{ s.name }}</p>
-                                <p class="text-faint font-mono text-xs">{{ s.url }}</p>
-                                <p v-if="toolInfo(s).message" class="mt-1 text-xs" :class="toolInfo(s).ok ? 'text-muted-2' : 'text-danger'">
+                                <p class="app-text-strong font-medium">{{ s.name }}</p>
+                                <p class="app-text-faint font-mono text-xs">{{ s.url }}</p>
+                                <p v-if="toolInfo(s).message" class="mt-1 text-xs" :class="toolInfo(s).ok ? 'app-text-muted' : 'app-text-danger'">
                                     {{ toolInfo(s).message }}
                                 </p>
                             </td>
@@ -253,7 +253,7 @@ async function remove(id: string) {
                             </td>
                         </tr>
                         <tr v-if="toolInfo(s).tools?.length">
-                            <td colspan="4" class="bg-surface-2 !whitespace-normal">
+                            <td colspan="4" class="app-bg-surface-2 !whitespace-normal">
                                 <div class="flex flex-wrap gap-2">
                                     <span v-for="tool in toolInfo(s).tools" :key="tool.name" :title="tool.description" class="app-chip font-mono">
                                         {{ tool.name }}

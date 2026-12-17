@@ -21,23 +21,27 @@ packages/
       lib/              路由/主题/i18n/状态/$fetch 兼容层
       components/       ChatPane / ChatMessage（Comark markdown + json-render 生成式 UI）等
   mobile/    Ionic 9 + Capacitor 9，vite dev proxy 指向 webapp
-  commons/   共享契约（src/contract）、Markdown 导出（src/markdown-export.ts）与主题令牌（src/styles/theme.css）
+  commons/   共享契约（src/contract）、Markdown 导出（src/markdown-export.ts）与基础样式（src/styles/）
   config/    eslint/prettier/stylelint/tsconfig 共享配置
 ```
 
 ## 主题与多端一致性
 
-- **主题**：浅色 / 深色 / 跟随系统 + 灰 / 红 / 黄 / 绿 / 蓝 / 紫六套品牌色，Web 与移动端共用
-  `packages/commons/src/styles/theme.css` 的 `--app-*` 令牌（表面 / 文本 / 描边 / 主色 / 圆角 / 阴影 / 字号）。
-  共享主题通过 `body.app-theme-*` 切换主色，Web 端由 `src/lib/theme.ts`（cookie + localStorage 模式偏好，
-  SSR 输出 `<body class="app-theme-*">`）驱动；`src/assets/css/tokens.css` 把 `--app-*` 映射为 Tailwind 语义类并桥接
-  Nuxt UI 的 `--ui-*` 变量，`components.css` 按同一套令牌重建 `app-*` 业务组件类。
-  页面样式统一使用语义类：`app-card` / `app-btn-primary` / `app-input` / `bg-brand` / `text-soft` …，
-  换主题只改变量，不需要改模板。
+- **共享核心样式**：`packages/commons/src/styles/` 只保留两个文件：
+  `core.css`（`--app-*` 设计令牌、浅/深色与品牌色切换、基础元素样式、以及全部 `app-` 前缀语义类）与
+  `daisyui.css`（DaisyUI 插件加载 + `--color-*` 变量桥接）。不再向外扩展 Tailwind 工具类，
+  所有自定义语义类统一使用 `app-` 前缀（如 `app-bg-surface-2` / `app-text-faint` / `app-border-line`）。
+- **主题切换**：浅色 / 深色 / 跟随系统 + 灰 / 红 / 黄 / 绿 / 蓝 / 紫六套品牌色，Web 与移动端共用
+  `--app-*` 令牌（表面 / 文本 / 描边 / 主色 / 圆角 / 阴影 / 字号）。共享主题通过 `body.app-theme-*`
+  切换主色，Web 端由 `src/lib/theme.ts`（cookie + localStorage 模式偏好，SSR 输出 `<body class="app-theme-*">`）驱动。
+- **组件库适配层**：Webapp `src/assets/css/main.css` = Tailwind + `core.css` + `daisyui.css` + `nuxt.css`
+  （`@import '@nuxt/ui'` 并桥接 `--ui-*` / `--ui-color-*` 变量）+ `components.css`（仅保留 Web 端自建 `app-*` 组件类）；
+  Mobile `src/theme/main.css` = Tailwind + `core.css` + `daisyui.css` + `ionic.css`（Ionic 基础样式与组件变量桥接到 `--app-*`）
+    - `components.css`（移动端自建 `app-*` 组件类）。Web 优先使用 Nuxt UI 组件，Mobile 优先使用 Ionic 组件。
 - **接口契约**：两端接口类型、错误文案归一化（`extractApiError`）、金额/日期/额度格式化都来自
   `packages/commons/src/contract/index.ts`（两端通过 `@commons/contract` 引用），避免 Web 与移动端解析同一接口时字段不一致。
-- **移动端样式**：`packages/mobile` 通过 `@tailwindcss/vite` 接入 Tailwind v4，并引用同一份共享 `theme.css`；
-  Ionic 组件（toolbar / content / tab-bar / input）在 `src/theme/base.css` 中映射到同一套 `--app-*` 令牌。
+- **移动端样式**：`packages/mobile` 通过 `@tailwindcss/vite` 接入 Tailwind v4，并与 Web 共用 `core.css` 与 `daisyui.css`；
+  Ionic 组件（toolbar / content / tab-bar / input / searchbar / modal / spinner）在 `src/theme/ionic.css` 中映射到同一套 `--app-*` 令牌。
 - **移动端鉴权**：浏览器与开发环境走同源 cookie；原生壳使用 better-auth bearer 插件，
   微信回跳地址为 `<MOBILE_APP_URL>wechat-callback#token=...`，token 存 localStorage 后由
   `src/api/client.ts` 统一附加 `Authorization`。打包原生 App 时用 `VITE_API_BASE` 指向远端后端。

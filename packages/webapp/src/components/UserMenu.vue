@@ -33,7 +33,7 @@ async function logout() {
             <button
                 v-bind="attrs"
                 type="button"
-                class="border-line bg-surface hover:border-brand rounded-full border p-0.5 transition-colors"
+                class="app-border-line app-bg-surface app-hover-border-brand rounded-full border p-0.5 transition-colors"
                 :title="session.user.name"
                 :aria-label="session.user.name"
                 @click="toggle"
@@ -47,7 +47,7 @@ async function logout() {
                 <span class="app-avatar-brand h-9 w-9 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
                 <div class="min-w-0">
                     <p class="truncate text-xs font-bold">{{ session.user.name }}</p>
-                    <p class="text-faint truncate text-xs">{{ session.user.email }}</p>
+                    <p class="app-text-faint truncate text-xs">{{ session.user.email }}</p>
                 </div>
             </div>
             <div class="app-dropdown-divider" />

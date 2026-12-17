@@ -496,7 +496,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                         <button
                             v-if="switchable"
                             type="button"
-                            class="text-hover-brand flex min-w-0 items-center gap-1 text-sm font-bold transition-colors"
+                            class="app-hover-text-brand flex min-w-0 items-center gap-1 text-sm font-bold transition-colors"
                             :title="t('chat.switchAgent')"
                             @click="openAgentPicker"
                         >
@@ -518,7 +518,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             🔌 {{ agent.mcpServers.length }}
                         </span>
                     </div>
-                    <p class="text-faint truncate text-xs">{{ agent?.description || currentSummary?.description || t('chat.welcomeDesc') }}</p>
+                    <p class="app-text-faint truncate text-xs">{{ agent?.description || currentSummary?.description || t('chat.welcomeDesc') }}</p>
                 </div>
             </div>
 
@@ -548,13 +548,17 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         <div ref="scrollRef" class="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6" style="background-color: var(--app-surface-fill-light)" @scroll="onScroll">
             <template v-if="chat && chat.messages.length > 0">
                 <ChatMessage v-for="m in chat.messages" :key="m.id" :message="m" />
-                <div v-if="chat.status === 'submitted'" class="text-faint flex items-center gap-2 py-2 text-xs">
+                <div v-if="chat.status === 'submitted'" class="app-text-faint flex items-center gap-2 py-2 text-xs">
                     <span class="inline-block animate-spin">🌀</span>
                     <span>{{ t('chat.thinking') }}</span>
                 </div>
 
                 <!-- 错误或配额耗尽处理 -->
-                <div v-if="chat.error" class="rounded-2xl border p-4 text-xs" :class="isQuotaExceeded ? 'border-brand-soft bg-brand-soft' : 'app-alert-danger'">
+                <div
+                    v-if="chat.error"
+                    class="rounded-2xl border p-4 text-xs"
+                    :class="isQuotaExceeded ? 'app-border-brand-soft app-bg-brand-soft' : 'app-alert-danger'"
+                >
                     <template v-if="isQuotaExceeded">
                         <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                             <div class="flex items-center gap-2.5">
@@ -583,7 +587,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                 <template v-if="!props.agentId">
                     <div class="app-avatar-icon h-16 w-16 !rounded-3xl text-3xl">🤖</div>
                     <h3 class="mt-3 text-base font-bold">{{ t('chat.pickAgentTitle') }}</h3>
-                    <p class="text-faint mt-1 max-w-sm text-xs">{{ t('chat.pickAgentDesc') }}</p>
+                    <p class="app-text-faint mt-1 max-w-sm text-xs">{{ t('chat.pickAgentDesc') }}</p>
                     <button v-if="switchable" type="button" class="app-btn app-btn-primary mt-5" @click="openAgentPicker">
                         {{ t('chat.selectAgent') }}
                     </button>
@@ -591,7 +595,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                 <template v-else>
                     <div class="app-avatar-icon h-16 w-16 !rounded-3xl text-3xl">{{ agentEmoji }}</div>
                     <h3 class="mt-3 text-base font-bold">{{ t('chat.welcomeTitle') }} · {{ agentName }}</h3>
-                    <p class="text-faint mt-1 max-w-sm text-xs">
+                    <p class="app-text-faint mt-1 max-w-sm text-xs">
                         {{ agent?.description || currentSummary?.description || t('chat.welcomeDesc') }}
                     </p>
 
@@ -601,12 +605,12 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             :key="prompt"
                             class="app-card app-card-hover group flex items-center justify-between px-4 py-3 text-left text-xs transition-all"
                         >
-                            <button type="button" class="text-soft flex-1 text-left" @click="handleSubmit(prompt)">
+                            <button type="button" class="app-text-soft flex-1 text-left" @click="handleSubmit(prompt)">
                                 {{ prompt }}
                             </button>
                             <button
                                 type="button"
-                                class="app-hover-reveal text-faint text-hover-brand ml-2 block shrink-0 rounded p-1 text-xs"
+                                class="app-hover-reveal app-text-faint app-hover-text-brand ml-2 block shrink-0 rounded p-1 text-xs"
                                 :title="t('chat.usePrompt')"
                                 :aria-label="t('chat.usePrompt')"
                                 @click="fillPrompt(prompt)"
@@ -623,11 +627,11 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         <div v-if="showScrollBottom" class="absolute right-6 bottom-24 z-20 transition-all duration-200">
             <button
                 type="button"
-                class="bg-primary-600 hover:bg-primary-700 text-on-brand flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-md transition-transform active:scale-95"
+                class="app-bg-brand app-hover-bg-brand-strong app-text-on-brand flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-md transition-transform active:scale-95"
                 @click="scrollToBottom"
             >
                 <span>↓ {{ t('chat.scrollToBottom') }}</span>
-                <span v-if="hasNewMessage" class="bg-warning flex h-2 w-2 animate-ping rounded-full" />
+                <span v-if="hasNewMessage" class="app-bg-warning flex h-2 w-2 animate-ping rounded-full" />
             </button>
         </div>
 
@@ -657,8 +661,10 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                 <span v-for="a in pendingAttachments" :key="a.id" class="app-chip max-w-[14rem] !py-1">
                     <AppIcon :name="a.isImage ? 'file-image-outline' : 'file-outline'" :size="13" />
                     <span class="truncate">{{ a.filename }}</span>
-                    <span class="text-faint text-xxs">{{ formatBytes(a.size) }}</span>
-                    <button type="button" class="text-faint text-hover-strong -m-1 p-1.5" :title="t('common.delete')" @click="removePending(a.id)">✕</button>
+                    <span class="app-text-faint app-text-xxs">{{ formatBytes(a.size) }}</span>
+                    <button type="button" class="app-text-faint app-hover-text-strong -m-1 p-1.5" :title="t('common.delete')" @click="removePending(a.id)">
+                        ✕
+                    </button>
                 </span>
             </div>
             <div v-if="attachError" class="app-alert app-alert-danger mb-2 !text-xs">{{ attachError }}</div>
@@ -681,7 +687,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                     <button
                         v-if="input"
                         type="button"
-                        class="text-faint text-hover-strong absolute top-1/2 right-1.5 -translate-y-1/2 p-1.5 text-xs"
+                        class="app-text-faint app-hover-text-strong absolute top-1/2 right-1.5 -translate-y-1/2 p-1.5 text-xs"
                         :title="t('chat.clearInput')"
                         @click="input = ''"
                     >
@@ -695,7 +701,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                     {{ t('chat.send') }}
                 </button>
             </div>
-            <div class="text-faint mt-1.5 flex items-center justify-between px-1 text-xs select-none">
+            <div class="app-text-faint mt-1.5 flex items-center justify-between px-1 text-xs select-none">
                 <span>💡 {{ t('chat.shortcutHint') }}</span>
                 <span v-if="input.length > 0">{{ t('chat.charCount', { n: input.length }) }}</span>
             </div>
@@ -715,7 +721,9 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                 <div class="app-card w-full max-w-lg p-5">
                     <div class="flex items-center justify-between">
                         <h3 class="text-sm font-black">{{ t('chat.attach') }}</h3>
-                        <button type="button" class="text-faint text-hover-strong" :aria-label="t('common.close')" @click="attachPickerOpen = false">✕</button>
+                        <button type="button" class="app-text-faint app-hover-text-strong" :aria-label="t('common.close')" @click="attachPickerOpen = false">
+                            ✕
+                        </button>
                     </div>
 
                     <div class="mt-3 flex gap-2">
@@ -737,20 +745,20 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             class="app-card app-card-hover flex w-full items-center gap-3 p-2.5 text-left"
                             @click="pickAttachment(item)"
                         >
-                            <span class="bg-surface-3 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+                            <span class="app-bg-surface-3 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
                                 <img v-if="item.isImage && item.url" :src="item.url" :alt="item.filename" class="h-full w-full object-cover" />
                                 <AppIcon v-else :name="'file-outline'" :size="16" />
                             </span>
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-xs font-bold">{{ item.filename }}</span>
-                                <span class="text-faint text-xxs">{{ formatBytes(item.size) }}</span>
+                                <span class="app-text-faint app-text-xxs">{{ formatBytes(item.size) }}</span>
                             </span>
-                            <span v-if="pendingAttachments.some((a) => a.id === item.id)" class="app-badge app-badge-success !text-xxs shrink-0">
+                            <span v-if="pendingAttachments.some((a) => a.id === item.id)" class="app-badge app-badge-success app-text-xxs shrink-0">
                                 {{ t('common.confirm') }}
                             </span>
                         </button>
                     </div>
-                    <p v-else class="text-faint mt-3 py-8 text-center text-xs">{{ t('attachments.empty') }}</p>
+                    <p v-else class="app-text-faint mt-3 py-8 text-center text-xs">{{ t('attachments.empty') }}</p>
                 </div>
             </div>
         </Teleport>
@@ -769,7 +777,9 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                 <div class="app-card w-full max-w-lg p-5">
                     <div class="flex items-center justify-between">
                         <h3 class="text-sm font-black">{{ t('chat.selectAgent') }}</h3>
-                        <button type="button" class="text-faint text-hover-strong" :aria-label="t('common.close')" @click="agentPickerOpen = false">✕</button>
+                        <button type="button" class="app-text-faint app-hover-text-strong" :aria-label="t('common.close')" @click="agentPickerOpen = false">
+                            ✕
+                        </button>
                     </div>
 
                     <input v-model="agentSearch" :aria-label="t('chat.searchAgent')" class="app-input mt-3 !text-xs" :placeholder="t('chat.searchAgent')" />
@@ -786,14 +796,14 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                             <span class="app-avatar-icon h-8 w-8 shrink-0 text-lg">{{ item.emoji || item.avatar || '🤖' }}</span>
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-xs font-bold">{{ item.name }}</span>
-                                <span class="text-faint text-xxs block truncate">{{ item.description || t('common.none') }}</span>
+                                <span class="app-text-faint app-text-xxs block truncate">{{ item.description || t('common.none') }}</span>
                             </span>
-                            <span v-if="item.id === agentId" class="app-badge app-badge-success !text-xxs shrink-0">
+                            <span v-if="item.id === agentId" class="app-badge app-badge-success app-text-xxs shrink-0">
                                 {{ t('common.confirm') }}
                             </span>
                         </button>
                     </div>
-                    <p v-else class="text-faint mt-3 py-8 text-center text-xs">{{ t('agents.noAgents') }}</p>
+                    <p v-else class="app-text-faint mt-3 py-8 text-center text-xs">{{ t('agents.noAgents') }}</p>
                 </div>
             </div>
         </Teleport>

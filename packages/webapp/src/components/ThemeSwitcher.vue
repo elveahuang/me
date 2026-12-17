@@ -52,7 +52,7 @@ const brandLabel = (preset: (typeof BRAND_PRESETS)[number]) => presetText(preset
     <div v-else class="space-y-3">
         <div>
             <p class="app-dropdown-label !px-0">{{ t('common.theme') }}</p>
-            <!-- 三段控件走 aria-pressed 按钮语义（theme.css 依赖 [aria-pressed] 选中态），分组用 role=group 补标签 -->
+            <!-- 三段控件走 aria-pressed 按钮语义（components.css 依赖 [aria-pressed] 选中态），分组用 role=group 补标签 -->
             <div class="app-segmented w-full" role="group" :aria-label="t('common.theme')">
                 <button
                     v-for="preset in modes"

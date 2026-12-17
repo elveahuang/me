@@ -93,7 +93,7 @@ async function submit() {
         </ion-header>
         <ion-content class="ion-padding">
             <div v-if="done" class="flex h-full flex-col items-center justify-center text-center">
-                <div class="text-brand text-5xl">✓</div>
+                <div class="app-text-brand text-5xl">✓</div>
                 <p class="mt-2 text-sm font-bold">{{ t('profile.passwordChanged') }}</p>
                 <button type="button" class="app-btn app-btn-primary mt-5 w-full" @click="emit('close')">{{ t('common.close') }}</button>
             </div>
@@ -130,7 +130,7 @@ async function submit() {
                 />
 
                 <p v-if="error" class="app-alert app-alert-danger">{{ error }}</p>
-                <p class="text-faint text-[11px] leading-relaxed">{{ t('profile.revokeOtherHint') }}</p>
+                <p class="app-text-faint text-[11px] leading-relaxed">{{ t('profile.revokeOtherHint') }}</p>
 
                 <div class="flex justify-end gap-2 pt-1">
                     <button type="button" class="app-btn app-btn-ghost" @click="emit('close')">{{ t('common.cancel') }}</button>

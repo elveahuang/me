@@ -83,12 +83,14 @@ async function submit() {
             <div class="app-modal">
                 <div class="app-modal-header">
                     <h3 class="text-sm font-black">{{ t('profile.changePassword') }}</h3>
-                    <button type="button" class="text-faint text-hover-strong -m-1.5 p-1.5" :aria-label="t('common.close')" @click="closeModal">✕</button>
+                    <button type="button" class="app-text-faint app-hover-text-strong -m-1.5 p-1.5" :aria-label="t('common.close')" @click="closeModal">
+                        ✕
+                    </button>
                 </div>
 
                 <div v-if="done" class="app-modal-body">
                     <div class="py-4 text-center">
-                        <div class="text-brand text-4xl">✓</div>
+                        <div class="app-text-brand text-4xl">✓</div>
                         <p class="mt-2 text-sm font-bold">{{ t('profile.passwordChanged') }}</p>
                         <button type="button" class="app-btn app-btn-primary mt-5 w-full" @click="closeModal">{{ t('common.close') }}</button>
                     </div>

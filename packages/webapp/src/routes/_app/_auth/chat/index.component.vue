@@ -107,14 +107,14 @@ async function removeConversation(id: string) {
 
                 <div v-if="listError" class="app-alert app-alert-danger !text-xs">{{ listError }}</div>
 
-                <ul class="border-line max-h-[22rem] space-y-1.5 overflow-y-auto border-t px-2 pb-2 lg:max-h-none">
+                <ul class="app-border-line max-h-[22rem] space-y-1.5 overflow-y-auto border-t px-2 pb-2 lg:max-h-none">
                     <li v-if="loading" class="space-y-1.5 py-1.5">
                         <div v-for="n in 4" :key="n" class="app-skeleton h-11 !rounded-xl" />
                     </li>
-                    <li v-for="c in conversations" :key="c.id" class="group hover:bg-surface-2 relative rounded-xl transition-colors">
+                    <li v-for="c in conversations" :key="c.id" class="group app-hover-bg-surface-2 relative rounded-xl transition-colors">
                         <Link :to="`/chat/${c.agentId}?c=${c.id}`" class="block min-w-0 py-2.5 pr-8 pl-2.5 text-xs">
-                            <p class="group-hover-brand truncate font-semibold transition-colors">{{ c.title }}</p>
-                            <p class="text-faint text-xxs mt-1 flex items-center gap-1.5">
+                            <p class="app-group-hover-brand truncate font-semibold transition-colors">{{ c.title }}</p>
+                            <p class="app-text-faint app-text-xxs mt-1 flex items-center gap-1.5">
                                 <span class="truncate">{{ c.agentName }}</span>
                                 <span>·</span>
                                 <span class="whitespace-nowrap">{{ formatDate(c.updatedAt) }}</span>
@@ -122,7 +122,7 @@ async function removeConversation(id: string) {
                         </Link>
                         <button
                             type="button"
-                            class="app-hover-reveal text-faint text-hover-danger absolute top-1/2 right-1.5 block -translate-y-1/2 rounded-md p-2 transition-colors"
+                            class="app-hover-reveal app-text-faint app-hover-text-danger absolute top-1/2 right-1.5 block -translate-y-1/2 rounded-md p-2 transition-colors"
                             :title="t('chat.deleteChat')"
                             :aria-label="t('chat.deleteChat')"
                             @click="removeConversation(c.id)"
@@ -151,7 +151,7 @@ async function removeConversation(id: string) {
                             {{ filteredAgents.length }}
                         </span>
                     </h1>
-                    <p class="text-muted-2 mt-1 text-xs">{{ t('agents.subtitle') }}</p>
+                    <p class="app-text-muted mt-1 text-xs">{{ t('agents.subtitle') }}</p>
                 </div>
 
                 <!-- 搜索栏与标题同级，收窄后贴在操作行右侧 -->
@@ -162,12 +162,12 @@ async function removeConversation(id: string) {
                         :aria-label="t('agents.searchPlaceholder')"
                         class="app-input !pl-9 !text-xs"
                     />
-                    <span aria-hidden="true" class="text-faint absolute top-2.5 left-3 text-xs">🔍</span>
+                    <span aria-hidden="true" class="app-text-faint absolute top-2.5 left-3 text-xs">🔍</span>
                     <button
                         v-if="searchKeyword"
                         type="button"
                         :aria-label="t('chat.clearInput')"
-                        class="text-faint text-hover-strong absolute top-1.5 right-1.5 p-1.5 text-xs"
+                        class="app-text-faint app-hover-text-strong absolute top-1.5 right-1.5 p-1.5 text-xs"
                         @click="searchKeyword = ''"
                     >
                         ✕
@@ -198,7 +198,9 @@ async function removeConversation(id: string) {
                     <button
                         type="button"
                         class="absolute top-3.5 right-3.5 flex h-8 w-8 items-center justify-center rounded-full text-base transition-all active:scale-90"
-                        :class="favorites.includes(agent.id) ? 'bg-surface-3 text-warning' : 'text-faint text-hover-muted hover:bg-surface-3'"
+                        :class="
+                            favorites.includes(agent.id) ? 'app-bg-surface-3 app-text-warning' : 'app-text-faint app-hover-text-muted app-hover-bg-surface-3'
+                        "
                         :aria-pressed="favorites.includes(agent.id)"
                         :title="favorites.includes(agent.id) ? t('common.cancel') : t('agents.topPin')"
                         @click="(e) => toggleFavorite(agent.id, e)"
@@ -210,17 +212,17 @@ async function removeConversation(id: string) {
                         <div class="app-avatar-icon h-11 w-11 shrink-0 text-2xl transition-transform group-hover:scale-105">
                             {{ agent.emoji || agent.avatar || '🤖' }}
                         </div>
-                        <p class="group-hover-brand min-w-0 truncate text-sm font-bold transition-colors">{{ agent.name }}</p>
+                        <p class="app-group-hover-brand min-w-0 truncate text-sm font-bold transition-colors">{{ agent.name }}</p>
                     </div>
 
-                    <p class="text-muted-2 mt-3 line-clamp-2 min-h-10 flex-1 text-xs leading-relaxed">{{ agent.description || t('common.none') }}</p>
+                    <p class="app-text-muted mt-3 line-clamp-2 min-h-10 flex-1 text-xs leading-relaxed">{{ agent.description || t('common.none') }}</p>
 
                     <!-- 技能标签收敛成一行并弱化，主行动点交给下方按钮 -->
                     <div v-if="agent.skills?.length" class="mt-3 flex gap-1.5 overflow-hidden">
-                        <span v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="app-chip !text-xxs shrink-0 !px-2">
+                        <span v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="app-chip app-text-xxs shrink-0 !px-2">
                             {{ s.name }}
                         </span>
-                        <span v-if="agent.skills.length > 2" class="app-chip !text-xxs shrink-0 !px-2">+{{ agent.skills.length - 2 }}</span>
+                        <span v-if="agent.skills.length > 2" class="app-chip app-text-xxs shrink-0 !px-2">+{{ agent.skills.length - 2 }}</span>
                     </div>
 
                     <span class="app-btn app-btn-sm app-btn-block app-card-cta mt-4">

@@ -73,7 +73,7 @@ export function getServerMode(configured: string | undefined, serverMode?: strin
     return configured === 'light' || configured === 'dark' ? configured : 'system';
 }
 
-/** Web 端主题状态（Nuxt UI + theme.css 共用） */
+/** Web 端主题状态（Nuxt UI + 共享 core.css 共用） */
 export function useTheme() {
     const settings = useSiteSettings();
     ensureClientInit(settings.themeMode, settings.themeBrand);

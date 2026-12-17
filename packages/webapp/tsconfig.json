@@ -24,6 +24,6 @@
             "@commons/*": ["../commons/src/*"]
         }
     },
-    "include": ["src/**/*.ts", "src/**/*.vue", "scripts/**/*.ts", "tests", "drizzle.config.ts"],
+    "include": ["src/**/*.ts", "src/**/*.vue", "scripts/**/*.ts", "tests", "drizzle.config.ts", "vite.config.mjs"],
     "exclude": ["node_modules", "dist", ".output", ".tanstack"]
 }

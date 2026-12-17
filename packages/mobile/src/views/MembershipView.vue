@@ -304,7 +304,7 @@ function planActionLabel(plan: Plan): string {
 
                 <!-- 当前会员状态 -->
                 <div v-else class="app-card overflow-hidden">
-                    <div class="bg-brand-gradient p-5">
+                    <div class="app-bg-brand-gradient p-5">
                         <div class="flex items-center justify-between">
                             <div>
                                 <span class="app-chip">
@@ -315,7 +315,7 @@ function planActionLabel(plan: Plan): string {
                             <div class="text-3xl">👑</div>
                         </div>
 
-                        <div class="on-brand-line mt-4 space-y-2 border-t pt-3 text-xs opacity-95">
+                        <div class="app-on-brand-line mt-4 space-y-2 border-t pt-3 text-xs opacity-95">
                             <div class="flex justify-between">
                                 <span>{{ t('billing.dailyQuota') }}</span>
                                 <span class="font-bold">
@@ -355,25 +355,25 @@ function planActionLabel(plan: Plan): string {
                     <div v-for="plan in plans" :key="plan.id" :class="['app-card relative p-5', plan.code === status?.plan?.code ? 'app-card-brand' : '']">
                         <div
                             v-if="plan.code === 'pro'"
-                            class="bg-brand-gradient absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase"
+                            class="app-bg-brand-gradient absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase"
                         >
                             {{ t('billing.hotBadge') }}
                         </div>
                         <div class="flex items-start justify-between">
                             <div class="min-w-0 pr-2">
                                 <h3 class="text-base font-black">{{ plan.name }}</h3>
-                                <p class="text-muted-2 mt-1 text-[11px] leading-relaxed">{{ plan.description }}</p>
+                                <p class="app-text-muted mt-1 text-[11px] leading-relaxed">{{ plan.description }}</p>
                             </div>
                             <div class="shrink-0 text-right">
                                 <span class="text-2xl font-black">
                                     ¥{{ formatYuan(period === 'monthly' ? plan.monthlyPriceCents : plan.yearlyPriceCents) }}
                                 </span>
-                                <p class="text-faint text-[10px]">{{ period === 'monthly' ? t('billing.perMonth') : t('billing.perYear') }}</p>
+                                <p class="app-text-faint text-[10px]">{{ period === 'monthly' ? t('billing.perMonth') : t('billing.perYear') }}</p>
                             </div>
                         </div>
 
-                        <div class="text-soft mt-3 flex items-center gap-1.5 text-[11px]">
-                            <span class="text-brand font-bold">✓</span>
+                        <div class="app-text-soft mt-3 flex items-center gap-1.5 text-[11px]">
+                            <span class="app-text-brand font-bold">✓</span>
                             <span>{{ t('billing.dailyQuota') }}{{ t('common.colon') }}{{ plan.chatQuotaPerDay ?? t('billing.unlimited') }}</span>
                         </div>
 
@@ -407,19 +407,19 @@ function planActionLabel(plan: Plan): string {
                         <span>{{ t('billing.faqTitle') }}</span>
                     </h3>
                     <div class="space-y-2 text-xs">
-                        <details class="group bg-surface-2 text-soft rounded-xl p-3 transition-colors open:!bg-[color:var(--surface-3)]">
+                        <details class="group app-bg-surface-2 app-text-soft app-open-bg-surface-3 rounded-xl p-3 transition-colors">
                             <summary class="flex cursor-pointer list-none items-center justify-between font-bold select-none">
                                 <span>{{ t('billing.faq1Q') }}</span>
                                 <span class="text-[10px] transition-transform group-open:rotate-180">▼</span>
                             </summary>
-                            <p class="text-faint mt-2 text-[11px] leading-relaxed">{{ t('billing.faq1A') }}</p>
+                            <p class="app-text-faint mt-2 text-[11px] leading-relaxed">{{ t('billing.faq1A') }}</p>
                         </details>
-                        <details class="group bg-surface-2 text-soft rounded-xl p-3 transition-colors open:!bg-[color:var(--surface-3)]">
+                        <details class="group app-bg-surface-2 app-text-soft app-open-bg-surface-3 rounded-xl p-3 transition-colors">
                             <summary class="flex cursor-pointer list-none items-center justify-between font-bold select-none">
                                 <span>{{ t('billing.faq2Q') }}</span>
                                 <span class="text-[10px] transition-transform group-open:rotate-180">▼</span>
                             </summary>
-                            <p class="text-faint mt-2 text-[11px] leading-relaxed">{{ t('billing.faq2A') }}</p>
+                            <p class="app-text-faint mt-2 text-[11px] leading-relaxed">{{ t('billing.faq2A') }}</p>
                         </details>
                     </div>
                 </div>
@@ -433,14 +433,14 @@ function planActionLabel(plan: Plan): string {
                                 <p class="truncate font-semibold">
                                     {{ o.planCode }} · {{ o.period === 'yearly' ? t('billing.yearly') : t('billing.monthly') }}
                                 </p>
-                                <p class="text-faint mt-0.5 font-mono text-[10px]">{{ o.orderNo }}</p>
+                                <p class="app-text-faint mt-0.5 font-mono text-[10px]">{{ o.orderNo }}</p>
                             </div>
                             <div class="text-right">
                                 <p class="font-black">¥{{ formatYuan(o.amountCents) }}</p>
                                 <span :class="['app-badge mt-1', orderStatusTone(o.status)]">{{ t(orderStatusLabelKey(o.status)) }}</span>
                             </div>
                         </li>
-                        <li v-if="!orders.length" class="text-faint py-6 text-center text-xs">{{ t('billing.ordersEmpty') }}</li>
+                        <li v-if="!orders.length" class="app-text-faint py-6 text-center text-xs">{{ t('billing.ordersEmpty') }}</li>
                     </ul>
                 </div>
             </div>
@@ -461,23 +461,18 @@ function planActionLabel(plan: Plan): string {
             <ion-content class="ion-padding">
                 <div class="text-center">
                     <template v-if="paySuccess">
-                        <div class="text-brand mb-2 text-5xl">✓</div>
+                        <div class="app-text-brand mb-2 text-5xl">✓</div>
                         <h4 class="text-base font-bold">{{ t('billing.paySuccess') }}</h4>
                     </template>
                     <template v-else>
-                        <p class="text-muted-2 text-xs">
+                        <p class="app-text-muted text-xs">
                             {{ t('billing.orderNo') }}{{ t('common.colon') }}<span class="font-mono">{{ activeOrder?.orderNo }}</span>
                         </p>
                         <p class="mt-2 text-2xl font-black">¥{{ formatYuan(activeOrder?.amountCents) }}</p>
 
                         <div v-if="activeOrder?.mode === 'qrcode' && qrCodeDataUrl" class="mt-4 flex flex-col items-center">
-                            <img
-                                :src="qrCodeDataUrl"
-                                :alt="t('billing.wechatPay')"
-                                class="h-48 w-48 rounded-2xl border p-2"
-                                style="border-color: var(--line)"
-                            />
-                            <p class="text-faint mt-2 text-xs">{{ t('billing.scanToPay') }}</p>
+                            <img :src="qrCodeDataUrl" :alt="t('billing.wechatPay')" class="app-border-line h-48 w-48 rounded-2xl border p-2" />
+                            <p class="app-text-faint mt-2 text-xs">{{ t('billing.scanToPay') }}</p>
                         </div>
 
                         <div v-if="activeOrder?.mode === 'mock'" class="app-alert app-alert-warning mt-4 text-left">
@@ -489,7 +484,7 @@ function planActionLabel(plan: Plan): string {
 
                         <p v-if="payError" class="app-alert app-alert-danger mt-3">{{ payError }}</p>
 
-                        <p class="text-faint mt-4 text-xs">⏳ {{ t('billing.paying') }}</p>
+                        <p class="app-text-faint mt-4 text-xs">⏳ {{ t('billing.paying') }}</p>
                     </template>
                 </div>
             </ion-content>

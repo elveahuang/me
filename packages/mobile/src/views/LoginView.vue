@@ -65,8 +65,8 @@ function loginWithWechat() {
             <div class="flex min-h-full flex-col justify-center p-5">
                 <p v-if="networkKick" class="app-alert app-alert-warning mb-4">{{ t('auth.networkKickHint') }}</p>
                 <div class="app-card overflow-hidden">
-                    <div class="bg-brand-gradient px-6 py-6 text-center">
-                        <div class="on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black">ME</div>
+                    <div class="app-bg-brand-gradient px-6 py-6 text-center">
+                        <div class="app-on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black">ME</div>
                         <h1 class="mt-3 text-lg font-black">{{ t('nav.login') }}</h1>
                         <p class="mt-1 text-[11px] opacity-85">{{ t('auth.welcomeBack', { app: t('common.appName') }) }}</p>
                     </div>
@@ -104,7 +104,7 @@ function loginWithWechat() {
                     <span>{{ t('auth.wechatLogin') }}</span>
                 </button>
 
-                <p class="text-muted-2 mt-5 text-center text-xs">
+                <p class="app-text-muted mt-5 text-center text-xs">
                     {{ t('auth.noAccount') }}
                     <router-link to="/register" class="app-link">{{ t('nav.register') }}</router-link>
                 </p>

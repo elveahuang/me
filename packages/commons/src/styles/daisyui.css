@@ -1,0 +1,43 @@
+/* --------------------------------------------------------------------------------------------------------------------- */
+/* DaisyUI 基础层：插件加载 + 主题变量桥接到共享 --app-* 令牌，浅色/深色与品牌色随令牌切换 */
+/* --------------------------------------------------------------------------------------------------------------------- */
+
+@plugin 'daisyui' {
+    themes: false;
+    exclude: [ 'themecontroller'];
+    logs: false;
+}
+
+:root,
+body {
+    --color-base-100: var(--app-surface);
+    --color-base-200: var(--app-surface-fill-lighter);
+    --color-base-300: var(--app-surface-fill);
+    --color-base-content: var(--app-text-color);
+
+    --color-primary: var(--app-primary-color);
+    --color-primary-content: var(--app-primary-color-on);
+    --color-secondary: var(--app-primary-color-deep);
+    --color-secondary-content: var(--app-primary-color-on);
+    --color-accent: var(--app-info-color);
+    --color-accent-content: var(--app-white);
+    --color-neutral: var(--app-text-color);
+    --color-neutral-content: var(--app-surface);
+    --color-info: var(--app-info-color);
+    --color-info-content: var(--app-white);
+    --color-success: var(--app-success-color);
+    --color-success-content: var(--app-white);
+    --color-warning: var(--app-warning-color);
+    --color-warning-content: var(--app-black);
+    --color-error: var(--app-error-color);
+    --color-error-content: var(--app-white);
+
+    --radius-selector: var(--app-radius-sm);
+    --radius-field: var(--app-radius-sm);
+    --radius-box: var(--app-radius-md);
+    --size-selector: var(--app-space-xxs);
+    --size-field: var(--app-space-xxs);
+    --border: 1px;
+    --depth: 1;
+    --noise: 0;
+}

@@ -170,14 +170,14 @@ const currentRouteName = computed(() => {
 </script>
 
 <template>
-    <div class="bg-surface-2 text-strong flex min-h-screen flex-col antialiased">
+    <div class="app-bg-surface-2 app-text-strong flex min-h-screen flex-col antialiased">
         <!-- 1. 上面导航 (Top Navbar) -->
-        <header class="border-line bg-surface text-strong sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b px-4 sm:px-6">
+        <header class="app-border-line app-bg-surface app-text-strong sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b px-4 sm:px-6">
             <!-- 左侧：品牌 Logo + 菜单展开/收起 + 面包屑 -->
             <div class="flex items-center gap-3 sm:gap-4">
                 <button
                     type="button"
-                    class="border-line text-soft text-hover-strong hover:bg-surface-3 flex h-9 w-9 items-center justify-center rounded-lg border transition-colors lg:hidden"
+                    class="app-border-line app-text-soft app-hover-text-strong app-hover-bg-surface-3 flex h-9 w-9 items-center justify-center rounded-lg border transition-colors lg:hidden"
                     :aria-label="t('nav.menu')"
                     @click="mobileMenuOpen = !mobileMenuOpen"
                 >
@@ -185,7 +185,7 @@ const currentRouteName = computed(() => {
                 </button>
                 <button
                     type="button"
-                    class="border-line text-soft text-hover-strong hover:bg-surface-3 hidden h-9 w-9 items-center justify-center rounded-lg border transition-colors lg:flex"
+                    class="app-border-line app-text-soft app-hover-text-strong app-hover-bg-surface-3 hidden h-9 w-9 items-center justify-center rounded-lg border transition-colors lg:flex"
                     :title="t('nav.toggleSidebar')"
                     @click="toggleSidebar"
                 >
@@ -194,17 +194,17 @@ const currentRouteName = computed(() => {
 
                 <!-- 品牌标识 -->
                 <Link to="/admin" class="flex items-center gap-2.5">
-                    <div class="bg-brand-gradient flex h-8 w-8 items-center justify-center rounded-xl text-sm font-black">ME</div>
-                    <span class="text-strong hidden text-base font-black tracking-tight sm:inline-block">
+                    <div class="app-bg-brand-gradient flex h-8 w-8 items-center justify-center rounded-xl text-sm font-black">ME</div>
+                    <span class="app-text-strong hidden text-base font-black tracking-tight sm:inline-block">
                         {{ t('common.adminAppName') }}
                     </span>
                 </Link>
 
                 <!-- 面包屑分隔符与当前定位 -->
-                <div class="border-line text-faint hidden items-center gap-2 border-l pl-3 text-xs md:flex">
+                <div class="app-border-line app-text-faint hidden items-center gap-2 border-l pl-3 text-xs md:flex">
                     <Link to="/admin" class="app-link">{{ t('nav.admin') }}</Link>
                     <span>/</span>
-                    <span class="text-strong font-semibold">{{ currentRouteName }}</span>
+                    <span class="app-text-strong font-semibold">{{ currentRouteName }}</span>
                 </div>
             </div>
 
@@ -224,17 +224,17 @@ const currentRouteName = computed(() => {
                 </Link>
 
                 <!-- 管理员身份徽章 -->
-                <div v-if="session" class="border-line flex items-center gap-2 border-l pl-2">
-                    <div class="bg-brand flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold">
+                <div v-if="session" class="app-border-line flex items-center gap-2 border-l pl-2">
+                    <div class="app-bg-brand flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold">
                         {{ session.user.name?.[0]?.toUpperCase() || 'A' }}
                     </div>
                     <div class="hidden text-left lg:block">
-                        <p class="text-strong max-w-[100px] truncate text-xs leading-tight font-bold">{{ session.user.name }}</p>
-                        <span class="text-brand text-xxs font-semibold tracking-wider uppercase">Admin</span>
+                        <p class="app-text-strong max-w-[100px] truncate text-xs leading-tight font-bold">{{ session.user.name }}</p>
+                        <span class="app-text-brand app-text-xxs font-semibold tracking-wider uppercase">Admin</span>
                     </div>
                     <button
                         type="button"
-                        class="text-faint text-hover-danger ml-1 p-2 text-xs transition-colors"
+                        class="app-text-faint app-hover-text-danger ml-1 p-2 text-xs transition-colors"
                         :title="t('nav.logout')"
                         @click="handleLogout"
                     >
@@ -248,7 +248,10 @@ const currentRouteName = computed(() => {
         <div class="flex flex-1 overflow-hidden">
             <!-- 2. 左边菜单 (Left Sidebar) - 桌面端 -->
             <aside
-                :class="['border-line bg-surface hidden flex-col border-r transition-all duration-200 select-none lg:flex', sidebarCollapsed ? 'w-16' : 'w-60']"
+                :class="[
+                    'app-border-line app-bg-surface hidden flex-col border-r transition-all duration-200 select-none lg:flex',
+                    sidebarCollapsed ? 'w-16' : 'w-60',
+                ]"
             >
                 <div class="flex-1 space-y-3 overflow-y-auto px-3 py-4">
                     <div v-for="group in navGroups" :key="group.key" class="space-y-1">
@@ -256,14 +259,14 @@ const currentRouteName = computed(() => {
                         <button
                             v-if="!sidebarCollapsed"
                             type="button"
-                            class="text-faint text-hover-muted hover:bg-surface-3 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-bold tracking-wider uppercase transition-colors"
+                            class="app-text-faint app-hover-text-muted app-hover-bg-surface-3 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-bold tracking-wider uppercase transition-colors"
                             :aria-expanded="isGroupOpen(group.key)"
                             @click="toggleGroup(group.key)"
                         >
                             <span>{{ group.title }}</span>
-                            <span class="text-xxs transition-transform duration-200" :class="isGroupOpen(group.key) ? 'rotate-90' : ''">▸</span>
+                            <span class="app-text-xxs transition-transform duration-200" :class="isGroupOpen(group.key) ? 'rotate-90' : ''">▸</span>
                         </button>
-                        <p v-else class="bg-surface-3 mx-2 my-2 h-px"></p>
+                        <p v-else class="app-bg-surface-3 mx-2 my-2 h-px"></p>
 
                         <Link
                             v-for="item in sidebarCollapsed || isGroupOpen(group.key) ? group.items : []"
@@ -282,16 +285,18 @@ const currentRouteName = computed(() => {
                 </div>
 
                 <!-- 侧边栏底部简要状态 -->
-                <div v-if="!sidebarCollapsed" class="border-line bg-surface-2 text-faint border-t p-3 text-center text-xs">ME Platform v26.3 · Admin</div>
+                <div v-if="!sidebarCollapsed" class="app-border-line app-bg-surface-2 app-text-faint border-t p-3 text-center text-xs">
+                    ME Platform v26.3 · Admin
+                </div>
             </aside>
 
             <!-- 移动端侧边抽屉菜单 -->
             <template v-if="mobileMenuOpen">
                 <div class="app-drawer-backdrop lg:hidden" @click="mobileMenuOpen = false"></div>
                 <div ref="mobileMenuRef" class="app-drawer app-drawer-left lg:hidden" role="dialog" aria-modal="true" :aria-label="t('common.adminAppName')">
-                    <div class="border-line flex items-center justify-between border-t px-4 py-3.5">
-                        <span class="text-strong text-sm font-bold">{{ t('common.adminAppName') }}</span>
-                        <button type="button" class="text-faint text-hover-strong p-2" :aria-label="t('common.close')" @click="mobileMenuOpen = false">
+                    <div class="app-border-line flex items-center justify-between border-t px-4 py-3.5">
+                        <span class="app-text-strong text-sm font-bold">{{ t('common.adminAppName') }}</span>
+                        <button type="button" class="app-text-faint app-hover-text-strong p-2" :aria-label="t('common.close')" @click="mobileMenuOpen = false">
                             ✕
                         </button>
                     </div>

@@ -674,12 +674,7 @@ async function copyConversationMarkdown() {
                                 <template v-for="(seg, i) in segs" :key="i">
                                     <div
                                         v-if="seg.kind === 'reasoning'"
-                                        class="my-1 mb-2 rounded-xl border px-3 py-2 text-[11px] leading-relaxed whitespace-pre-wrap"
-                                        style="
-                                            border-color: color-mix(in oklab, var(--info) 28%, transparent);
-                                            background-color: color-mix(in oklab, var(--info) 8%, transparent);
-                                            color: var(--info);
-                                        "
+                                        class="app-alert app-alert-info my-1 mb-2 rounded-xl px-3 py-2 text-[11px] leading-relaxed whitespace-pre-wrap"
                                     >
                                         💭 {{ seg.value }}
                                     </div>
@@ -689,8 +684,7 @@ async function copyConversationMarkdown() {
                                         <button
                                             v-if="seg.isImage"
                                             type="button"
-                                            class="overflow-hidden rounded-xl border"
-                                            style="border-color: var(--line)"
+                                            class="app-border-line overflow-hidden rounded-xl border"
                                             @click="previewImage = mediaUrl(seg)"
                                         >
                                             <img :src="mediaUrl(seg)" :alt="seg.value" class="max-h-44 object-cover" />
@@ -704,11 +698,11 @@ async function copyConversationMarkdown() {
                                             :title="seg.value"
                                         >
                                             <span class="truncate">{{ seg.value }}</span>
-                                            <span class="text-faint text-[9px]">{{ t('chat.downloadFile') }}</span>
+                                            <span class="app-text-faint text-[9px]">{{ t('chat.downloadFile') }}</span>
                                         </a>
                                     </div>
                                     <Suspense v-else>
-                                        <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="markdown-body" />
+                                        <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="app-markdown" />
                                         <template #fallback>
                                             <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                                         </template>
@@ -720,7 +714,7 @@ async function copyConversationMarkdown() {
                                     type="button"
                                     :class="[
                                         'mt-1.5 inline-flex items-center gap-1 text-[10px] opacity-70 transition-opacity hover:opacity-100 active:opacity-100',
-                                        copyFailedId === m.id ? '!text-[color:var(--danger)]' : '',
+                                        copyFailedId === m.id ? 'app-text-danger' : '',
                                     ]"
                                     @click="copyMessage(m)"
                                 >
@@ -737,7 +731,7 @@ async function copyConversationMarkdown() {
                             </div>
                         </div>
 
-                        <div v-if="chat.status === 'submitted' || chat.status === 'streaming'" class="text-faint flex items-center gap-2 py-2 text-xs">
+                        <div v-if="chat.status === 'submitted' || chat.status === 'streaming'" class="app-text-faint flex items-center gap-2 py-2 text-xs">
                             <span class="inline-block animate-spin">🌀</span>
                             <span>{{ t('chat.thinking') }}</span>
                         </div>
@@ -763,7 +757,7 @@ async function copyConversationMarkdown() {
                     <div v-else class="flex h-full flex-col items-center justify-center py-10 text-center">
                         <div class="app-avatar-icon h-16 w-16 !rounded-3xl text-3xl">{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</div>
                         <h3 class="mt-3 text-base font-bold">{{ t('chat.welcomeTitle') }} · {{ agentInfo?.name || '' }}</h3>
-                        <p class="text-faint mt-1 max-w-xs text-xs">{{ agentInfo?.description || t('chat.welcomeDesc') }}</p>
+                        <p class="app-text-faint mt-1 max-w-xs text-xs">{{ agentInfo?.description || t('chat.welcomeDesc') }}</p>
 
                         <div class="mt-6 flex w-full max-w-sm flex-col gap-2.5">
                             <div
@@ -771,12 +765,12 @@ async function copyConversationMarkdown() {
                                 :key="prompt"
                                 class="app-card app-card-hover flex items-center justify-between px-3.5 py-2.5 text-left text-xs"
                             >
-                                <button type="button" class="text-soft flex-1 text-left" @click="handleSubmit(prompt)">
+                                <button type="button" class="app-text-soft flex-1 text-left" @click="handleSubmit(prompt)">
                                     {{ prompt }}
                                 </button>
                                 <button
                                     type="button"
-                                    class="text-faint text-hover-brand ml-2 shrink-0 p-1 text-xs"
+                                    class="app-text-faint app-hover-text-brand ml-2 shrink-0 p-1 text-xs"
                                     :title="t('chat.usePrompt')"
                                     @click="fillPrompt(prompt)"
                                 >
@@ -791,22 +785,22 @@ async function copyConversationMarkdown() {
                 <div v-if="showScrollBottom" class="fixed right-4 bottom-20 z-50">
                     <button
                         type="button"
-                        class="bg-brand flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-lg transition-transform active:scale-95"
+                        class="app-bg-brand flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-lg transition-transform active:scale-95"
                         @click="scrollToBottom"
                     >
                         <span>↓ {{ t('chat.scrollToBottom') }}</span>
-                        <span v-if="hasNewMessage" class="flex h-2 w-2 animate-ping rounded-full bg-[color:var(--warning)]" />
+                        <span v-if="hasNewMessage" class="app-bg-warning flex h-2 w-2 animate-ping rounded-full" />
                     </button>
                 </div>
 
                 <!-- 输入栏 -->
-                <div class="sticky bottom-0 p-3" style="border-top: 1px solid var(--line); background-color: var(--surface)">
+                <div class="app-bg-surface app-border-line sticky bottom-0 border-t p-3">
                     <!-- 待发送附件 -->
                     <div v-if="pendingAttachments.length" class="mb-2 flex flex-wrap gap-2">
                         <span v-for="a in pendingAttachments" :key="a.id" class="app-chip max-w-[13rem] !py-1">
                             <span class="truncate">{{ a.filename }}</span>
-                            <span class="text-faint text-[9px]">{{ formatBytes(a.size) }}</span>
-                            <button type="button" class="text-faint" :aria-label="t('common.delete')" @click="removePendingAttachment(a.id)">✕</button>
+                            <span class="app-text-faint text-[9px]">{{ formatBytes(a.size) }}</span>
+                            <button type="button" class="app-text-faint" :aria-label="t('common.delete')" @click="removePendingAttachment(a.id)">✕</button>
                         </span>
                     </div>
                     <div v-if="attachError" class="app-alert app-alert-danger mb-2 !text-[10px]">{{ attachError }}</div>
@@ -834,7 +828,7 @@ async function copyConversationMarkdown() {
                             <button
                                 v-if="input"
                                 type="button"
-                                class="text-faint text-hover-strong absolute top-1/2 right-2 -translate-y-1/2 text-xs"
+                                class="app-text-faint app-hover-text-strong absolute top-1/2 right-2 -translate-y-1/2 text-xs"
                                 :title="t('chat.clearInput')"
                                 :aria-label="t('chat.clearInput')"
                                 @click="input = ''"
@@ -899,18 +893,18 @@ async function copyConversationMarkdown() {
                         class="app-card flex w-full items-center gap-3 p-2.5 text-left"
                         @click="pickAttachment(item)"
                     >
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[color:var(--surface-3)]">
+                        <span class="app-bg-surface-3 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg">
                             <img v-if="item.isImage && item.url" :src="item.url" :alt="item.filename" class="h-full w-full object-cover" />
                             <span v-else class="text-sm">📄</span>
                         </span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-[11px] font-bold">{{ item.filename }}</span>
-                            <span class="text-faint text-[9px]">{{ formatBytes(item.size) }}</span>
+                            <span class="app-text-faint text-[9px]">{{ formatBytes(item.size) }}</span>
                         </span>
                         <span v-if="pendingAttachments.some((a) => a.id === item.id)" class="app-badge app-badge-success shrink-0 !text-[9px]">✓</span>
                     </button>
                 </div>
-                <p v-else class="text-faint mt-6 text-center text-xs">{{ t('attachments.empty') }}</p>
+                <p v-else class="app-text-faint mt-6 text-center text-xs">{{ t('attachments.empty') }}</p>
             </ion-content>
         </ion-modal>
 
@@ -945,11 +939,11 @@ async function copyConversationMarkdown() {
                     <li v-for="c in conversations" :key="c.id" class="app-card flex items-center justify-between p-3">
                         <button type="button" class="min-w-0 flex-1 text-left" @click="switchConversation(c)">
                             <p class="truncate text-xs font-semibold">{{ c.title }}</p>
-                            <p class="text-faint mt-0.5 text-[10px]">{{ formatDate(c.updatedAt) }}</p>
+                            <p class="app-text-faint mt-0.5 text-[10px]">{{ formatDate(c.updatedAt) }}</p>
                         </button>
-                        <button type="button" class="text-faint ml-2 p-1" :aria-label="t('common.delete')" @click="deleteConv(c.id, $event)">🗑</button>
+                        <button type="button" class="app-text-faint ml-2 p-1" :aria-label="t('common.delete')" @click="deleteConv(c.id, $event)">🗑</button>
                     </li>
-                    <li v-if="!conversations.length" class="text-faint py-8 text-center text-xs">{{ t('chat.noMessages') }}</li>
+                    <li v-if="!conversations.length" class="app-text-faint py-8 text-center text-xs">{{ t('chat.noMessages') }}</li>
                 </ul>
             </ion-content>
         </ion-modal>

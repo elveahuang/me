@@ -95,7 +95,7 @@ async function logout() {
                         <span v-if="session?.user.role === 'admin'" class="app-badge app-badge-danger uppercase">Admin</span>
                         <span v-if="membership?.plan" class="app-badge app-chip-brand">{{ membership.plan.name }}</span>
                     </div>
-                    <p class="text-faint mt-1 truncate text-xs">{{ session?.user.email }}</p>
+                    <p class="app-text-faint mt-1 truncate text-xs">{{ session?.user.email }}</p>
                 </div>
             </div>
 
@@ -120,7 +120,7 @@ async function logout() {
                         >
                             <AppIcon :name="item.icon" :size="17" />
                             <span>{{ item.label }}</span>
-                            <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger !text-xxs ml-auto !px-1.5 max-md:ml-1">
+                            <span v-if="item.showUnread && unreadCount > 0" class="app-badge app-badge-danger app-text-xxs ml-auto !px-1.5 max-md:ml-1">
                                 {{ unreadCount > 99 ? '99+' : unreadCount }}
                             </span>
                         </Link>

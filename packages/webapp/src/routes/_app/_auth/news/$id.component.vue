@@ -63,15 +63,15 @@ watch(
         <article v-else-if="article" class="space-y-5">
             <header class="space-y-3">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span v-if="article.pinned" class="app-chip app-chip-brand !text-xxs">
+                    <span v-if="article.pinned" class="app-chip app-chip-brand app-text-xxs">
                         <AppIcon name="pin-outline" :size="11" />
                         <span>{{ t('agents.topPin') }}</span>
                     </span>
-                    <span class="app-chip !text-xxs">{{ article.category }}</span>
-                    <span v-for="tag in article.tags" :key="tag" class="app-chip !text-xxs">{{ tag }}</span>
+                    <span class="app-chip app-text-xxs">{{ article.category }}</span>
+                    <span v-for="tag in article.tags" :key="tag" class="app-chip app-text-xxs">{{ tag }}</span>
                 </div>
                 <h1 class="text-2xl font-black tracking-tight sm:text-3xl">{{ article.title }}</h1>
-                <div class="text-faint flex items-center gap-4 text-xs">
+                <div class="app-text-faint flex items-center gap-4 text-xs">
                     <span>{{ t('news.publishedAt') }}{{ t('common.colon') }}{{ formatDate(article.publishedAt || article.createdAt) }}</span>
                     <span class="inline-flex items-center gap-1">
                         <AppIcon name="eye-outline" :size="13" />
@@ -82,16 +82,16 @@ watch(
 
             <img v-if="article.coverImage" :src="article.coverImage" :alt="article.title" class="max-h-96 w-full rounded-2xl object-cover" />
 
-            <div v-if="article.summary" class="app-panel text-muted-2 p-4 text-xs leading-relaxed">{{ article.summary }}</div>
+            <div v-if="article.summary" class="app-panel app-text-muted p-4 text-xs leading-relaxed">{{ article.summary }}</div>
 
             <MarkdownContent :value="article.content" />
 
-            <section v-if="article.related?.length" class="border-line space-y-3 border-t pt-5">
+            <section v-if="article.related?.length" class="app-border-line space-y-3 border-t pt-5">
                 <h2 class="text-sm font-black">{{ t('news.relatedTitle') }}</h2>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <Link v-for="item in article.related" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover p-3">
                         <p class="line-clamp-2 text-xs font-bold">{{ item.title }}</p>
-                        <p class="text-faint text-xxs mt-1.5">{{ formatDate(item.publishedAt || item.createdAt) }}</p>
+                        <p class="app-text-faint app-text-xxs mt-1.5">{{ formatDate(item.publishedAt || item.createdAt) }}</p>
                     </Link>
                 </div>
             </section>

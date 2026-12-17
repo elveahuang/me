@@ -84,15 +84,15 @@ function dismiss(id: string) {
             />
             <div class="min-w-0 flex-1">
                 <p class="text-[11px] font-bold">{{ item.title }}</p>
-                <p v-if="item.content" class="text-muted-2 mt-0.5 line-clamp-2 text-[10px] leading-relaxed">{{ item.content }}</p>
+                <p v-if="item.content" class="app-text-muted mt-0.5 line-clamp-2 text-[10px] leading-relaxed">{{ item.content }}</p>
                 <div class="mt-1.5 flex items-center gap-2">
                     <a v-if="item.linkUrl" :href="apiUrl(item.linkUrl)" class="app-link text-[10px] underline" @click.prevent="openLink(item.linkUrl)">
                         {{ item.linkText || t('common.viewDetail') }}
                     </a>
-                    <span v-if="item.endsAt" class="text-faint text-[9px]">{{ t('common.endsAt', { date: formatDate(item.endsAt) }) }}</span>
+                    <span v-if="item.endsAt" class="app-text-faint text-[9px]">{{ t('common.endsAt', { date: formatDate(item.endsAt) }) }}</span>
                 </div>
             </div>
-            <button type="button" class="text-faint -m-1 shrink-0 p-1.5 text-xs leading-none" :aria-label="t('common.close')" @click="dismiss(item.id)">
+            <button type="button" class="app-text-faint -m-1 shrink-0 p-1.5 text-xs leading-none" :aria-label="t('common.close')" @click="dismiss(item.id)">
                 ✕
             </button>
         </div>

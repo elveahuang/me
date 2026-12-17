@@ -120,7 +120,7 @@ async function removeConversation(id: string) {
 <template>
     <aside :class="rootClass">
         <div class="p-3">
-            <Link to="/chat" class="text-muted-2 text-hover-brand flex items-center gap-1.5 text-xs font-semibold transition-colors">
+            <Link to="/chat" class="app-text-muted app-hover-text-brand flex items-center gap-1.5 text-xs font-semibold transition-colors">
                 <span>{{ backArrow }}{{ t('nav.agents') }}</span>
             </Link>
         </div>
@@ -157,18 +157,18 @@ async function removeConversation(id: string) {
                     <button
                         :class="[
                             'w-full truncate rounded-xl px-3 py-2 pr-14 text-left text-xs transition-colors',
-                            c.id === activeId ? 'bg-brand-soft font-semibold' : 'text-soft hover:bg-surface-3',
+                            c.id === activeId ? 'app-bg-brand-soft font-semibold' : 'app-text-soft app-hover-bg-surface-3',
                         ]"
                         :title="c.title"
                         @click="emit('select', { id: c.id, agentId: c.agentId })"
                     >
                         {{ c.title }}
-                        <span v-if="showAgentName" class="text-faint text-xxs mt-0.5 block truncate">{{ c.agentName }}</span>
+                        <span v-if="showAgentName" class="app-text-faint app-text-xxs mt-0.5 block truncate">{{ c.agentName }}</span>
                     </button>
                     <div class="app-hover-reveal absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
                         <button
                             type="button"
-                            class="text-faint text-hover-brand rounded p-2 transition-colors"
+                            class="app-text-faint app-hover-text-brand rounded p-2 transition-colors"
                             :title="t('chat.renameChat')"
                             :aria-label="t('chat.renameChat')"
                             @click.stop="startRename(c)"
@@ -177,7 +177,7 @@ async function removeConversation(id: string) {
                         </button>
                         <button
                             type="button"
-                            class="text-faint text-hover-danger rounded p-2 transition-colors"
+                            class="app-text-faint app-hover-text-danger rounded p-2 transition-colors"
                             :title="t('chat.deleteChat')"
                             :aria-label="t('chat.deleteChat')"
                             @click.stop="removeConversation(c.id)"
@@ -188,7 +188,7 @@ async function removeConversation(id: string) {
                 </template>
             </li>
 
-            <li v-if="!filteredConversations.length && !loading && !error" class="text-faint px-3 py-4 text-center text-xs">
+            <li v-if="!filteredConversations.length && !loading && !error" class="app-text-faint px-3 py-4 text-center text-xs">
                 {{ searchQuery ? t('admin.noData') : t('chat.noMessages') }}
             </li>
         </ul>

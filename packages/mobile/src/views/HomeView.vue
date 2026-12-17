@@ -147,7 +147,7 @@ const filteredAgents = computed(() => {
                 <ion-searchbar v-model="searchKeyword" :placeholder="t('agents.searchPlaceholder')" :debounce="200" class="p-0 text-xs" />
             </ion-toolbar>
             <!-- 分类滑动胶囊栏 -->
-            <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2 text-xs">
+            <div class="app-no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2 text-xs">
                 <button
                     v-for="cat in [
                         { key: 'all', label: t('agents.categoryAll') },
@@ -160,7 +160,7 @@ const filteredAgents = computed(() => {
                     type="button"
                     :class="[
                         'shrink-0 rounded-full px-3 py-1 font-bold transition-all active:scale-95',
-                        activeCategory === cat.key ? 'bg-brand shadow-xs' : 'bg-surface-2 text-muted hover:bg-[color:var(--surface-3)]',
+                        activeCategory === cat.key ? 'app-bg-brand shadow-xs' : 'app-bg-surface-2 app-text-muted app-hover-bg-surface-3',
                     ]"
                     @click="activeCategory = cat.key"
                 >
@@ -178,7 +178,7 @@ const filteredAgents = computed(() => {
 
             <div class="p-4">
                 <BulletinBanner position="home" />
-                <p class="text-faint mb-3 text-[11px]">{{ t('agents.subtitle') }}</p>
+                <p class="app-text-faint mb-3 text-[11px]">{{ t('agents.subtitle') }}</p>
 
                 <div v-if="error" class="app-alert app-alert-danger mb-3 flex items-center justify-between gap-2 !text-[11px]">
                     <span>{{ error }}</span>
@@ -197,7 +197,7 @@ const filteredAgents = computed(() => {
                         <button
                             type="button"
                             class="absolute top-3 right-3 p-1 text-sm leading-none transition-transform active:scale-90"
-                            :class="favorites.includes(agent.id) ? 'text-[color:var(--warning)]' : 'text-faint'"
+                            :class="favorites.includes(agent.id) ? 'app-text-warning' : 'app-text-faint'"
                             :aria-label="t('common.favorite')"
                             :aria-pressed="favorites.includes(agent.id)"
                             @click="(e) => toggleFavorite(agent.id, e)"
@@ -210,17 +210,17 @@ const filteredAgents = computed(() => {
                                 <span class="app-avatar-icon h-9 w-9 shrink-0 text-xl">{{ agent.emoji || agent.avatar || '🤖' }}</span>
                                 <div class="min-w-0 flex-1">
                                     <span class="block truncate text-xs font-bold">{{ agent.name }}</span>
-                                    <span v-if="favorites.includes(agent.id)" class="text-[9px] font-extrabold text-[color:var(--warning)]">
+                                    <span v-if="favorites.includes(agent.id)" class="app-text-warning text-[9px] font-extrabold">
                                         {{ t('agents.topPin') }}
                                     </span>
                                 </div>
                             </div>
-                            <p class="text-muted-2 mt-2 line-clamp-2 text-[11px] leading-relaxed">{{ agent.description || t('common.none') }}</p>
+                            <p class="app-text-muted mt-2 line-clamp-2 text-[11px] leading-relaxed">{{ agent.description || t('common.none') }}</p>
                         </div>
 
                         <div v-if="agent.skills?.length" class="mt-3 flex flex-wrap gap-1">
                             <span v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="app-chip !text-[9px]"> {{ s.name }} </span>
-                            <span v-if="agent.skills.length > 2" class="text-faint text-[9px]">+{{ agent.skills.length - 2 }}</span>
+                            <span v-if="agent.skills.length > 2" class="app-text-faint text-[9px]">+{{ agent.skills.length - 2 }}</span>
                         </div>
                     </router-link>
                 </div>
@@ -231,13 +231,13 @@ const filteredAgents = computed(() => {
                 </div>
 
                 <!-- 失败时不渲染空态：否则「还没有智能体」会把「接口挂了」读成「真的没有数据」 -->
-                <div v-if="!filteredAgents.length && !loading && !error" class="text-faint py-16 text-center text-xs">
+                <div v-if="!filteredAgents.length && !loading && !error" class="app-text-faint py-16 text-center text-xs">
                     <p class="mb-2 text-3xl">🔍</p>
-                    <p class="text-strong font-bold">{{ t('agents.noAgents') }}</p>
+                    <p class="app-text-strong font-bold">{{ t('agents.noAgents') }}</p>
                     <button
                         v-if="searchKeyword || activeCategory !== 'all'"
                         type="button"
-                        class="bg-surface-3 text-primary-600 mt-3 rounded-xl px-3 py-1.5 font-bold transition-transform active:scale-95"
+                        class="app-bg-surface-3 app-text-brand mt-3 rounded-xl px-3 py-1.5 font-bold transition-transform active:scale-95"
                         @click="
                             searchKeyword = '';
                             activeCategory = 'all';

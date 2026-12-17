@@ -46,9 +46,9 @@ const typeActions = computed(() => [
 /** 等级左边线走主题语义色（裸 emerald/amber/red 调色板会绕过浅色/深色适配，违反主题令牌约定） */
 const levelBorder: Record<string, string> = {
     info: '',
-    success: 'border-l-2 border-l-[color:var(--success)]',
-    warning: 'border-l-2 border-l-[color:var(--warning)]',
-    danger: 'border-l-2 border-l-[color:var(--danger)]',
+    success: 'border-l-2 border-l-success',
+    warning: 'border-l-2 border-l-warning',
+    danger: 'border-l-2 border-l-danger',
 };
 
 /** 未读/类型筛选、搜索与下拉刷新共用 load()：先发后回的旧响应会把上一个条件的列表写回来（守卫在 useSequencedLoad） */
@@ -159,7 +159,7 @@ function openLink(item: NotificationRecord) {
             <ion-toolbar>
                 <ion-title class="!text-lg font-black">
                     {{ t('notifications.title') }}
-                    <span v-if="unread" class="ml-1 text-xs text-[color:var(--danger)]">({{ unread }})</span>
+                    <span v-if="unread" class="app-text-danger ml-1 text-xs">({{ unread }})</span>
                 </ion-title>
                 <template v-slot:end>
                     <button type="button" class="app-btn app-btn-ghost mr-1 !px-2 !py-1 !text-[11px]" :disabled="!unread || markingAll" @click="markAllRead">
@@ -214,22 +214,22 @@ function openLink(item: NotificationRecord) {
                         @keydown.space.prevent="markRead(item)"
                     >
                         <div class="flex items-start gap-2.5">
-                            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[color:var(--surface-3)] text-sm">
+                            <span class="app-bg-surface-3 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm">
                                 {{ iconFor(item.type) }}
                             </span>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-start gap-1.5">
                                     <p class="flex-1 text-[11px] leading-snug font-bold">{{ item.title }}</p>
-                                    <span v-if="!item.read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[color:var(--danger)]" />
+                                    <span v-if="!item.read" class="app-bg-danger mt-1 h-2 w-2 shrink-0 rounded-full" />
                                 </div>
-                                <p v-if="item.content" class="text-muted-2 mt-1 text-[10px] leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
+                                <p v-if="item.content" class="app-text-muted mt-1 text-[10px] leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
                                 <div class="mt-1.5 flex items-center gap-2">
-                                    <span class="text-faint text-[9px]">{{ formatRelativeTime(item.createdAt, locale) }}</span>
+                                    <span class="app-text-faint text-[9px]">{{ formatRelativeTime(item.createdAt, locale) }}</span>
                                     <!-- 服务端 normalizeLink 允许 / 开头的站内路径，原生壳下直接 href 会解析到 capacitor://localhost -->
                                     <a
                                         v-if="item.linkUrl"
                                         :href="apiUrl(item.linkUrl)"
-                                        class="text-primary-600 text-[9px] font-bold underline"
+                                        class="app-text-brand text-[9px] font-bold underline"
                                         @click.prevent.stop="openLink(item)"
                                     >
                                         {{ t('common.viewDetail') }}
@@ -240,7 +240,7 @@ function openLink(item: NotificationRecord) {
                     </div>
                 </div>
 
-                <div v-else-if="!error" class="text-faint py-16 text-center text-xs">
+                <div v-else-if="!error" class="app-text-faint py-16 text-center text-xs">
                     <p class="mb-2 text-3xl">🔔</p>
                     <p class="font-bold">{{ t('notifications.empty') }}</p>
                     <p class="mt-1">{{ t('notifications.emptyHint') }}</p>
