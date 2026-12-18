@@ -104,46 +104,66 @@ const assetCards = computed<StatCard[]>(() => {
 <template>
     <div class="space-y-8">
         <!-- 加载失败提示：否则所有 KPI 显示 0，会被误读为「平台无数据」 -->
-        <div v-if="loadError" class="app-alert app-alert-danger flex items-center justify-between gap-3">
-            <span>{{ loadError }}</span>
-            <button type="button" class="app-btn app-btn-outline app-btn-sm shrink-0" @click="load">{{ t('common.retry') }}</button>
-        </div>
+        <UAlert color="error" variant="soft" v-if="loadError"
+            ><template #description
+                ><div class="flex flex-wrap items-center justify-between gap-3">
+                    <span>{{ loadError }}</span>
+                    <UButton color="neutral" variant="outline" size="sm" type="button" class="shrink-0" @click="load">{{ t('common.retry') }}</UButton>
+                </div></template
+            ></UAlert
+        >
 
         <!-- 头部欢迎与快捷入口：仅主操作保留品牌色，其余降权为次级按钮 -->
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('admin.dashboardTitle') }}</h1>
-                <p class="app-page-subtitle mt-1">{{ t('admin.dashboardSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('admin.dashboardTitle') }}</h1>
+                <p class="app-text-faint mt-1 text-xs leading-normal">{{ t('admin.dashboardSubtitle') }}</p>
             </div>
-            <div class="app-page-actions !mb-0">
-                <Link to="/admin/agents" class="app-btn app-btn-primary app-btn-sm">＋ {{ t('agents.createAgent') }}</Link>
-                <Link to="/admin/plans" class="app-btn app-btn-ghost app-btn-sm">💳 {{ t('nav.plans') }}</Link>
-                <Link to="/admin/orders" class="app-btn app-btn-ghost app-btn-sm">🧾 {{ t('nav.orders') }}</Link>
+            <div class="mb-0 flex flex-wrap items-center gap-2">
+                <Link
+                    to="/admin/agents"
+                    class="app-bg-brand app-text-on-brand inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap shadow-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
+                    >＋ {{ t('agents.createAgent') }}</Link
+                >
+                <Link
+                    to="/admin/plans"
+                    class="app-text-soft app-hover-bg-surface-3 app-hover-text-strong inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                    >💳 {{ t('nav.plans') }}</Link
+                >
+                <Link
+                    to="/admin/orders"
+                    class="app-text-soft app-hover-bg-surface-3 app-hover-text-strong inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                    >🧾 {{ t('nav.orders') }}</Link
+                >
             </div>
         </div>
 
         <!-- 首次加载骨架：接口未回来前不渲染 KPI/明细，避免全 0 被误读为「平台没有数据」 -->
         <div v-if="loading && !stats" class="space-y-4">
             <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
-                <div v-for="n in 4" :key="n" class="app-skeleton h-24 !rounded-2xl" />
+                <USkeleton v-for="n in 4" :key="n" class="h-24 rounded-2xl" />
             </div>
             <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <div v-for="n in 4" :key="n" class="app-skeleton h-14 !rounded-xl" />
+                <USkeleton v-for="n in 4" :key="n" class="h-14 rounded-xl" />
             </div>
         </div>
 
         <!-- 核心 KPI：标准 4 列两行，主指标实心卡 + 资产指标浅底条 -->
         <div v-else-if="stats" class="space-y-4">
             <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
-                <div v-for="card in primaryCards" :key="card.label" class="app-card p-5">
+                <UCard :ui="{ body: 'p-0' }" v-for="card in primaryCards" :key="card.label" class="p-5">
                     <p class="app-text-faint text-xs font-bold">{{ card.label }}</p>
                     <p class="app-text-strong mt-2 text-2xl font-black tabular-nums">{{ card.value }}</p>
                     <p v-if="card.hint" class="app-text-faint mt-1 text-xs">{{ card.hint }}</p>
-                </div>
+                </UCard>
             </div>
 
             <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <div v-for="card in assetCards" :key="card.label" class="app-panel flex items-center justify-between gap-3 px-4 py-3">
+                <div
+                    v-for="card in assetCards"
+                    :key="card.label"
+                    class="app-border-line app-bg-surface-2 flex items-center justify-between gap-3 rounded-xl border px-4 py-3"
+                >
                     <div class="min-w-0">
                         <p class="app-text-faint truncate text-xs font-bold">{{ card.label }}</p>
                         <p v-if="card.hint" class="app-text-faint app-text-xxs mt-0.5 truncate">{{ card.hint }}</p>
@@ -156,13 +176,13 @@ const assetCards = computed<StatCard[]>(() => {
         <!-- 详细数据面板：模型使用热度 + 最新动态 -->
         <div v-if="stats" class="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <!-- 模型调用活跃度排行 -->
-            <div class="app-card p-6">
+            <UCard :ui="{ body: 'p-0' }" class="p-6">
                 <div class="app-border-line mb-4 flex items-center justify-between border-t pb-3">
                     <h3 class="app-text-strong flex items-center gap-2 text-sm font-black">
                         <span>⚡</span>
                         <span>{{ t('admin.modelUsage') }}</span>
                     </h3>
-                    <Link to="/admin/providers" class="app-link text-xs"> {{ t('nav.providers') }} › </Link>
+                    <Link to="/admin/providers" class="app-text-brand cursor-pointer text-xs font-semibold hover:underline"> {{ t('nav.providers') }} › </Link>
                 </div>
 
                 <div v-if="stats?.modelUsage?.length" class="space-y-3.5">
@@ -186,16 +206,16 @@ const assetCards = computed<StatCard[]>(() => {
                     </div>
                     <p class="app-text-faint pt-2 text-center text-xs">{{ t('admin.waitingForData') }}</p>
                 </div>
-            </div>
+            </UCard>
 
             <!-- 最新活跃会话 -->
-            <div class="app-card p-6">
+            <UCard :ui="{ body: 'p-0' }" class="p-6">
                 <div class="app-border-line mb-3 flex items-center justify-between border-t pb-3">
                     <h3 class="app-text-strong flex items-center gap-2 text-sm font-black">
                         <span>💬</span>
                         <span>{{ t('admin.recentConversations') }}</span>
                     </h3>
-                    <Link to="/admin/conversations" class="app-link text-xs"> {{ t('common.all') }} › </Link>
+                    <Link to="/admin/conversations" class="app-text-brand cursor-pointer text-xs font-semibold hover:underline"> {{ t('common.all') }} › </Link>
                 </div>
 
                 <div v-if="stats?.recentConversations?.length" class="app-divide-line divide-y">
@@ -214,30 +234,32 @@ const assetCards = computed<StatCard[]>(() => {
                 </div>
                 <div v-else class="app-divide-line space-y-3 divide-y opacity-60">
                     <div v-for="n in 4" :key="n" class="flex items-center gap-2.5 pt-3">
-                        <div class="app-skeleton h-6 w-6 shrink-0 !rounded-full" />
+                        <USkeleton class="h-6 w-6 shrink-0 rounded-full" />
                         <div class="min-w-0 flex-1 space-y-1.5">
-                            <div class="app-skeleton app-skeleton-text !w-2/3" />
-                            <div class="app-skeleton app-skeleton-text !w-1/3" />
+                            <USkeleton class="h-3 w-2/3 rounded-full" />
+                            <USkeleton class="h-3 w-1/3 rounded-full" />
                         </div>
                     </div>
                     <p class="app-text-faint pt-3 text-center text-xs">{{ t('admin.waitingForData') }}</p>
                 </div>
-            </div>
+            </UCard>
 
             <!-- 最新入驻用户 -->
-            <div class="app-card p-6">
+            <UCard :ui="{ body: 'p-0' }" class="p-6">
                 <div class="app-border-line mb-3 flex items-center justify-between border-t pb-3">
                     <h3 class="app-text-strong flex items-center gap-2 text-sm font-black">
                         <span>👥</span>
                         <span>{{ t('admin.recentUsers') }}</span>
                     </h3>
-                    <Link to="/admin/users" class="app-link text-xs"> {{ t('nav.users') }} › </Link>
+                    <Link to="/admin/users" class="app-text-brand cursor-pointer text-xs font-semibold hover:underline"> {{ t('nav.users') }} › </Link>
                 </div>
 
                 <div v-if="stats?.recentUsers?.length" class="app-divide-line divide-y">
                     <div v-for="u in stats.recentUsers" :key="u.id" class="flex items-center justify-between py-3 text-xs">
                         <div class="flex min-w-0 items-center gap-2.5 pr-2">
-                            <div class="app-avatar-icon h-7 w-7 shrink-0 text-xs font-black">
+                            <div
+                                class="app-border-brand-soft app-bg-brand-soft inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border text-xs font-black"
+                            >
                                 {{ u.name?.[0]?.toUpperCase() || 'U' }}
                             </div>
                             <div class="min-w-0">
@@ -245,20 +267,20 @@ const assetCards = computed<StatCard[]>(() => {
                                 <p class="app-text-faint app-text-xxs truncate">{{ u.email }}</p>
                             </div>
                         </div>
-                        <span class="app-chip shrink-0">{{ u.role === 'admin' ? 'Admin' : 'User' }}</span>
+                        <UBadge color="neutral" variant="soft" size="xs" class="shrink-0 rounded-full">{{ u.role === 'admin' ? 'Admin' : 'User' }}</UBadge>
                     </div>
                 </div>
                 <div v-else class="app-divide-line space-y-3 divide-y opacity-60">
                     <div v-for="n in 4" :key="n" class="flex items-center gap-2.5 pt-3">
-                        <div class="app-skeleton h-7 w-7 shrink-0 !rounded-full" />
+                        <USkeleton class="h-7 w-7 shrink-0 rounded-full" />
                         <div class="min-w-0 flex-1 space-y-1.5">
-                            <div class="app-skeleton app-skeleton-text !w-1/2" />
-                            <div class="app-skeleton app-skeleton-text !w-3/4" />
+                            <USkeleton class="h-3 w-1/2 rounded-full" />
+                            <USkeleton class="h-3 w-3/4 rounded-full" />
                         </div>
                     </div>
                     <p class="app-text-faint pt-3 text-center text-xs">{{ t('admin.waitingForData') }}</p>
                 </div>
-            </div>
+            </UCard>
         </div>
     </div>
 </template>

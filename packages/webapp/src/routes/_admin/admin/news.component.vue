@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatDate } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 interface NewsRow {
     id: string;
@@ -216,7 +217,7 @@ async function togglePin(row: NewsRow) {
 }
 
 async function remove(row: NewsRow) {
-    if (!confirm(t('adminForm.newsDeleteConfirm', { title: row.title }))) return;
+    if (!(await confirmDialog(t('adminForm.newsDeleteConfirm', { title: row.title })))) return;
     try {
         await $fetch(`/api/admin/news/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'));
@@ -235,93 +236,109 @@ function goPage(next: number) {
 
 <template>
     <div class="space-y-6">
-        <div class="app-page-header !mb-0">
+        <div class="mb-0 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('nav.news') }}</h1>
-                <p class="app-page-subtitle">{{ t('news.subtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('nav.news') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('news.subtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <button class="app-btn app-btn-primary" @click="openCreate">{{ t('admin.addRecord') }}</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton color="primary" variant="solid" @click="openCreate">{{ t('admin.addRecord') }}</UButton>
             </div>
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger">{{ error }}</div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description>{{ error }}</template></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
 
         <!-- 编辑表单（右侧抽屉） -->
         <AdminDrawer :open="editing !== null" :title="editing?.id ? t('common.edit') : t('admin.addRecord')" width-class="sm:max-w-2xl" @close="editing = null">
             <div class="space-y-3">
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.newsTitlePlaceholder')"
                         v-model="form.title"
                         :placeholder="t('adminForm.newsTitlePlaceholder')"
-                        class="app-input sm:col-span-2"
+                        class="w-full sm:col-span-2"
                     />
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.newsCategoryPlaceholder')"
                         v-model="form.category"
                         :placeholder="t('adminForm.newsCategoryPlaceholder')"
-                        class="app-input"
                     />
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.newsTagsPlaceholder')"
                         v-model="form.tagsText"
                         :placeholder="t('adminForm.newsTagsPlaceholder')"
-                        class="app-input"
                     />
                     <!-- 封面：可从附件选择或直接上传，避免手填会过期的预签名地址 -->
                     <div class="sm:col-span-2">
                         <ImagePicker v-model="form.coverImage" :placeholder="t('adminForm.coverImagePlaceholder')" />
                     </div>
-                    <textarea
+                    <UTextarea
+                        size="sm"
                         :aria-label="t('adminForm.newsSummaryPlaceholder')"
                         v-model="form.summary"
-                        rows="2"
+                        :rows="2"
                         :placeholder="t('adminForm.newsSummaryPlaceholder')"
-                        class="app-input sm:col-span-2"
+                        class="w-full sm:col-span-2"
                     />
                     <div class="sm:col-span-2">
-                        <textarea
+                        <UTextarea
+                            size="sm"
+                            :ui="{ base: 'font-mono text-xs' }"
                             :aria-label="t('adminForm.newsContentPlaceholder')"
                             v-model="form.content"
-                            rows="10"
+                            :rows="10"
                             :placeholder="loadingContent ? t('adminForm.loadingContent') : t('adminForm.newsContentPlaceholder')"
                             :disabled="loadingContent || contentFailed"
-                            class="app-input !font-mono !text-xs"
+                            class="w-full"
                         />
                         <p v-if="loadingContent" class="app-text-faint mt-1 text-xs">{{ t('adminForm.loadingContent') }}</p>
-                        <p v-else-if="contentFailed" class="app-help-error mt-1 text-xs">
+                        <p v-else-if="contentFailed" class="app-text-danger mt-1 text-xs">
                             {{ t('adminForm.contentLoadFailed') }}
                             <button type="button" class="underline hover:no-underline" @click="retryContent">{{ t('common.retry') }}</button>
                         </p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <select v-model="form.status" :aria-label="t('common.status')" class="app-input !w-auto">
+                    <select
+                        v-model="form.status"
+                        :aria-label="t('common.status')"
+                        class="app-border-line app-bg-surface app-text-strong w-auto rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                    >
                         <option value="draft">{{ t('adminForm.statusDraft') }}</option>
                         <option value="published">{{ t('adminForm.statusPublished') }}</option>
                     </select>
-                    <input v-model="form.publishedAt" type="date" :aria-label="t('news.publishedAt')" class="app-input !w-auto" />
+                    <UInput size="sm" v-model="form.publishedAt" type="date" :aria-label="t('news.publishedAt')" class="w-auto" />
                     <label class="app-text-soft flex items-center gap-2 text-sm">
-                        <input v-model="form.pinned" type="checkbox" class="app-checkbox" />
+                        <input v-model="form.pinned" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                         <span>{{ t('adminForm.pin') }}</span>
                     </label>
                 </div>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" @click="editing = null">{{ t('common.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="saving || loadingContent || contentFailed" @click="save">
+                <UButton color="neutral" variant="ghost" @click="editing = null">{{ t('common.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="saving || loadingContent || contentFailed" @click="save">
                     {{ t('common.save') }}
-                </button>
+                </UButton>
             </template>
         </AdminDrawer>
 
         <!-- 列表 -->
-        <div class="app-card p-6">
+        <UCard :ui="{ body: 'p-0' }" class="p-6">
             <div class="mb-4 flex flex-wrap items-center gap-3">
-                <input v-model="keyword" :placeholder="t('common.search')" :aria-label="t('common.search')" class="app-input !w-48 !py-1.5 !text-xs" />
-                <select v-model="status" :aria-label="t('common.status')" class="app-input !w-auto !py-1.5 !text-xs">
+                <UInput size="sm" v-model="keyword" :placeholder="t('common.search')" :aria-label="t('common.search')" class="w-48" :ui="{ base: 'text-xs' }" />
+                <select
+                    v-model="status"
+                    :aria-label="t('common.status')"
+                    class="app-border-line app-bg-surface app-text-strong w-auto rounded-md border px-3 py-1.5 text-xs transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                >
                     <option value="all">{{ t('common.all') }}</option>
                     <option value="draft">{{ t('adminForm.statusDraft') }}</option>
                     <option value="published">{{ t('adminForm.statusPublished') }}</option>
@@ -330,11 +347,13 @@ function goPage(next: number) {
             </div>
 
             <div v-if="loading" class="space-y-2">
-                <div v-for="i in 3" :key="i" class="app-skeleton h-16 !rounded-xl" />
+                <USkeleton v-for="i in 3" :key="i" class="h-16 rounded-xl" />
             </div>
 
             <div v-else class="overflow-x-auto">
-                <table class="app-table">
+                <table
+                    class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+                >
                     <thead>
                         <tr>
                             <th>{{ t('adminForm.colTitle') }}</th>
@@ -347,7 +366,7 @@ function goPage(next: number) {
                     </thead>
                     <tbody>
                         <tr v-for="row in items" :key="row.id">
-                            <td class="app-table-cell-wrap">
+                            <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                                 <div class="flex items-center gap-2">
                                     <span v-if="row.pinned" aria-hidden="true">📌</span>
                                     <div class="min-w-0">
@@ -359,8 +378,8 @@ function goPage(next: number) {
                             <td class="app-text-muted text-xs">{{ row.category }}</td>
                             <td>
                                 <button
-                                    :class="row.status === 'published' ? 'app-badge-success' : 'app-badge-neutral'"
-                                    class="app-badge"
+                                    :class="row.status === 'published' ? 'app-bg-success-soft app-text-success' : 'app-bg-surface-3 app-text-muted'"
+                                    class="text-xxs inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold"
                                     @click="toggleStatus(row)"
                                 >
                                     {{ row.status === 'published' ? t('adminForm.statusPublished') : t('adminForm.statusDraft') }}
@@ -369,21 +388,21 @@ function goPage(next: number) {
                             <td class="app-text-muted text-xs tabular-nums">{{ row.viewCount }}</td>
                             <td class="app-text-faint text-xs">{{ formatDate(row.publishedAt || row.createdAt) }}</td>
                             <td>
-                                <div class="app-table-actions">
-                                    <button class="app-btn app-btn-ghost app-btn-sm" @click="togglePin(row)">
+                                <div class="flex items-center justify-end gap-1">
+                                    <UButton color="neutral" variant="ghost" size="sm" @click="togglePin(row)">
                                         {{ row.pinned ? t('adminForm.unpin') : t('adminForm.pin') }}
-                                    </button>
-                                    <button class="app-btn app-btn-ghost app-btn-sm" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                                    <button class="app-btn app-btn-danger app-btn-sm" @click="remove(row)">{{ t('common.delete') }}</button>
+                                    </UButton>
+                                    <UButton color="neutral" variant="ghost" size="sm" @click="openEdit(row)">{{ t('common.edit') }}</UButton>
+                                    <UButton color="error" variant="soft" size="sm" @click="remove(row)">{{ t('common.delete') }}</UButton>
                                 </div>
                             </td>
                         </tr>
                         <tr v-if="!items.length">
-                            <td colspan="6" class="!whitespace-normal">
-                                <div class="app-empty">
-                                    <span class="app-empty-icon">📰</span>
-                                    <p class="app-empty-title">{{ t('admin.tableEmpty') }}</p>
-                                    <p class="app-empty-desc">{{ t('admin.addRecord') }}</p>
+                            <td colspan="6" class="whitespace-normal">
+                                <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                    <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">📰</span>
+                                    <p class="app-text-strong text-sm font-bold">{{ t('admin.tableEmpty') }}</p>
+                                    <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('admin.addRecord') }}</p>
                                 </div>
                             </td>
                         </tr>
@@ -392,10 +411,12 @@ function goPage(next: number) {
             </div>
 
             <div v-if="totalPages > 1" class="mt-4 flex items-center justify-end gap-2 text-xs">
-                <button class="app-btn app-btn-outline app-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">{{ t('admin.prevPage') }}</button>
+                <UButton color="neutral" variant="outline" size="sm" :disabled="page <= 1" @click="goPage(page - 1)">{{ t('admin.prevPage') }}</UButton>
                 <span class="app-text-muted tabular-nums">{{ page }} / {{ totalPages }}</span>
-                <button class="app-btn app-btn-outline app-btn-sm" :disabled="page >= totalPages" @click="goPage(page + 1)">{{ t('admin.nextPage') }}</button>
+                <UButton color="neutral" variant="outline" size="sm" :disabled="page >= totalPages" @click="goPage(page + 1)">{{
+                    t('admin.nextPage')
+                }}</UButton>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

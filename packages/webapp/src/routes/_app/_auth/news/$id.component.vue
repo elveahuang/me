@@ -42,33 +42,36 @@ watch(
 
 <template>
     <div class="mx-auto max-w-3xl space-y-6">
-        <button type="button" class="app-btn app-btn-ghost !px-2" @click="navigate({ href: '/news' })">
+        <UButton color="neutral" variant="ghost" type="button" class="px-2" @click="navigate({ href: '/news' })">
             <AppIcon name="arrow-left" :size="16" />
             <span>{{ t('news.backToList') }}</span>
-        </button>
+        </UButton>
 
         <div v-if="loading" class="space-y-3">
-            <div class="app-skeleton h-8 w-2/3" />
-            <div class="app-skeleton h-52 w-full" />
-            <div class="app-skeleton h-32 w-full" />
+            <USkeleton class="h-8 w-2/3" />
+            <USkeleton class="h-52 w-full" />
+            <USkeleton class="h-32 w-full" />
         </div>
 
-        <div v-else-if="error" class="app-alert app-alert-danger flex flex-wrap items-center justify-between gap-3">
+        <div
+            v-else-if="error"
+            class="app-bg-danger-soft app-border-danger-soft app-text-danger flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+        >
             <span>{{ error }}</span>
-            <button type="button" class="app-btn app-btn-outline shrink-0 !py-1.5 !text-xs" @click="load(String(params.id))">
+            <UButton color="neutral" variant="outline" type="button" class="shrink-0 py-1.5 text-xs" @click="load(String(params.id))">
                 {{ t('common.retry') }}
-            </button>
+            </UButton>
         </div>
 
         <article v-else-if="article" class="space-y-5">
             <header class="space-y-3">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span v-if="article.pinned" class="app-chip app-chip-brand app-text-xxs">
+                    <UBadge color="primary" variant="soft" size="xs" v-if="article.pinned" class="app-text-xxs rounded-full">
                         <AppIcon name="pin-outline" :size="11" />
                         <span>{{ t('agents.topPin') }}</span>
-                    </span>
-                    <span class="app-chip app-text-xxs">{{ article.category }}</span>
-                    <span v-for="tag in article.tags" :key="tag" class="app-chip app-text-xxs">{{ tag }}</span>
+                    </UBadge>
+                    <UBadge color="neutral" variant="soft" size="xs" class="app-text-xxs rounded-full">{{ article.category }}</UBadge>
+                    <UBadge color="neutral" variant="soft" size="xs" v-for="tag in article.tags" :key="tag" class="app-text-xxs rounded-full">{{ tag }}</UBadge>
                 </div>
                 <h1 class="text-2xl font-black tracking-tight sm:text-3xl">{{ article.title }}</h1>
                 <div class="app-text-faint flex items-center gap-4 text-xs">
@@ -82,14 +85,21 @@ watch(
 
             <img v-if="article.coverImage" :src="article.coverImage" :alt="article.title" class="max-h-96 w-full rounded-2xl object-cover" />
 
-            <div v-if="article.summary" class="app-panel app-text-muted p-4 text-xs leading-relaxed">{{ article.summary }}</div>
+            <div v-if="article.summary" class="app-border-line app-bg-surface-2 app-text-muted rounded-xl border p-4 text-xs leading-relaxed">
+                {{ article.summary }}
+            </div>
 
             <MarkdownContent :value="article.content" />
 
             <section v-if="article.related?.length" class="app-border-line space-y-3 border-t pt-5">
                 <h2 class="text-sm font-black">{{ t('news.relatedTitle') }}</h2>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <Link v-for="item in article.related" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover p-3">
+                    <Link
+                        v-for="item in article.related"
+                        :key="item.id"
+                        :to="`/news/${item.id}`"
+                        class="app-border-line app-bg-surface rounded-2xl border p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                    >
                         <p class="line-clamp-2 text-xs font-bold">{{ item.title }}</p>
                         <p class="app-text-faint app-text-xxs mt-1.5">{{ formatDate(item.publishedAt || item.createdAt) }}</p>
                     </Link>

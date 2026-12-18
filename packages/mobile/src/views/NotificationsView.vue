@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { formatRelativeTime, NOTIFICATION_TYPES, presetText, type NotificationRecord, type NotificationsResponse, type PresetItem } from '@commons/contract';
-import { IonActionSheet, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
+import {
+    IonActionSheet,
+    IonBackButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonRefresher,
+    IonRefresherContent,
+    IonTitle,
+    IonToolbar,
+    onIonViewWillEnter,
+} from '@ionic/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -9,6 +20,7 @@ import AppPagination from '../components/AppPagination.vue';
 import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
 import { useFlashSuccess } from '../composables/useFlashSuccess';
 import { useUnread } from '../composables/useUnread';
+import { resolveMobileInternalPath } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
 const { t, locale } = useI18n();
@@ -145,8 +157,9 @@ function openLink(item: NotificationRecord) {
     const url = item.linkUrl;
     if (!url) return;
     void markRead(item);
-    if (url.startsWith('/')) {
-        void router.push(url);
+    const internal = resolveMobileInternalPath(url);
+    if (internal) {
+        void router.push(internal);
         return;
     }
     window.open(apiUrl(url), '_blank', 'noopener');
@@ -157,55 +170,83 @@ function openLink(item: NotificationRecord) {
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-title class="!text-lg font-black">
+                <ion-buttons slot="start">
+                    <ion-back-button default-href="/tabs/me" text="" />
+                </ion-buttons>
+                <ion-title class="text-lg font-black">
                     {{ t('notifications.title') }}
                     <span v-if="unread" class="app-text-danger ml-1 text-xs">({{ unread }})</span>
                 </ion-title>
-                <template v-slot:end>
-                    <button type="button" class="app-btn app-btn-ghost mr-1 !px-2 !py-1 !text-[11px]" :disabled="!unread || markingAll" @click="markAllRead">
-                        {{ t('notifications.markAllRead') }}
-                    </button>
-                </template>
+                <ion-button
+                    slot="end"
+                    color="medium"
+                    fill="clear"
+                    type="button"
+                    class="mr-1 px-2 py-1 text-xs"
+                    :disabled="!unread || markingAll"
+                    @click="markAllRead"
+                >
+                    {{ t('notifications.markAllRead') }}
+                </ion-button>
             </ion-toolbar>
             <div class="flex items-center gap-2 px-4 pb-2">
                 <button
                     type="button"
-                    class="app-chip"
-                    :class="filterUnread ? 'app-chip-brand' : ''"
+                    class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold"
+                    :class="filterUnread ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                     :aria-pressed="filterUnread"
                     @click="filterUnread = !filterUnread"
                 >
                     {{ t('notifications.filterUnread') }}
                 </button>
-                <button type="button" class="app-chip" :class="type !== 'all' ? 'app-chip-brand' : ''" @click="showTypeSheet = true">🏷 {{ typeLabel }}</button>
+                <button
+                    type="button"
+                    class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold"
+                    :class="type == 'all' ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
+                    @click="showTypeSheet = true"
+                >
+                    🏷 {{ typeLabel }}
+                </button>
             </div>
         </ion-header>
 
         <ion-content>
-            <template v-slot:fixed>
-                <ion-refresher @ion-refresh="handleRefresh">
-                    <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
-                </ion-refresher>
-            </template>
+            <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
+                <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
+            </ion-refresher>
 
             <div class="space-y-2 p-4">
-                <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-2 !text-[11px]">
+                <div
+                    v-if="error"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
                     <span>{{ error }}</span>
-                    <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-[10px]" @click="load(true)">
+                    <ion-button
+                        color="primary"
+                        fill="clear"
+                        type="button"
+                        class="text-xxs shrink-0 px-3 py-1 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                        @click="load(true)"
+                    >
                         {{ t('common.retry') }}
-                    </button>
+                    </ion-button>
                 </div>
-                <div v-if="success" class="app-alert app-alert-success !text-[11px]">{{ success }}</div>
+                <div
+                    v-if="success"
+                    class="app-bg-success-soft app-border-success-soft app-text-success flex gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
+                    {{ success }}
+                </div>
 
                 <div v-if="loading && !items.length" class="space-y-2">
-                    <div v-for="i in 5" :key="i" class="app-skeleton h-20" />
+                    <div v-for="i in 5" :key="i" class="app-bg-surface-3 h-20 animate-pulse rounded-md" />
                 </div>
 
                 <div v-else-if="items.length" class="space-y-2">
                     <div
                         v-for="item in items"
                         :key="item.id"
-                        class="app-card p-3 transition-opacity"
+                        class="app-border-line app-bg-surface rounded-2xl border p-3 shadow-sm transition-opacity"
                         :class="[item.read ? 'opacity-65' : '', levelBorder[item.level] ?? '']"
                         role="button"
                         tabindex="0"
@@ -219,17 +260,17 @@ function openLink(item: NotificationRecord) {
                             </span>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-start gap-1.5">
-                                    <p class="flex-1 text-[11px] leading-snug font-bold">{{ item.title }}</p>
+                                    <p class="flex-1 text-xs leading-snug font-bold">{{ item.title }}</p>
                                     <span v-if="!item.read" class="app-bg-danger mt-1 h-2 w-2 shrink-0 rounded-full" />
                                 </div>
-                                <p v-if="item.content" class="app-text-muted mt-1 text-[10px] leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
+                                <p v-if="item.content" class="app-text-muted text-xxs mt-1 leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
                                 <div class="mt-1.5 flex items-center gap-2">
-                                    <span class="app-text-faint text-[9px]">{{ formatRelativeTime(item.createdAt, locale) }}</span>
+                                    <span class="app-text-faint text-xxs">{{ formatRelativeTime(item.createdAt, locale) }}</span>
                                     <!-- 服务端 normalizeLink 允许 / 开头的站内路径，原生壳下直接 href 会解析到 capacitor://localhost -->
                                     <a
                                         v-if="item.linkUrl"
                                         :href="apiUrl(item.linkUrl)"
-                                        class="app-text-brand text-[9px] font-bold underline"
+                                        class="app-text-brand text-xxs font-bold underline"
                                         @click.prevent.stop="openLink(item)"
                                     >
                                         {{ t('common.viewDetail') }}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatBytes } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 interface StorageConfigItem {
     id: string;
@@ -210,7 +211,7 @@ async function toggleDefault(item: StorageConfigItem) {
 }
 
 async function remove(item: StorageConfigItem) {
-    if (!confirm(t('storage.deleteConfirm', { name: item.name }))) return;
+    if (!(await confirmDialog(t('storage.deleteConfirm', { name: item.name })))) return;
     try {
         await $fetch(`/api/admin/storage/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'));
@@ -225,32 +226,43 @@ async function remove(item: StorageConfigItem) {
     <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="app-text-faint text-xs">{{ t('settings.storageHint') }}</p>
-            <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">
+            <UButton color="primary" variant="solid" size="sm" @click="openCreate">
                 {{ t('storage.addConfig') }}
-            </button>
+            </UButton>
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger">
-            {{ error }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
 
         <div v-if="loading" class="space-y-3">
-            <div v-for="i in 2" :key="i" class="app-skeleton h-20 !rounded-2xl" />
+            <USkeleton v-for="i in 2" :key="i" class="h-20 rounded-2xl" />
         </div>
 
         <div v-else-if="configs.length" class="space-y-3">
-            <div v-for="c in configs" :key="c.id" class="app-card p-5">
+            <UCard :ui="{ body: 'p-0' }" v-for="c in configs" :key="c.id" class="p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="app-text-strong text-sm font-bold">{{ c.name }}</h3>
-                            <span v-if="c.isDefault" class="app-chip app-chip-brand">{{ t('adminForm.storageDefaultChip') }}</span>
-                            <span :class="c.enabled ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
+                            <UBadge color="primary" variant="soft" size="xs" v-if="c.isDefault" class="rounded-full">{{
+                                t('adminForm.storageDefaultChip')
+                            }}</UBadge>
+                            <UBadge
+                                color="neutral"
+                                variant="soft"
+                                size="sm"
+                                :class="c.enabled ? 'app-bg-success-soft app-text-success' : 'app-bg-surface-3 app-text-muted'"
+                                class="rounded-full"
+                            >
                                 {{ c.enabled ? t('common.enabled') : t('common.disabled') }}
-                            </span>
-                            <span v-if="c.forcePathStyle" class="app-badge app-badge-info">path-style</span>
+                            </UBadge>
+                            <UBadge color="info" variant="soft" size="sm" v-if="c.forcePathStyle" class="rounded-full">path-style</UBadge>
                         </div>
                         <p class="app-text-muted mt-1.5 font-mono text-xs">{{ c.endpoint }} / {{ c.bucket }} · {{ c.region }}</p>
                         <p class="app-text-faint mt-1 text-xs">
@@ -261,20 +273,22 @@ async function remove(item: StorageConfigItem) {
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2 text-xs">
-                        <button v-if="!c.isDefault" class="app-link" @click="toggleDefault(c)">{{ t('adminForm.storageSetDefault') }}</button>
-                        <button class="app-link" @click="openEdit(c)">{{ t('common.edit') }}</button>
+                        <button v-if="!c.isDefault" class="app-text-brand cursor-pointer font-semibold hover:underline" @click="toggleDefault(c)">
+                            {{ t('adminForm.storageSetDefault') }}
+                        </button>
+                        <button class="app-text-brand cursor-pointer font-semibold hover:underline" @click="openEdit(c)">{{ t('common.edit') }}</button>
                         <button class="app-text-danger hover:underline" @click="remove(c)">{{ t('common.delete') }}</button>
                     </div>
                 </div>
-            </div>
+            </UCard>
         </div>
 
-        <div v-else class="app-card app-empty">
-            <span class="app-empty-icon">🗄️</span>
-            <p class="app-empty-title">{{ t('storage.noConfig') }}</p>
-            <p class="app-empty-desc">{{ t('storage.noConfigHint') }}</p>
+        <UCard :ui="{ body: 'p-0' }" v-else class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+            <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🗄️</span>
+            <p class="app-text-strong text-sm font-bold">{{ t('storage.noConfig') }}</p>
+            <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('storage.noConfigHint') }}</p>
             <p class="app-text-faint mt-3 font-mono text-xs">{{ t('storage.rustfsHint') }}</p>
-        </div>
+        </UCard>
 
         <!-- 存储配置新增/编辑抽屉 -->
         <AdminDrawer
@@ -285,89 +299,110 @@ async function remove(item: StorageConfigItem) {
         >
             <div class="space-y-3">
                 <div class="flex justify-end">
-                    <button class="app-link text-xs" type="button" @click="fillRustFsPreset">{{ t('adminForm.storageRustfsPreset') }}</button>
+                    <button class="app-text-brand cursor-pointer text-xs font-semibold hover:underline" type="button" @click="fillRustFsPreset">
+                        {{ t('adminForm.storageRustfsPreset') }}
+                    </button>
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <input :aria-label="t('storage.name')" v-model="form.name" :placeholder="t('storage.namePlaceholder')" class="app-input" />
-                    <input :aria-label="t('storage.bucket')" v-model="form.bucket" :placeholder="t('storage.bucket')" class="app-input" />
-                    <input
+                    <UInput size="sm" :aria-label="t('storage.name')" v-model="form.name" :placeholder="t('storage.namePlaceholder')" />
+                    <UInput size="sm" :aria-label="t('storage.bucket')" v-model="form.bucket" :placeholder="t('storage.bucket')" />
+                    <UInput
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('storage.endpoint')"
                         v-model="form.endpoint"
                         :placeholder="t('storage.endpointPlaceholder')"
-                        class="app-input !font-mono !text-xs sm:col-span-2"
+                        class="w-full sm:col-span-2"
                     />
-                    <input :aria-label="t('storage.region')" v-model="form.region" :placeholder="t('storage.region')" class="app-input" />
-                    <input :aria-label="t('storage.prefix')" v-model="form.prefix" :placeholder="t('storage.prefix')" class="app-input" />
-                    <input
+                    <UInput size="sm" :aria-label="t('storage.region')" v-model="form.region" :placeholder="t('storage.region')" />
+                    <UInput size="sm" :aria-label="t('storage.prefix')" v-model="form.prefix" :placeholder="t('storage.prefix')" />
+                    <UInput
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('storage.accessKeyId')"
                         v-model="form.accessKeyId"
                         :placeholder="t('storage.accessKeyId')"
-                        class="app-input !font-mono !text-xs"
+                        class="w-full"
                     />
-                    <input
+                    <UInput
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('storage.secretAccessKey')"
                         v-model="form.secretAccessKey"
                         type="password"
                         :placeholder="t('storage.secretKeepHint')"
-                        class="app-input !font-mono !text-xs"
+                        class="w-full"
                     />
-                    <input
+                    <UInput
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('storage.publicBaseUrl')"
                         v-model="form.publicBaseUrl"
                         :placeholder="t('storage.publicBaseUrlHint')"
-                        class="app-input !font-mono !text-xs sm:col-span-2"
+                        class="w-full sm:col-span-2"
                     />
                     <label class="app-text-soft flex items-center gap-2 text-sm">
-                        <input v-model="form.forcePathStyle" type="checkbox" class="app-checkbox" />
+                        <input v-model="form.forcePathStyle" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                         <span>{{ t('storage.forcePathStyle') }}</span>
                     </label>
                     <label class="app-text-soft flex items-center gap-2 text-sm">
-                        <input v-model="form.isDefault" type="checkbox" class="app-checkbox" />
+                        <input v-model="form.isDefault" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                         <span>{{ t('storage.isDefault') }}</span>
                     </label>
                     <div class="flex items-center gap-2">
-                        <input
+                        <UInput
+                            size="sm"
                             v-model.number="form.maxFileSizeMb"
                             type="number"
                             min="1"
                             max="2047"
                             :aria-label="t('storage.maxFileSizeMb')"
-                            class="app-input !w-24"
+                            class="w-24"
                         />
                         <span class="app-text-muted text-xs">{{ t('storage.maxFileSizeMb') }}</span>
                     </div>
                     <label class="app-text-soft flex items-center gap-2 text-sm">
-                        <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
+                        <input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                         <span>{{ t('common.enabled') }}</span>
                     </label>
                 </div>
 
                 <div>
-                    <textarea
+                    <UTextarea
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('storage.allowedMimeTypes')"
                         v-model="form.allowedMimeTypesText"
-                        rows="2"
+                        :rows="2"
                         :placeholder="t('storage.allowedMimeTypesHint')"
-                        class="app-input !font-mono !text-xs"
+                        class="w-full"
                     />
-                    <p class="app-help">{{ t('storage.allowedMimeTypesHint') }}</p>
+                    <p class="text-xxs app-text-faint mt-1 leading-normal">{{ t('storage.allowedMimeTypesHint') }}</p>
                 </div>
 
-                <div v-if="testResult" :class="testResult.ok ? 'app-alert-success' : 'app-alert-danger'" class="app-alert !text-xs">
+                <div
+                    v-if="testResult"
+                    :class="
+                        testResult.ok
+                            ? 'app-bg-success-soft app-border-success-soft app-text-success'
+                            : 'app-bg-danger-soft app-border-danger-soft app-text-danger'
+                    "
+                    class="flex gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
                     {{ testResult.ok ? '✓' : '✗' }} {{ testResult.message }}
                 </div>
-                <p v-if="error" class="app-help-error text-xs">{{ error }}</p>
+                <p v-if="error" class="app-text-danger text-xs">{{ error }}</p>
             </div>
 
             <template #footer>
-                <button class="app-btn app-btn-outline" type="button" :disabled="testing" @click="testConnection">
+                <UButton color="neutral" variant="outline" type="button" :disabled="testing" @click="testConnection">
                     {{ testing ? t('storage.testing') : t('storage.testConnection') }}
-                </button>
-                <button class="app-btn app-btn-ghost" type="button" @click="editing = null">{{ t('common.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="saving" @click="save">
+                </UButton>
+                <UButton color="neutral" variant="ghost" type="button" @click="editing = null">{{ t('common.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="saving" @click="save">
                     {{ saving ? t('common.loading') : t('common.save') }}
-                </button>
+                </UButton>
             </template>
         </AdminDrawer>
     </div>

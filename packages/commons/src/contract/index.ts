@@ -92,6 +92,24 @@ export interface AgentDetail extends AgentSummary {
     mcpServers?: { id: string; name: string }[];
 }
 
+/**
+ * 智能体广场分类（Web / Mobile 共用）。
+ * 收藏（favorites）依赖本地存储由调用方过滤；这里只维护语义关键词分类，
+ * 避免两端各自硬编码正则导致同一智能体在不同端落到不同分类。
+ */
+const AGENT_CATEGORY_PATTERNS: Record<'writing' | 'coding' | 'productivity', RegExp> = {
+    writing: /写作|文案|翻译|创作|write|copy/i,
+    coding: /代码|编程|开发|code|dev|python|sql/i,
+    productivity: /效率|总结|分析|助理|tool|plan/i,
+};
+
+export function matchesAgentCategory(agent: Pick<AgentSummary, 'name' | 'description'>, category: string): boolean {
+    if (!category || category === 'all' || category === 'favorites') return true;
+    const pattern = AGENT_CATEGORY_PATTERNS[category as keyof typeof AGENT_CATEGORY_PATTERNS];
+    if (!pattern) return true;
+    return pattern.test(`${agent.name}${agent.description ?? ''}`);
+}
+
 // ============================================================
 // 会话与消息
 // ============================================================
@@ -139,14 +157,14 @@ export type BillingPeriod = 'monthly' | 'yearly';
 export type OrderStatus = 'pending' | 'paid' | 'closed' | 'refunded';
 
 /**
- * 订单状态 → 徽章样式。web/mobile 共用同一套 app-badge-* 语义类名，
+ * 订单状态 → 徽章语义样式类。Web/mobile 共用同一套 app-* 语义色类名，
  * 收敛到此处避免四个页面各写一份且对 refunded 处理不一致。
  */
 export const ORDER_STATUS_TONE: Record<string, string> = {
-    paid: 'app-badge-success',
-    pending: 'app-badge-warning',
-    closed: 'app-badge-neutral',
-    refunded: 'app-badge-info',
+    paid: 'app-bg-success-soft app-text-success',
+    pending: 'app-bg-warning-soft app-text-warning',
+    closed: 'app-bg-surface-3 app-text-muted',
+    refunded: 'app-bg-info-soft app-text-info',
 };
 
 /** 订单状态 → i18n 文案键；各端 locales 的 billing 下需提供同名键 */
@@ -158,7 +176,7 @@ export const ORDER_STATUS_LABEL_KEY: Record<string, string> = {
 };
 
 export function orderStatusTone(status: string): string {
-    return ORDER_STATUS_TONE[status] ?? 'app-badge-neutral';
+    return ORDER_STATUS_TONE[status] ?? 'app-bg-surface-3 app-text-muted';
 }
 
 /** 返回文案键而非译文，交给调用方的 t() 渲染，避免契约层持有 i18n 实例 */
@@ -167,19 +185,19 @@ export function orderStatusLabelKey(status: string): string {
 }
 
 /**
- * tone / 通知级别 → 徽章样式类名。两端 JrBadge 与个人中心消息徽章共用，
+ * tone / 通知级别 → 徽章语义样式类。两端 JrBadge 与个人中心消息徽章共用，
  * 未知值回退 neutral，避免各组件再复制一份同名映射。
  */
 export const BADGE_TONE: Record<string, string> = {
-    info: 'app-badge-info',
-    success: 'app-badge-success',
-    warning: 'app-badge-warning',
-    danger: 'app-badge-danger',
-    neutral: 'app-badge-neutral',
+    info: 'app-bg-info-soft app-text-info',
+    success: 'app-bg-success-soft app-text-success',
+    warning: 'app-bg-warning-soft app-text-warning',
+    danger: 'app-bg-danger-soft app-text-danger',
+    neutral: 'app-bg-surface-3 app-text-muted',
 };
 
 export function badgeTone(tone: string | null | undefined): string {
-    return BADGE_TONE[tone ?? 'neutral'] ?? 'app-badge-neutral';
+    return BADGE_TONE[tone ?? 'neutral'] ?? 'app-bg-surface-3 app-text-muted';
 }
 
 export interface Plan {

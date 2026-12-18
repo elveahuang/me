@@ -6,7 +6,7 @@ defineProps<{
 </script>
 
 <template>
-    <div class="app-card my-2.5 p-3.5">
+    <div class="app-border-line app-bg-surface my-2.5 rounded-2xl border p-3.5 shadow-sm">
         <div v-if="title" class="text-sm font-semibold">{{ title }}</div>
         <div v-if="description" class="app-text-muted mt-0.5 text-xs">{{ description }}</div>
         <div class="mt-2">

@@ -1,23 +1,16 @@
-/* Core CSS required for Ionic components to work properly */
-@import '@ionic/vue/css/core.css';
-/* Basic CSS for apps built with Ionic */
-@import '@ionic/vue/css/normalize.css';
-@import '@ionic/vue/css/structure.css';
-@import '@ionic/vue/css/typography.css';
-/* Optional CSS utils that can be commented out */
-@import '@ionic/vue/css/display.css';
-@import '@ionic/vue/css/flex-utils.css';
-@import '@ionic/vue/css/float-elements.css';
-@import '@ionic/vue/css/padding.css';
-@import '@ionic/vue/css/text-alignment.css';
-@import '@ionic/vue/css/text-transformation.css';
-/* Ionic Dark */
-@import '@ionic/vue/css/palettes/dark.class.css';
-
 /* ==========================================================================
- * Ionic 适配层：只把 Ionic 组件变量桥接到共享 --app-* 令牌，
- * 不在本层重复定义颜色 / 字号 / 圆角 / 阴影。
+ * Ionic 适配层：
+ * 1. 基础样式全部放入低优先级 @layer ionic，避免未分层规则压过 Tailwind 工具类与 app-* 语义类
+ * 2. 只引入必需的基础样式（core/structure/typography 已覆盖 normalize 所需 reset）
+ * 3. 把 Ionic 组件变量桥接到共享 --app-* 令牌，不在本层定义具体外观
  * ========================================================================== */
+
+@layer ionic {
+    @import '@ionic/vue/css/core.css';
+    @import '@ionic/vue/css/structure.css';
+    @import '@ionic/vue/css/typography.css';
+    @import '@ionic/vue/css/palettes/dark.class.css';
+}
 
 ion-content {
     --background: var(--app-page-bg-color);
@@ -33,7 +26,7 @@ ion-toolbar {
 ion-tab-bar {
     --background: var(--app-surface);
     --color: var(--app-text-color-muted);
-    --color-selected: var(--app-primary-color);
+    --color-selected: var(--app-primary-color-text);
     --border: 1px solid var(--app-border-color-subtle);
 }
 
@@ -62,6 +55,44 @@ ion-modal {
     --color: var(--app-text-color);
 }
 
+/* 图片大图预览：透明全屏弹层，背景遮罩沿用 Ionic 自带 backdrop */
+ion-modal.preview-modal {
+    --background: transparent;
+    --width: 100%;
+    --height: 100%;
+    --border-radius: 0;
+    --box-shadow: none;
+    --backdrop-opacity: 0.82;
+}
+
+ion-modal.preview-modal ion-content {
+    --background: transparent;
+}
+
 ion-spinner {
     color: var(--app-primary-color);
+}
+
+/* Ionic 全局调色板变量桥接，原生组件（按钮/徽标/行动表等）随主题与品牌色切换 */
+:root {
+    --ion-color-primary: var(--app-primary-color);
+    --ion-color-primary-rgb: var(--app-primary-color-rgb);
+    --ion-color-primary-contrast: var(--app-primary-color-on);
+    --ion-color-primary-contrast-rgb: 255, 255, 255;
+    --ion-color-primary-shade: var(--app-primary-color-deep);
+    --ion-color-primary-tint: var(--app-primary-color);
+
+    --ion-color-success: var(--app-success-color-text);
+    --ion-color-success-contrast: var(--app-white);
+    --ion-color-warning: var(--app-warning-color-text);
+    --ion-color-warning-contrast: var(--app-white);
+    --ion-color-danger: var(--app-error-color-text);
+    --ion-color-danger-contrast: var(--app-white);
+    --ion-color-medium: var(--app-text-color-muted);
+    --ion-color-dark: var(--app-text-color);
+
+    --ion-background-color: var(--app-page-bg-color);
+    --ion-text-color: var(--app-text-color-body);
+    --ion-font-family: var(--app-font-sans);
+    --ion-border-color: var(--app-border-color-subtle);
 }

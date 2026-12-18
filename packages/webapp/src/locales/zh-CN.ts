@@ -52,6 +52,8 @@ export default {
         more: '更多',
         viewDetail: '查看详情',
         endsAt: '截止 {date}',
+        notFound: '页面不存在',
+        backHome: '返回首页',
     },
     home: {
         seoDescription: 'ME 智能体平台：多模型流式对话、知识库问答与工具增强，网页与移动端同一账号通行，多阶会员按需选择。',
@@ -194,6 +196,11 @@ export default {
         startChat: '立即对话',
         createAgent: '新建智能体',
         resetFilter: '重置筛选',
+        categoryAll: '全部',
+        categoryFavorites: '收藏',
+        categoryWriting: '创作',
+        categoryCoding: '编程',
+        categoryProductivity: '效率',
     },
     // 管理端表单与列表的通用文案（各资源页共用，避免同义字符串各写一份）
     adminForm: {
@@ -586,6 +593,7 @@ export default {
         tabOverview: '概览',
         tabPreferences: '偏好设置',
         tabOrders: '历史订单',
+        noOrders: '暂无订单记录',
     },
     attachments: {
         title: '附件管理',

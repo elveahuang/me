@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatYuan } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -162,7 +163,7 @@ async function save() {
 }
 
 async function remove(id: string) {
-    if (!confirm(t('adminForm.deleteConfirm'))) return;
+    if (!(await confirmDialog(t('adminForm.deleteConfirm')))) return;
     try {
         await $fetch(`/api/admin/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
         await load();
@@ -174,111 +175,110 @@ async function remove(id: string) {
 
 <template>
     <div class="space-y-6">
-        <div class="app-page-header">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('nav.plans') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.plansSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('nav.plans') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.plansSubtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">+ {{ t('admin.addRecord') }}</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton color="primary" variant="solid" size="sm" @click="openCreate">+ {{ t('admin.addRecord') }}</UButton>
             </div>
         </div>
 
         <!-- 列表加载失败独立提示：否则表格空态会被读成「还没有套餐」 -->
-        <div v-if="errorMessage && !editing" class="app-alert app-alert-danger">
-            {{ errorMessage }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
+        <UAlert color="error" variant="soft" v-if="errorMessage && !editing"
+            ><template #description
+                >{{ errorMessage }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
 
         <!-- 编辑 / 新建表单（右侧抽屉） -->
         <AdminDrawer :open="editing !== null" :title="editing?.id ? t('common.edit') : t('admin.addRecord')" width-class="sm:max-w-2xl" @close="editing = null">
             <div class="space-y-4">
-                <p v-if="errorMessage" class="app-alert app-alert-danger">{{ errorMessage }}</p>
+                <UAlert color="error" variant="soft" v-if="errorMessage"
+                    ><template #description>{{ errorMessage }}</template></UAlert
+                >
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="app-label">{{ t('adminForm.planCodeLabel') }}</label>
-                        <input
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.planCodeLabel') }}</label>
+                        <UInput
+                            size="sm"
                             :aria-label="t('adminForm.planCodeLabel')"
                             v-model="form.code"
                             :disabled="Boolean(editing?.id)"
                             :placeholder="t('adminForm.planCodePlaceholder')"
-                            class="app-input"
                         />
                     </div>
                     <div>
-                        <label class="app-label">{{ t('adminForm.planNameLabel') }}</label>
-                        <input
-                            :aria-label="t('adminForm.planNameLabel')"
-                            v-model="form.name"
-                            :placeholder="t('adminForm.planNamePlaceholder')"
-                            class="app-input"
-                        />
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.planNameLabel') }}</label>
+                        <UInput size="sm" :aria-label="t('adminForm.planNameLabel')" v-model="form.name" :placeholder="t('adminForm.planNamePlaceholder')" />
                     </div>
                 </div>
 
                 <div>
-                    <label class="app-label">{{ t('adminForm.planDescLabel') }}</label>
-                    <input
-                        :aria-label="t('adminForm.planDescLabel')"
-                        v-model="form.description"
-                        :placeholder="t('adminForm.planDescPlaceholder')"
-                        class="app-input"
-                    />
+                    <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.planDescLabel') }}</label>
+                    <UInput size="sm" :aria-label="t('adminForm.planDescLabel')" v-model="form.description" :placeholder="t('adminForm.planDescPlaceholder')" />
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
-                        <label class="app-label">{{ t('adminForm.planQuotaLabel') }}</label>
-                        <input
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.planQuotaLabel') }}</label>
+                        <UInput
+                            size="sm"
                             :aria-label="t('adminForm.planQuotaLabel')"
-                            v-model="form.chatQuotaPerDay"
+                            :model-value="form.chatQuotaPerDay === null ? '' : String(form.chatQuotaPerDay)"
                             type="number"
                             :placeholder="t('adminForm.planQuotaPlaceholder')"
-                            class="app-input"
+                            @update:model-value="
+                                (value: string | number) =>
+                                    (form.chatQuotaPerDay = value === '' || value === null || value === undefined ? null : Number(value))
+                            "
                         />
                     </div>
                     <div>
-                        <label class="app-label">{{ t('adminForm.planMonthlyLabel') }}</label>
-                        <input v-model="form.monthlyPriceYuan" type="number" step="0.01" :aria-label="t('adminForm.planMonthlyLabel')" class="app-input" />
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.planMonthlyLabel') }}</label>
+                        <UInput size="sm" v-model="form.monthlyPriceYuan" type="number" step="0.01" :aria-label="t('adminForm.planMonthlyLabel')" />
                     </div>
                     <div>
-                        <label class="app-label">{{ t('adminForm.planYearlyLabel') }}</label>
-                        <input
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.planYearlyLabel') }}</label>
+                        <UInput
+                            size="sm"
                             :aria-label="t('adminForm.planYearlyLabel')"
                             v-model="form.yearlyPriceYuan"
                             type="number"
                             step="0.01"
                             :placeholder="t('adminForm.planYearlyPlaceholder')"
-                            class="app-input"
                         />
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="app-label">{{ t('adminForm.planSortLabel') }}</label>
-                        <input v-model="form.sortOrder" type="number" :aria-label="t('adminForm.planSortLabel')" class="app-input" />
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.planSortLabel') }}</label>
+                        <UInput size="sm" v-model="form.sortOrder" type="number" :aria-label="t('adminForm.planSortLabel')" />
                     </div>
                     <div class="flex items-center gap-2 pt-6">
                         <label class="app-text-soft flex cursor-pointer items-center gap-2 text-xs font-bold">
-                            <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
+                            <input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             <span>{{ t('adminForm.planEnabledLabel') }}</span>
                         </label>
                     </div>
                 </div>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="saving" @click="editing = null">{{ t('common.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="saving" @click="save">
+                <UButton color="neutral" variant="ghost" :disabled="saving" @click="editing = null">{{ t('common.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="saving" @click="save">
                     {{ saving ? t('common.loading') : t('common.save') }}
-                </button>
+                </UButton>
             </template>
         </AdminDrawer>
 
         <!-- 套餐表格 -->
-        <div class="app-table-wrap">
-            <table class="app-table">
+        <div class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+            <table
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>{{ t('adminForm.planColCode') }}</th>
@@ -303,24 +303,30 @@ async function remove(id: string) {
                         <td class="app-text-soft tabular-nums">{{ p.yearlyPriceCents !== null ? `¥${formatYuan(p.yearlyPriceCents)}` : '—' }}</td>
                         <td class="app-text-faint">{{ p.sortOrder }}</td>
                         <td>
-                            <span :class="p.enabled ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
+                            <UBadge
+                                color="neutral"
+                                variant="soft"
+                                size="sm"
+                                :class="p.enabled ? 'app-bg-success-soft app-text-success' : 'app-bg-surface-3 app-text-muted'"
+                                class="rounded-full"
+                            >
                                 {{ p.enabled ? t('common.enabled') : t('common.disabled') }}
-                            </span>
+                            </UBadge>
                         </td>
                         <td>
-                            <div class="app-table-actions">
-                                <button class="app-btn app-btn-soft app-btn-sm" @click="openEdit(p)">{{ t('common.edit') }}</button>
-                                <button v-if="p.code !== 'free'" class="app-btn app-btn-danger app-btn-sm" @click="remove(p.id)">
+                            <div class="flex items-center justify-end gap-1">
+                                <UButton color="primary" variant="soft" size="sm" @click="openEdit(p)">{{ t('common.edit') }}</UButton>
+                                <UButton color="error" variant="soft" size="sm" v-if="p.code !== 'free'" @click="remove(p.id)">
                                     {{ t('common.delete') }}
-                                </button>
+                                </UButton>
                             </div>
                         </td>
                     </tr>
-                    <tr v-if="!plans.length">
-                        <td colspan="8" class="!whitespace-normal">
-                            <div class="app-empty">
-                                <span class="app-empty-icon">📦</span>
-                                <p class="app-empty-title">{{ t('admin.tableEmpty') }}</p>
+                    <tr v-if="plans.length">
+                        <td colspan="8" class="whitespace-normal">
+                            <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">📦</span>
+                                <p class="app-text-strong text-sm font-bold">{{ t('admin.tableEmpty') }}</p>
                             </div>
                         </td>
                     </tr>

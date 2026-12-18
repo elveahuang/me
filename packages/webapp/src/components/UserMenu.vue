@@ -28,45 +28,60 @@ async function logout() {
 </script>
 
 <template>
-    <AppDropdown v-if="session" align="right" width="15rem">
-        <template #trigger="{ toggle, attrs }">
-            <button
-                v-bind="attrs"
-                type="button"
-                class="app-border-line app-bg-surface app-hover-border-brand rounded-full border p-0.5 transition-colors"
-                :title="session.user.name"
-                :aria-label="session.user.name"
-                @click="toggle"
-            >
-                <span class="app-avatar-brand h-7 w-7 text-xs">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
-            </button>
-        </template>
+    <UPopover v-if="session" :content="{ align: 'end', sideOffset: 8 }" :ui="{ content: 'w-[15rem] rounded-xl p-1' }">
+        <button
+            type="button"
+            class="app-border-line app-bg-surface app-hover-border-brand rounded-full border p-0.5 transition-colors"
+            :title="session.user.name"
+            :aria-label="session.user.name"
+        >
+            <span class="app-text-on-brand app-bg-brand-gradient inline-flex h-7 w-7 items-center justify-center rounded-xl text-xs font-bold">{{
+                session.user.name?.[0]?.toUpperCase() || 'U'
+            }}</span>
+        </button>
 
-        <template #default="{ close }">
+        <template #content>
             <div class="flex items-center gap-2.5 px-2 py-2">
-                <span class="app-avatar-brand h-9 w-9 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
+                <span class="app-text-on-brand app-bg-brand-gradient inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold">{{
+                    session.user.name?.[0]?.toUpperCase() || 'U'
+                }}</span>
                 <div class="min-w-0">
                     <p class="truncate text-xs font-bold">{{ session.user.name }}</p>
                     <p class="app-text-faint truncate text-xs">{{ session.user.email }}</p>
                 </div>
             </div>
-            <div class="app-dropdown-divider" />
+            <div class="app-border-line my-1 border-t" />
 
-            <Link to="/profile" role="menuitem" class="app-dropdown-item" @click="close">
+            <Link
+                to="/profile"
+                class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors"
+            >
                 <AppIcon name="account-outline" :size="16" />
                 <span>{{ t('nav.profile') }}</span>
             </Link>
-            <Link v-if="session.user.role === 'admin'" to="/admin" role="menuitem" class="app-dropdown-item" @click="close">
+            <Link
+                v-if="session.user.role === 'admin'"
+                to="/admin"
+                class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors"
+            >
                 <AppIcon name="shield-account-outline" :size="16" />
                 <span>{{ t('nav.admin') }}</span>
             </Link>
 
-            <div class="app-dropdown-divider" />
-            <button type="button" role="menuitem" class="app-dropdown-item app-dropdown-item-danger" @click="logout">
+            <div class="app-border-line my-1 border-t" />
+            <UButton
+                color="neutral"
+                variant="ghost"
+                block
+                class="app-text-soft app-hover-bg-danger-soft app-hover-text-danger justify-start gap-2 px-3 py-2 text-xs font-semibold"
+                @click="logout"
+            >
                 <AppIcon name="logout-variant" :size="16" />
                 <span>{{ t('nav.logout') }}</span>
-            </button>
-            <p v-if="logoutError" class="app-alert app-alert-danger mx-2 mb-2 !text-xs">{{ logoutError }}</p>
+            </UButton>
+            <UAlert v-if="logoutError" color="error" variant="soft" :ui="{ root: 'mx-1 mb-1 gap-1.5 rounded-lg p-2', description: 'text-xs leading-relaxed' }">
+                <template #description>{{ logoutError }}</template>
+            </UAlert>
         </template>
-    </AppDropdown>
+    </UPopover>
 </template>

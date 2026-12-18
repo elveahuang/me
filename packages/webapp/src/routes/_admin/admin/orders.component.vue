@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatDateTime, formatYuan, orderStatusLabelKey, orderStatusTone } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { promptDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -143,10 +144,9 @@ async function cleanStaleOrders() {
 /** 管理员对已支付订单发起全额退款并收回该笔订单对应会员权益 */
 async function refundOrder(order: AdminOrderRow) {
     if (refundingOrderNo.value) return;
-    const reasonInput = window.prompt(
-        t('admin.refundPrompt', { orderNo: order.orderNo, amount: formatYuan(order.amountCents) }),
-        t('admin.refundReasonPlaceholder'),
-    );
+    const reasonInput = await promptDialog(t('admin.refundPrompt', { orderNo: order.orderNo, amount: formatYuan(order.amountCents) }), {
+        placeholder: t('admin.refundReasonPlaceholder'),
+    });
     if (reasonInput === null) return;
 
     refundingOrderNo.value = order.orderNo;
@@ -178,85 +178,101 @@ onUnmounted(() => {
 
 <template>
     <div class="space-y-6">
-        <div v-if="loadError" class="app-alert app-alert-danger">
-            {{ loadError }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load()">{{ t('common.retry') }}</button>
-        </div>
-        <div class="app-page-header !mb-0">
+        <UAlert color="error" variant="soft" v-if="loadError"
+            ><template #description
+                >{{ loadError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load()">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <div class="mb-0 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('nav.orders') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.ordersSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('nav.orders') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.ordersSubtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <button type="button" class="app-btn app-btn-outline app-btn-sm" :disabled="cleaning" @click="cleanStaleOrders">
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton color="neutral" variant="outline" size="sm" type="button" :disabled="cleaning" @click="cleanStaleOrders">
                     🧹 {{ cleaning ? t('common.loading') : t('admin.cleanStale') }}
-                </button>
-                <button type="button" class="app-btn app-btn-outline app-btn-sm" @click="load()">🔄 {{ t('common.refresh') }}</button>
+                </UButton>
+                <UButton color="neutral" variant="outline" size="sm" type="button" @click="load()">🔄 {{ t('common.refresh') }}</UButton>
             </div>
         </div>
 
-        <div v-if="cleanMessage" class="app-alert app-alert-success">{{ cleanMessage }}</div>
-        <div v-if="cleanError" class="app-alert app-alert-danger">{{ cleanError }}</div>
+        <UAlert color="success" variant="soft" v-if="cleanMessage"
+            ><template #description>{{ cleanMessage }}</template></UAlert
+        >
+        <UAlert color="error" variant="soft" v-if="cleanError"
+            ><template #description>{{ cleanError }}</template></UAlert
+        >
 
         <!-- 汇总指标：数值统一深灰，状态色只在表格徽章上出现 -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="app-stat">
+            <div
+                class="app-border-line app-bg-surface flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-sm transition-colors hover:border-[var(--app-border-color-strong)]"
+            >
                 <div>
-                    <p class="app-stat-label">{{ t('admin.totalRevenue') }}</p>
-                    <p class="app-stat-value app-text-strong tabular-nums">¥{{ formatYuan(stats?.paidAmountCents) }}</p>
+                    <p class="text-xxs app-text-muted font-semibold">{{ t('admin.totalRevenue') }}</p>
+                    <p class="app-text-strong mt-1 text-2xl leading-tight font-extrabold tabular-nums">¥{{ formatYuan(stats?.paidAmountCents) }}</p>
                     <p class="app-text-faint mt-1 text-xs">{{ hasFilters ? t('admin.statsFiltered') : t('admin.revenueHint') }}</p>
                 </div>
-                <span class="app-stat-icon">💰</span>
+                <span class="app-bg-brand-soft app-text-brand-text flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">💰</span>
             </div>
-            <div class="app-stat">
+            <div
+                class="app-border-line app-bg-surface flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-sm transition-colors hover:border-[var(--app-border-color-strong)]"
+            >
                 <div>
-                    <p class="app-stat-label">{{ t('admin.paidOrders') }}</p>
-                    <p class="app-stat-value app-text-strong tabular-nums">{{ stats?.paidCount ?? 0 }}</p>
+                    <p class="text-xxs app-text-muted font-semibold">{{ t('admin.paidOrders') }}</p>
+                    <p class="app-text-strong mt-1 text-2xl leading-tight font-extrabold tabular-nums">{{ stats?.paidCount ?? 0 }}</p>
                     <p class="app-text-faint mt-1 text-xs">{{ t('admin.paidOrdersHint') }}</p>
                 </div>
-                <span class="app-stat-icon">✅</span>
+                <span class="app-bg-brand-soft app-text-brand-text flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">✅</span>
             </div>
-            <div class="app-stat">
+            <div
+                class="app-border-line app-bg-surface flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-sm transition-colors hover:border-[var(--app-border-color-strong)]"
+            >
                 <div>
-                    <p class="app-stat-label">{{ t('admin.pendingOrders') }}</p>
-                    <p class="app-stat-value app-text-strong tabular-nums">{{ stats?.pendingCount ?? 0 }}</p>
+                    <p class="text-xxs app-text-muted font-semibold">{{ t('admin.pendingOrders') }}</p>
+                    <p class="app-text-strong mt-1 text-2xl leading-tight font-extrabold tabular-nums">{{ stats?.pendingCount ?? 0 }}</p>
                     <p class="app-text-faint mt-1 text-xs">{{ t('admin.pendingOrdersHint') }}</p>
                 </div>
-                <span class="app-stat-icon">⏳</span>
+                <span class="app-bg-brand-soft app-text-brand-text flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">⏳</span>
             </div>
-            <div class="app-stat">
+            <div
+                class="app-border-line app-bg-surface flex items-start justify-between gap-3 rounded-2xl border p-4 shadow-sm transition-colors hover:border-[var(--app-border-color-strong)]"
+            >
                 <div>
-                    <p class="app-stat-label">{{ t('admin.refundedOrders') }}</p>
-                    <p class="app-stat-value app-text-strong tabular-nums">{{ stats?.refundedCount ?? 0 }}</p>
+                    <p class="text-xxs app-text-muted font-semibold">{{ t('admin.refundedOrders') }}</p>
+                    <p class="app-text-strong mt-1 text-2xl leading-tight font-extrabold tabular-nums">{{ stats?.refundedCount ?? 0 }}</p>
                     <p class="app-text-faint mt-1 text-xs">{{ t('admin.refundedOrdersHint') }}</p>
                 </div>
-                <span class="app-stat-icon">↩️</span>
+                <span class="app-bg-brand-soft app-text-brand-text flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">↩️</span>
             </div>
         </div>
 
         <!-- 筛选与搜索工具条 -->
-        <div class="app-card flex flex-col gap-3 p-3">
+        <div class="app-border-line app-bg-surface flex flex-col gap-3 rounded-2xl border p-3 shadow-sm">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div class="app-segmented overflow-x-auto">
+                <div class="app-border-line app-bg-surface-2 inline-flex items-center gap-0.5 overflow-x-auto rounded-lg border p-0.5">
                     <button
                         v-for="st in ['all', 'paid', 'pending', 'closed', 'refunded']"
                         :key="st"
                         type="button"
-                        class="app-segmented-item"
+                        class="text-xxs app-text-muted rounded-md px-2.5 py-1 font-bold transition-colors"
                         :aria-pressed="statusFilter === st"
                         @click="changeStatusFilter(st)"
+                        :class="statusFilter === st ? 'app-bg-brand-soft app-text-brand-text font-bold' : ''"
                     >
                         {{ st === 'all' ? t('common.all') : t(orderStatusLabelKey(st)) }}
                     </button>
                 </div>
 
                 <div class="relative w-full lg:w-72">
-                    <input
+                    <UInput
+                        size="sm"
                         v-model="searchKeyword"
                         :placeholder="t('admin.searchOrders')"
                         :aria-label="t('admin.searchOrders')"
-                        class="app-input !py-2 !pr-8 !text-xs"
+                        class="w-full"
                         @input="onKeywordInput"
+                        :ui="{ base: 'pr-8 text-xs' }"
                     />
                     <button
                         v-if="searchKeyword"
@@ -276,12 +292,28 @@ onUnmounted(() => {
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="app-text-faint text-xs font-semibold">{{ t('admin.dateRange') }}</span>
-                    <input v-model="dateFrom" type="date" :aria-label="t('admin.dateFrom')" class="app-input !w-auto !py-1.5 !text-xs" @change="applyFilter" />
+                    <UInput
+                        size="sm"
+                        v-model="dateFrom"
+                        type="date"
+                        :aria-label="t('admin.dateFrom')"
+                        class="w-auto"
+                        @change="applyFilter"
+                        :ui="{ base: 'text-xs' }"
+                    />
                     <span class="app-text-faint text-xs">—</span>
-                    <input v-model="dateTo" type="date" :aria-label="t('admin.dateTo')" class="app-input !w-auto !py-1.5 !text-xs" @change="applyFilter" />
-                    <button v-if="hasFilters" type="button" class="app-btn app-btn-ghost app-btn-sm" @click="clearFilters">
+                    <UInput
+                        size="sm"
+                        v-model="dateTo"
+                        type="date"
+                        :aria-label="t('admin.dateTo')"
+                        class="w-auto"
+                        @change="applyFilter"
+                        :ui="{ base: 'text-xs' }"
+                    />
+                    <UButton color="neutral" variant="ghost" size="sm" v-if="hasFilters" type="button" @click="clearFilters">
                         {{ t('agents.resetFilter') }}
-                    </button>
+                    </UButton>
                 </div>
                 <p class="app-text-faint text-xs">
                     {{ t('admin.totalCount', { count: pagination.total }) }}
@@ -290,8 +322,10 @@ onUnmounted(() => {
         </div>
 
         <!-- 订单列表表格 -->
-        <div class="app-table-wrap">
-            <table class="app-table">
+        <div class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+            <table
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>{{ t('billing.orderNo') }}</th>
@@ -311,49 +345,63 @@ onUnmounted(() => {
                         <td class="app-text-strong font-mono font-bold">{{ o.orderNo }}</td>
                         <td class="app-text-soft font-medium">{{ o.userEmail || '—' }}</td>
                         <td>
-                            <span class="app-chip">{{ o.planCode }}</span>
+                            <UBadge color="neutral" variant="soft" size="xs" class="rounded-full">{{ o.planCode }}</UBadge>
                         </td>
                         <td class="app-text-soft font-medium">{{ PERIOD_LABEL[o.period] ? t(PERIOD_LABEL[o.period]!) : o.period }}</td>
                         <td class="app-text-strong font-black tabular-nums">¥{{ formatYuan(o.amountCents) }}</td>
                         <td class="app-text-muted">{{ PROVIDER_LABEL[o.provider] ? t(PROVIDER_LABEL[o.provider]!) : o.provider }}</td>
                         <td>
-                            <span :class="orderStatusTone(o.status)" class="app-badge">
+                            <UBadge color="neutral" variant="soft" size="sm" :class="orderStatusTone(o.status)" class="rounded-full">
                                 {{ t(orderStatusLabelKey(o.status)) }}
-                            </span>
+                            </UBadge>
                         </td>
-                        <td class="app-table-cell-wrap app-text-faint app-text-xxs font-mono" :title="o.providerTradeNo || o.refundNo || ''">
+                        <td
+                            class="app-text-faint app-text-xxs max-w-[22rem] overflow-hidden font-mono text-ellipsis whitespace-nowrap"
+                            :title="o.providerTradeNo || o.refundNo || ''"
+                        >
                             <div>{{ o.providerTradeNo || '—' }}</div>
                             <div v-if="o.refundNo" class="app-text-xxs opacity-75">RF: {{ o.refundNo }}</div>
                         </td>
                         <td class="app-text-faint">{{ formatDateTime(o.createdAt) }}</td>
                         <td>
-                            <div class="app-table-actions">
-                                <button
+                            <div class="flex items-center justify-end gap-1">
+                                <UButton
+                                    color="error"
+                                    variant="soft"
+                                    size="sm"
                                     v-if="o.status === 'paid'"
                                     type="button"
-                                    class="app-btn app-btn-danger app-btn-sm"
                                     :disabled="refundingOrderNo === o.orderNo"
                                     @click="refundOrder(o)"
                                 >
                                     {{ refundingOrderNo === o.orderNo ? t('admin.refunding') : t('admin.refundOrder') }}
-                                </button>
+                                </UButton>
                                 <span v-else class="app-text-faint text-xs">—</span>
                             </div>
                         </td>
                     </tr>
                     <tr v-if="!orders.length && !loading">
-                        <td colspan="10" class="!whitespace-normal">
+                        <td colspan="10" class="whitespace-normal">
                             <!-- 加载失败与「筛选无结果」必须区分：否则用户会把故障当成没有数据 -->
-                            <div v-if="loadError" class="app-empty">
-                                <span class="app-empty-icon">⚠️</span>
-                                <p class="app-empty-title app-text-danger">{{ loadError }}</p>
-                                <button type="button" class="app-link mt-3 text-xs" @click="load()">{{ t('common.retry') }}</button>
+                            <div v-if="loadError" class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">⚠️</span>
+                                <p class="app-text-strong app-text-danger text-sm font-bold">{{ loadError }}</p>
+                                <button type="button" class="app-text-brand mt-3 cursor-pointer text-xs font-semibold hover:underline" @click="load()">
+                                    {{ t('common.retry') }}
+                                </button>
                             </div>
-                            <div v-else class="app-empty">
-                                <span class="app-empty-icon">🧾</span>
-                                <p class="app-empty-title">{{ t('admin.noData') }}</p>
-                                <p class="app-empty-desc">{{ hasFilters ? t('admin.noFilteredOrders') : t('admin.noOrders') }}</p>
-                                <button v-if="hasFilters" type="button" class="app-link mt-3 text-xs" @click="clearFilters">
+                            <div v-else class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🧾</span>
+                                <p class="app-text-strong text-sm font-bold">{{ t('admin.noData') }}</p>
+                                <p class="app-text-faint max-w-xs text-xs leading-normal">
+                                    {{ hasFilters ? t('admin.noFilteredOrders') : t('admin.noOrders') }}
+                                </p>
+                                <button
+                                    v-if="hasFilters"
+                                    type="button"
+                                    class="app-text-brand mt-3 cursor-pointer text-xs font-semibold hover:underline"
+                                    @click="clearFilters"
+                                >
                                     {{ t('agents.resetFilter') }}
                                 </button>
                             </div>
@@ -362,7 +410,7 @@ onUnmounted(() => {
                 </tbody>
             </table>
             <div v-if="loading" class="space-y-2 p-4">
-                <div v-for="i in 3" :key="i" class="app-skeleton h-10 !rounded-xl" />
+                <USkeleton v-for="i in 3" :key="i" class="h-10 rounded-xl" />
             </div>
         </div>
 
@@ -370,17 +418,19 @@ onUnmounted(() => {
         <div v-if="!loading && pagination.totalPages > 1" class="flex items-center justify-between">
             <p class="app-text-faint text-xs">{{ t('admin.pageOf', { page: pagination.page, total: pagination.totalPages }) }}</p>
             <div class="flex items-center gap-2">
-                <button type="button" class="app-btn app-btn-outline app-btn-sm" :disabled="pagination.page <= 1" @click="load(pagination.page - 1)">
+                <UButton color="neutral" variant="outline" size="sm" type="button" :disabled="pagination.page <= 1" @click="load(pagination.page - 1)">
                     {{ t('admin.prevPage') }}
-                </button>
-                <button
+                </UButton>
+                <UButton
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
                     type="button"
-                    class="app-btn app-btn-outline app-btn-sm"
                     :disabled="pagination.page >= pagination.totalPages"
                     @click="load(pagination.page + 1)"
                 >
                     {{ t('admin.nextPage') }}
-                </button>
+                </UButton>
             </div>
         </div>
     </div>

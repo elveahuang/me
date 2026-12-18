@@ -65,11 +65,17 @@ onMounted(() => {
                     <p class="app-text-soft text-sm font-medium">{{ t('auth.wechatSyncing') }}</p>
                 </template>
                 <template v-else-if="errorMessage">
-                    <div class="app-alert app-alert-danger max-w-xs">
+                    <div
+                        class="app-bg-danger-soft app-border-danger-soft app-text-danger flex max-w-xs gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                    >
                         <span class="text-3xl">⚠️</span>
                         <p class="mt-3 text-sm font-semibold">{{ errorMessage }}</p>
-                        <button type="button" class="app-btn app-btn-primary mt-4 w-full" @click="sync">{{ t('common.retry') }}</button>
-                        <router-link to="/login" class="app-btn app-btn-outline mt-2 w-full">{{ t('auth.backToLogin') }}</router-link>
+                        <ion-button color="primary" fill="solid" type="button" class="mt-4" @click="sync">{{ t('common.retry') }}</ion-button>
+                        <router-link
+                            to="/login"
+                            class="app-bg-surface app-text-strong app-border-line-strong app-hover-text-brand mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl border px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                            >{{ t('auth.backToLogin') }}</router-link
+                        >
                     </div>
                 </template>
             </div>

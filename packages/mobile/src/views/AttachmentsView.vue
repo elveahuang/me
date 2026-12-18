@@ -8,7 +8,20 @@ import {
     type AttachmentsResponse,
     type PresetItem,
 } from '@commons/contract';
-import { IonActionSheet, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonSearchbar, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
+import {
+    IonActionSheet,
+    IonBackButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonModal,
+    IonRefresher,
+    IonRefresherContent,
+    IonSearchbar,
+    IonTitle,
+    IonToolbar,
+    onIonViewWillEnter,
+} from '@ionic/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api, apiUrl, extractApiError } from '../api/auth';
@@ -185,51 +198,81 @@ function preview(item: AttachmentRecord) {
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-title class="!text-lg font-black">{{ t('attachments.title') }}</ion-title>
-                <template v-slot:end>
-                    <button
-                        v-if="nativeShell"
-                        type="button"
-                        class="app-btn app-btn-ghost mr-1 !px-2.5 !py-1"
-                        :disabled="uploading"
-                        :title="t('attachments.takePhoto')"
-                        @click="pickAndUpload('photo')"
-                    >
-                        📷
-                    </button>
-                    <button type="button" class="app-btn app-btn-soft mr-2 !px-3 !py-1" :disabled="uploading" @click="pickAndUpload('file')">
-                        {{ uploading ? `${progress}%` : t('attachments.upload') }}
-                    </button>
-                </template>
+                <ion-buttons slot="start">
+                    <ion-back-button default-href="/tabs/me" text="" />
+                </ion-buttons>
+                <ion-title class="text-lg font-black">{{ t('attachments.title') }}</ion-title>
+                <ion-button
+                    slot="end"
+                    color="medium"
+                    fill="clear"
+                    v-if="nativeShell"
+                    type="button"
+                    class="mr-1 px-2.5 py-1"
+                    :disabled="uploading"
+                    :title="t('attachments.takePhoto')"
+                    @click="pickAndUpload('photo')"
+                >
+                    📷
+                </ion-button>
+                <ion-button
+                    slot="end"
+                    color="primary"
+                    fill="clear"
+                    type="button"
+                    class="mr-2 px-3 py-1 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                    :disabled="uploading"
+                    @click="pickAndUpload('file')"
+                >
+                    {{ uploading ? `${progress}%` : t('attachments.upload') }}
+                </ion-button>
             </ion-toolbar>
             <ion-toolbar class="px-2">
                 <ion-searchbar v-model="keyword" :placeholder="t('attachments.searchPlaceholder')" :debounce="300" class="p-0 text-xs" @ion-input="onSearch" />
             </ion-toolbar>
             <div class="flex items-center gap-2 px-4 pb-2">
-                <button type="button" class="app-chip app-chip-brand" @click="showCategorySheet = true">🗂 {{ categoryLabel }}</button>
-                <span class="app-text-faint text-[11px]">{{ t('attachments.totalCount', { n: total }) }}</span>
+                <button
+                    type="button"
+                    class="text-xxs app-bg-surface-3 app-border-line app-text-soft app-bg-brand-soft app-text-brand-text app-border-brand-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold"
+                    @click="showCategorySheet = true"
+                >
+                    🗂 {{ categoryLabel }}
+                </button>
+                <span class="app-text-faint text-xs">{{ t('attachments.totalCount', { n: total }) }}</span>
             </div>
         </ion-header>
 
         <ion-content>
-            <template v-slot:fixed>
-                <ion-refresher @ion-refresh="handleRefresh">
-                    <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
-                </ion-refresher>
-            </template>
+            <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
+                <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
+            </ion-refresher>
 
             <div class="space-y-3 p-4">
-                <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-2 !text-[11px]">
+                <div
+                    v-if="error"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
                     <span>{{ error }}</span>
-                    <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-[10px]" @click="load(true)">
+                    <ion-button
+                        color="primary"
+                        fill="clear"
+                        type="button"
+                        class="text-xxs shrink-0 px-3 py-1 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                        @click="load(true)"
+                    >
                         {{ t('common.retry') }}
-                    </button>
+                    </ion-button>
                 </div>
-                <div v-if="success" class="app-alert app-alert-success !text-[11px]">{{ success }}</div>
+                <div
+                    v-if="success"
+                    class="app-bg-success-soft app-border-success-soft app-text-success flex gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
+                    {{ success }}
+                </div>
 
                 <!-- 上传进度 -->
-                <div v-if="uploading" class="app-card p-3">
-                    <div class="flex items-center justify-between text-[11px]">
+                <div v-if="uploading" class="app-border-line app-bg-surface rounded-2xl border p-3 shadow-sm">
+                    <div class="flex items-center justify-between text-xs">
                         <span>{{ t('attachments.uploading') }}</span>
                         <span class="font-bold">{{ progress }}%</span>
                     </div>
@@ -239,11 +282,11 @@ function preview(item: AttachmentRecord) {
                 </div>
 
                 <div v-if="loading && !items.length" class="space-y-2">
-                    <div v-for="i in 4" :key="i" class="app-skeleton h-16" />
+                    <div v-for="i in 4" :key="i" class="app-bg-surface-3 h-16 animate-pulse rounded-md" />
                 </div>
 
                 <div v-else-if="items.length" class="space-y-2">
-                    <div v-for="item in items" :key="item.id" class="app-card flex items-center gap-3 p-3">
+                    <div v-for="item in items" :key="item.id" class="app-border-line app-bg-surface flex items-center gap-3 rounded-2xl border p-3 shadow-sm">
                         <button
                             type="button"
                             class="app-bg-surface-3 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl"
@@ -254,15 +297,15 @@ function preview(item: AttachmentRecord) {
                         </button>
                         <div class="min-w-0 flex-1" @click="preview(item)">
                             <p class="truncate text-xs font-bold">{{ item.filename }}</p>
-                            <p class="app-text-faint mt-0.5 text-[10px]">{{ formatBytes(item.size) }} · {{ formatDate(item.createdAt) }}</p>
+                            <p class="app-text-faint text-xxs mt-0.5">{{ formatBytes(item.size) }} · {{ formatDate(item.createdAt) }}</p>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
-                            <button type="button" class="app-btn app-btn-ghost !px-2 !py-1 !text-[11px]" @click="openAttachment(item)">
+                            <ion-button color="medium" fill="clear" type="button" class="px-2 py-1 text-xs" @click="openAttachment(item)">
                                 {{ t('common.viewDetail') }}
-                            </button>
-                            <button type="button" class="app-btn app-btn-ghost app-text-danger !px-2 !py-1 !text-[11px]" @click="remove(item)">
+                            </ion-button>
+                            <ion-button color="medium" fill="clear" type="button" class="px-2 py-1 text-xs" @click="remove(item)">
                                 {{ t('common.delete') }}
-                            </button>
+                            </ion-button>
                         </div>
                     </div>
                 </div>
@@ -291,11 +334,21 @@ function preview(item: AttachmentRecord) {
 
         <ion-action-sheet :is-open="showCategorySheet" :header="t('attachments.title')" :buttons="categoryActions" @did-dismiss="showCategorySheet = false" />
 
-        <!-- 图片预览：声明了 aria-modal 的弹层必须自带出口——只靠 @click.self 点遮罩，图片铺满时没有可点的地方，
-             读屏与键盘用户完全关不掉（Web 端同名预览已有 ✕ 按钮，这里补齐） -->
-        <div v-if="previewUrl" class="app-modal-backdrop" role="dialog" aria-modal="true" :aria-label="t('attachments.preview')" @click.self="previewUrl = ''">
-            <img :src="previewUrl" :alt="t('attachments.preview')" class="max-h-full max-w-full rounded-xl object-contain" />
-            <button type="button" class="app-btn app-btn-soft absolute top-4 right-4" :aria-label="t('common.close')" @click="previewUrl = ''">✕</button>
-        </div>
+        <!-- 图片预览：交给 ion-modal 统一处理 Esc / 遮罩关闭、焦点圈闭与滚动锁 -->
+        <ion-modal :is-open="!!previewUrl" class="preview-modal" @did-dismiss="previewUrl = ''">
+            <ion-content :scroll-y="false" class="preview-modal-content">
+                <div class="relative flex h-full w-full items-center justify-center p-4" @click="previewUrl = ''">
+                    <button
+                        type="button"
+                        class="app-bg-surface-3 app-text-strong absolute top-4 right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full text-lg"
+                        :aria-label="t('common.close')"
+                        @click.stop="previewUrl = ''"
+                    >
+                        ✕
+                    </button>
+                    <img :src="previewUrl" :alt="t('attachments.preview')" class="max-h-full max-w-full rounded-xl object-contain" @click.stop />
+                </div>
+            </ion-content>
+        </ion-modal>
     </PageShell>
 </template>

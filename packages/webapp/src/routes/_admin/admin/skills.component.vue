@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -108,7 +109,7 @@ async function toggle(skill: SkillItem) {
 }
 
 async function remove(id: string) {
-    if (!confirm(t('adminForm.skillDeleteConfirm'))) return;
+    if (!(await confirmDialog(t('adminForm.skillDeleteConfirm')))) return;
     error.value = '';
     try {
         await $fetch(`/api/admin/skills/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -122,60 +123,65 @@ async function remove(id: string) {
 
 <template>
     <div class="space-y-6">
-        <div v-if="error" class="app-alert app-alert-danger">
-            {{ error }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
-        <div class="app-page-header">
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('adminForm.skillTitle') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.skillSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('adminForm.skillTitle') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.skillSubtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">{{ t('adminForm.skillNew') }}</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton color="primary" variant="solid" size="sm" @click="openCreate">{{ t('adminForm.skillNew') }}</UButton>
             </div>
         </div>
 
         <AdminDrawer :open="editing !== null" :title="editing?.id ? t('common.edit') : t('adminForm.skillNew')" @close="editing = null">
             <div class="space-y-3">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.skillNamePlaceholder')"
                         v-model="form.name"
                         :placeholder="t('adminForm.skillNamePlaceholder')"
-                        class="app-input"
                     />
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.skillDescriptionPlaceholder')"
                         v-model="form.description"
                         :placeholder="t('adminForm.skillDescriptionPlaceholder')"
-                        class="app-input"
                     />
                 </div>
-                <textarea
+                <UTextarea
+                    size="sm"
                     :aria-label="t('adminForm.skillInstructionsPlaceholder')"
                     v-model="form.instructions"
-                    rows="8"
-                    class="app-input"
+                    :rows="8"
                     :placeholder="t('adminForm.skillInstructionsPlaceholder')"
                 />
                 <label class="app-text-soft flex items-center gap-1.5 text-sm">
-                    <input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}
+                    <input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" /> {{ t('adminForm.enable') }}
                 </label>
-                <p v-if="formError" class="app-help-error">{{ formError }}</p>
+                <p v-if="formError" class="app-text-danger">{{ formError }}</p>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="saving" @click="save">{{ t('adminForm.save') }}</button>
+                <UButton color="neutral" variant="ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="saving" @click="save">{{ t('adminForm.save') }}</UButton>
             </template>
         </AdminDrawer>
 
         <div v-if="loading" class="space-y-2">
-            <div v-for="i in 3" :key="i" class="app-skeleton h-16 !rounded-xl" />
+            <USkeleton v-for="i in 3" :key="i" class="h-16 rounded-xl" />
         </div>
-        <div v-else class="app-table-wrap">
-            <table class="app-table">
+        <div v-else class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+            <table
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>Skill</th>
@@ -190,14 +196,15 @@ async function remove(id: string) {
                             <p class="app-text-strong font-medium">{{ s.name }}</p>
                             <p class="app-text-faint text-xs">{{ s.description }}</p>
                         </td>
-                        <td class="app-table-cell-wrap">
+                        <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                             <p class="app-text-muted text-xs">{{ s.instructions || t('adminForm.skillInstructionsEmpty') }}</p>
                         </td>
                         <td>
                             <button
-                                type="button"
                                 role="switch"
-                                class="app-switch"
+                                type="button"
+                                :class="s.enabled ? 'app-bg-brand' : 'app-bg-surface-3'"
+                                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-0 transition-colors"
                                 :aria-checked="s.enabled"
                                 :aria-label="t('adminForm.enable')"
                                 :title="s.enabled ? t('common.enabled') : t('common.disabled')"
@@ -205,18 +212,18 @@ async function remove(id: string) {
                             />
                         </td>
                         <td>
-                            <div class="app-table-actions">
-                                <button class="app-btn app-btn-soft app-btn-sm" @click="openEdit(s)">{{ t('adminForm.edit') }}</button>
-                                <button class="app-btn app-btn-danger app-btn-sm" @click="remove(s.id)">{{ t('adminForm.delete') }}</button>
+                            <div class="flex items-center justify-end gap-1">
+                                <UButton color="primary" variant="soft" size="sm" @click="openEdit(s)">{{ t('adminForm.edit') }}</UButton>
+                                <UButton color="error" variant="soft" size="sm" @click="remove(s.id)">{{ t('adminForm.delete') }}</UButton>
                             </div>
                         </td>
                     </tr>
                     <tr v-if="!skills.length">
-                        <td colspan="4" class="!whitespace-normal">
-                            <div class="app-empty">
-                                <span class="app-empty-icon">🧩</span>
-                                <p class="app-empty-title">{{ t('adminForm.skillEmpty') }}</p>
-                                <p class="app-empty-desc">{{ t('adminForm.skillSubtitle') }}</p>
+                        <td colspan="4" class="whitespace-normal">
+                            <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🧩</span>
+                                <p class="app-text-strong text-sm font-bold">{{ t('adminForm.skillEmpty') }}</p>
+                                <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.skillSubtitle') }}</p>
                             </div>
                         </td>
                     </tr>

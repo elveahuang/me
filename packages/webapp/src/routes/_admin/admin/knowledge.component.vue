@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -78,7 +79,7 @@ function reindexDoneText(res: ReindexStatusResponse): string {
 /** 重建向量索引：服务端默认异步入队（202），前端轮询任务状态直到完成或失败 */
 async function reindex(kb: KbItem) {
     if (reindexing.value) return;
-    if (!confirm(t('adminForm.kbReindexConfirm', { name: kb.name, chunks: kb.chunkCount }))) return;
+    if (!(await confirmDialog(t('adminForm.kbReindexConfirm', { name: kb.name, chunks: kb.chunkCount })))) return;
     reindexing.value = true;
     message.value = t('adminForm.kbReindexing');
     try {
@@ -239,7 +240,7 @@ async function saveKb() {
 }
 
 async function removeKb(id: string) {
-    if (!confirm(t('adminForm.kbDeleteConfirm'))) return;
+    if (!(await confirmDialog(t('adminForm.kbDeleteConfirm')))) return;
     message.value = '';
     try {
         await $fetch(`/api/admin/knowledge-bases/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -294,7 +295,7 @@ async function addDoc() {
 }
 
 async function removeDoc(id: string) {
-    if (!current.value || !confirm(t('adminForm.kbDocDeleteConfirm'))) return;
+    if (!current.value || !(await confirmDialog(t('adminForm.kbDocDeleteConfirm')))) return;
     const kbId = current.value.id;
     try {
         await $fetch(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -327,23 +328,26 @@ async function search() {
 <template>
     <div class="flex flex-col gap-6 lg:flex-row">
         <div class="w-full lg:w-1/2">
-            <div class="app-page-header">
+            <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h1 class="app-page-title app-text-strong">{{ t('adminForm.kbTitle') }}</h1>
-                    <p class="app-page-subtitle">{{ t('adminForm.kbSubtitle') }}</p>
+                    <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('adminForm.kbTitle') }}</h1>
+                    <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.kbSubtitle') }}</p>
                 </div>
-                <div class="app-page-actions">
-                    <button class="app-btn app-btn-primary" @click="openCreateKb">{{ t('adminForm.kbCreate') }}</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <UButton color="primary" variant="solid" @click="openCreateKb">{{ t('adminForm.kbCreate') }}</UButton>
                 </div>
             </div>
 
-            <div v-if="listError" class="app-alert app-alert-danger mb-4">
-                {{ listError }}
-                <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-            </div>
+            <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
+                ><template #description
+                    >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                ></UAlert
+            >
 
-            <div class="app-table-wrap">
-                <table class="app-table">
+            <div class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+                <table
+                    class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+                >
                     <thead>
                         <tr>
                             <th>{{ t('adminForm.kbColName') }}</th>
@@ -353,7 +357,7 @@ async function search() {
                     </thead>
                     <tbody>
                         <tr v-for="kb in kbs" :key="kb.id">
-                            <td class="app-table-cell-wrap">
+                            <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                                 <p class="app-text-strong font-medium">{{ kb.name }}</p>
                                 <p class="app-text-faint mt-0.5 text-xs">
                                     {{ kb.description }} · {{ kb.providerName || t('adminForm.defaultProvider') }} /
@@ -362,29 +366,29 @@ async function search() {
                             </td>
                             <td class="app-text-muted tabular-nums">{{ kb.documentCount }} / {{ kb.chunkCount }}</td>
                             <td>
-                                <div class="app-table-actions">
-                                    <button class="app-btn app-btn-outline app-btn-sm" @click="open(kb)">{{ t('adminForm.kbManage') }}</button>
-                                    <button class="app-btn app-btn-ghost app-btn-sm" @click="openEditKb(kb)">{{ t('adminForm.edit') }}</button>
-                                    <button class="app-btn app-btn-ghost app-btn-sm" :disabled="reindexing" @click="reindex(kb)">
+                                <div class="flex items-center justify-end gap-1">
+                                    <UButton color="neutral" variant="outline" size="sm" @click="open(kb)">{{ t('adminForm.kbManage') }}</UButton>
+                                    <UButton color="neutral" variant="ghost" size="sm" @click="openEditKb(kb)">{{ t('adminForm.edit') }}</UButton>
+                                    <UButton color="neutral" variant="ghost" size="sm" :disabled="reindexing" @click="reindex(kb)">
                                         {{ t('adminForm.kbReindex') }}
-                                    </button>
-                                    <button class="app-btn app-btn-danger app-btn-sm" @click="removeKb(kb.id)">{{ t('adminForm.delete') }}</button>
+                                    </UButton>
+                                    <UButton color="error" variant="soft" size="sm" @click="removeKb(kb.id)">{{ t('adminForm.delete') }}</UButton>
                                 </div>
                             </td>
                         </tr>
                         <tr v-if="loading">
                             <td colspan="3">
                                 <div class="space-y-2">
-                                    <div v-for="i in 3" :key="i" class="app-skeleton h-8 !rounded-xl" />
+                                    <USkeleton v-for="i in 3" :key="i" class="h-8 rounded-xl" />
                                 </div>
                             </td>
                         </tr>
                         <tr v-else-if="!kbs.length">
-                            <td colspan="3" class="!whitespace-normal">
-                                <div class="app-empty">
-                                    <span class="app-empty-icon">📚</span>
-                                    <p class="app-empty-title">{{ t('adminForm.kbEmpty') }}</p>
-                                    <p class="app-empty-desc">{{ t('adminForm.kbCreate') }}</p>
+                            <td colspan="3" class="whitespace-normal">
+                                <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                    <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">📚</span>
+                                    <p class="app-text-strong text-sm font-bold">{{ t('adminForm.kbEmpty') }}</p>
+                                    <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.kbCreate') }}</p>
                                 </div>
                             </td>
                         </tr>
@@ -394,17 +398,17 @@ async function search() {
         </div>
 
         <div v-if="current" class="w-full space-y-4 lg:w-1/2">
-            <div class="app-card p-6">
+            <UCard :ui="{ body: 'p-0' }" class="p-6">
                 <div class="mb-3 flex items-center justify-between gap-3">
                     <h2 class="app-text-strong truncate font-bold">{{ current.name }} · {{ t('adminForm.kbDocs') }}</h2>
                     <button type="button" class="app-hover-text-strong app-text-faint text-sm" @click="current = null">{{ t('adminForm.kbClose') }}</button>
                 </div>
                 <div class="space-y-2">
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.kbDocTitlePlaceholder')"
                         v-model="docForm.title"
                         :placeholder="t('adminForm.kbDocTitlePlaceholder')"
-                        class="app-input"
                     />
                     <input
                         ref="fileRef"
@@ -413,24 +417,37 @@ async function search() {
                         accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.docx,.pdf"
                         class="app-text-muted block w-full text-xs"
                     />
-                    <textarea
+                    <UTextarea
+                        size="sm"
                         :aria-label="t('adminForm.kbDocContentLabel')"
                         v-model="docForm.content"
-                        rows="4"
+                        :rows="4"
                         :placeholder="t('adminForm.kbDocContentPlaceholder')"
-                        class="app-input"
                     />
-                    <button class="app-btn app-btn-primary" :disabled="uploading" @click="addDoc">
+                    <UButton color="primary" variant="solid" :disabled="uploading" @click="addDoc">
                         {{ uploading ? t('adminForm.kbDocImporting') : t('adminForm.kbDocImport') }}
-                    </button>
+                    </UButton>
                     <p v-if="message" class="app-text-muted text-xs">{{ message }}</p>
                 </div>
                 <ul class="mt-4 space-y-1">
-                    <li v-for="d in docs" :key="d.id" class="app-list-row">
+                    <li
+                        v-for="d in docs"
+                        :key="d.id"
+                        class="app-border-line app-bg-surface flex items-center justify-between gap-3 rounded-xl border px-3 py-2"
+                    >
                         <span class="app-text-strong min-w-0 truncate">{{ d.title }}</span>
-                        <span
-                            class="app-badge shrink-0"
-                            :class="d.status === 'processing' ? 'app-badge-warning' : d.status === 'failed' ? 'app-badge-danger' : 'app-badge-success'"
+                        <UBadge
+                            color="neutral"
+                            variant="soft"
+                            size="sm"
+                            class="shrink-0 rounded-full"
+                            :class="
+                                d.status === 'processing'
+                                    ? 'app-bg-warning-soft app-text-warning'
+                                    : d.status === 'failed'
+                                      ? 'app-bg-danger-soft app-text-danger'
+                                      : 'app-bg-success-soft app-text-success'
+                            "
                         >
                             {{
                                 d.status === 'processing'
@@ -439,33 +456,36 @@ async function search() {
                                       ? t('adminForm.kbDocStatusFailed')
                                       : t('adminForm.kbDocStatusReady')
                             }}
-                        </span>
-                        <span class="app-chip shrink-0 tabular-nums">{{ t('adminForm.kbDocChunks', { n: d.chunkCount }) }}</span>
-                        <button class="app-btn app-btn-danger app-btn-sm shrink-0" @click="removeDoc(d.id)">{{ t('adminForm.delete') }}</button>
+                        </UBadge>
+                        <UBadge color="neutral" variant="soft" size="xs" class="shrink-0 rounded-full tabular-nums">{{
+                            t('adminForm.kbDocChunks', { n: d.chunkCount })
+                        }}</UBadge>
+                        <UButton color="error" variant="soft" size="sm" class="shrink-0" @click="removeDoc(d.id)">{{ t('adminForm.delete') }}</UButton>
                     </li>
                     <li v-if="docsLoading">
                         <div class="space-y-2">
-                            <div v-for="i in 3" :key="i" class="app-skeleton h-8 !rounded-xl" />
+                            <USkeleton v-for="i in 3" :key="i" class="h-8 rounded-xl" />
                         </div>
                     </li>
                     <li v-else-if="!docs.length" class="app-text-faint py-4 text-center text-sm">{{ t('adminForm.kbDocEmpty') }}</li>
                 </ul>
-            </div>
+            </UCard>
 
-            <div class="app-card p-6">
+            <UCard :ui="{ body: 'p-0' }" class="p-6">
                 <h3 class="app-text-strong mb-2 text-sm font-bold">{{ t('adminForm.kbSearchTitle') }}</h3>
                 <div class="flex gap-2">
-                    <input
+                    <UInput
+                        size="sm"
                         v-model="searchQuery"
                         :placeholder="t('adminForm.kbSearchPlaceholder')"
                         :aria-label="t('adminForm.kbSearchTitle')"
-                        class="app-input flex-1"
+                        class="flex-1"
                         @keyup.enter="search"
                     />
-                    <button class="app-btn app-btn-outline shrink-0" @click="search">{{ t('adminForm.kbSearchRun') }}</button>
+                    <UButton color="neutral" variant="outline" class="shrink-0" @click="search">{{ t('adminForm.kbSearchRun') }}</UButton>
                 </div>
                 <div class="mt-3 max-h-64 space-y-2 overflow-y-auto">
-                    <div v-for="(hit, i) in searchHits" :key="i" class="app-panel p-3">
+                    <div v-for="(hit, i) in searchHits" :key="i" class="app-border-line app-bg-surface-2 rounded-xl border p-3">
                         <p class="app-text-muted mb-1 text-xs font-semibold tabular-nums">
                             {{ t('adminForm.kbSearchScore', { score: hit.score.toFixed(3) }) }}
                         </p>
@@ -473,49 +493,48 @@ async function search() {
                     </div>
                     <p v-if="searchQuery && !searchHits.length" class="app-text-faint text-center text-sm">{{ t('adminForm.kbSearchEmpty') }}</p>
                 </div>
-            </div>
+            </UCard>
         </div>
 
         <!-- 新建知识库：名称/描述/embedding 模型 -->
         <AdminDrawer :open="createOpen" :title="t('adminForm.kbCreate')" @close="createOpen = false">
             <div class="space-y-3">
-                <input :aria-label="t('adminForm.kbNamePlaceholder')" v-model="newKb.name" :placeholder="t('adminForm.kbNamePlaceholder')" class="app-input" />
-                <input :aria-label="t('adminForm.description')" v-model="newKb.description" :placeholder="t('adminForm.description')" class="app-input" />
-                <input
+                <UInput size="sm" :aria-label="t('adminForm.kbNamePlaceholder')" v-model="newKb.name" :placeholder="t('adminForm.kbNamePlaceholder')" />
+                <UInput size="sm" :aria-label="t('adminForm.description')" v-model="newKb.description" :placeholder="t('adminForm.description')" />
+                <UInput
+                    size="sm"
+                    :ui="{ base: 'font-mono text-xs' }"
                     :aria-label="t('adminForm.kbEmbeddingModel')"
                     v-model="newKb.embeddingModel"
                     :placeholder="t('adminForm.kbEmbeddingModel')"
-                    class="app-input !font-mono !text-xs"
+                    class="w-full"
                 />
-                <p v-if="createError" class="app-help-error">{{ createError }}</p>
+                <p v-if="createError" class="app-text-danger">{{ createError }}</p>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="creatingKb" @click="createOpen = false">{{ t('adminForm.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="creatingKb" @click="createKb">{{ t('adminForm.save') }}</button>
+                <UButton color="neutral" variant="ghost" :disabled="creatingKb" @click="createOpen = false">{{ t('adminForm.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="creatingKb" @click="createKb">{{ t('adminForm.save') }}</UButton>
             </template>
         </AdminDrawer>
 
         <!-- 编辑知识库：改名/描述/embedding 模型（此前只能删库重建） -->
         <AdminDrawer :open="Boolean(editingKb)" :title="t('adminForm.kbEditTitle')" @close="editingKb = null">
             <div class="space-y-3">
-                <input
-                    :aria-label="t('adminForm.kbNamePlaceholder')"
-                    v-model="editForm.name"
-                    :placeholder="t('adminForm.kbNamePlaceholder')"
-                    class="app-input"
-                />
-                <input :aria-label="t('adminForm.description')" v-model="editForm.description" :placeholder="t('adminForm.description')" class="app-input" />
-                <input
+                <UInput size="sm" :aria-label="t('adminForm.kbNamePlaceholder')" v-model="editForm.name" :placeholder="t('adminForm.kbNamePlaceholder')" />
+                <UInput size="sm" :aria-label="t('adminForm.description')" v-model="editForm.description" :placeholder="t('adminForm.description')" />
+                <UInput
+                    size="sm"
+                    :ui="{ base: 'font-mono text-xs' }"
                     :aria-label="t('adminForm.kbEmbeddingModel')"
                     v-model="editForm.embeddingModel"
                     :placeholder="t('adminForm.kbEmbeddingModel')"
-                    class="app-input !font-mono !text-xs"
+                    class="w-full"
                 />
-                <p v-if="editError" class="app-help-error">{{ editError }}</p>
+                <p v-if="editError" class="app-text-danger">{{ editError }}</p>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="savingKb" @click="editingKb = null">{{ t('adminForm.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="savingKb" @click="saveKb">{{ t('adminForm.save') }}</button>
+                <UButton color="neutral" variant="ghost" :disabled="savingKb" @click="editingKb = null">{{ t('adminForm.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="savingKb" @click="saveKb">{{ t('adminForm.save') }}</UButton>
             </template>
         </AdminDrawer>
     </div>

@@ -63,24 +63,21 @@ function loginWithWechat() {
     <PageShell>
         <ion-content>
             <div class="flex min-h-full flex-col justify-center p-5">
-                <p v-if="networkKick" class="app-alert app-alert-warning mb-4">{{ t('auth.networkKickHint') }}</p>
-                <div class="app-card overflow-hidden">
+                <p
+                    v-if="networkKick"
+                    class="app-bg-warning-soft app-border-warning-soft app-text-warning mb-4 flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                >
+                    {{ t('auth.networkKickHint') }}
+                </p>
+                <div class="app-border-line app-bg-surface overflow-hidden rounded-2xl border shadow-sm">
                     <div class="app-bg-brand-gradient px-6 py-6 text-center">
                         <div class="app-on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black">ME</div>
                         <h1 class="mt-3 text-lg font-black">{{ t('nav.login') }}</h1>
-                        <p class="mt-1 text-[11px] opacity-85">{{ t('auth.welcomeBack', { app: t('common.appName') }) }}</p>
+                        <p class="mt-1 text-xs opacity-85">{{ t('auth.welcomeBack', { app: t('common.appName') }) }}</p>
                     </div>
 
                     <form class="space-y-3.5 p-6" @submit.prevent="submit">
-                        <ion-input
-                            v-model="email"
-                            :label="t('auth.email')"
-                            label-placement="floating"
-                            type="email"
-                            required
-                            autocomplete="email"
-                            class="app-input"
-                        />
+                        <ion-input v-model="email" :label="t('auth.email')" label-placement="floating" type="email" required autocomplete="email" />
                         <ion-input
                             v-model="password"
                             :label="t('auth.password')"
@@ -88,25 +85,29 @@ function loginWithWechat() {
                             type="password"
                             required
                             autocomplete="current-password"
-                            class="app-input"
                         />
 
-                        <p v-if="error" class="app-alert app-alert-danger">{{ error }}</p>
+                        <p
+                            v-if="error"
+                            class="app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                        >
+                            {{ error }}
+                        </p>
 
-                        <button type="submit" :disabled="loading" class="app-btn app-btn-primary w-full !py-3">
+                        <ion-button color="primary" fill="solid" type="submit" :disabled="loading" class="py-3">
                             {{ loading ? t('common.loading') : t('nav.login') }}
-                        </button>
+                        </ion-button>
                     </form>
                 </div>
 
-                <button v-if="wechat.enabled" type="button" class="app-btn app-btn-outline mt-4 w-full py-3!" @click="loginWithWechat">
+                <ion-button color="medium" fill="outline" v-if="wechat.enabled" type="button" class="mt-4 py-3!" @click="loginWithWechat">
                     <span>💬</span>
                     <span>{{ t('auth.wechatLogin') }}</span>
-                </button>
+                </ion-button>
 
                 <p class="app-text-muted mt-5 text-center text-xs">
                     {{ t('auth.noAccount') }}
-                    <router-link to="/register" class="app-link">{{ t('nav.register') }}</router-link>
+                    <router-link to="/register" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.register') }}</router-link>
                 </p>
             </div>
         </ion-content>

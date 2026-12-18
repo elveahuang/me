@@ -68,10 +68,10 @@ declare global {
   const useAttrs: typeof import('vue').useAttrs
   const useChatAttachments: typeof import('./composables/useChatAttachments').useChatAttachments
   const useCloseDrawerOnWide: typeof import('./composables/useCloseDrawerOnWide').useCloseDrawerOnWide
+  const useConfirm: typeof import('./composables/useConfirm').useConfirm
   const useContentSearch: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_d804d54539d36b69cb0399589ed03c02/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch').useContentSearch
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
-  const useDrawerFocus: typeof import('./composables/useDrawerFocus').useDrawerFocus
   const useFileUpload: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_d804d54539d36b69cb0399589ed03c02/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload').useFileUpload
   const useFlashSuccess: typeof import('./composables/useFlashSuccess').useFlashSuccess
   const useFormField: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_d804d54539d36b69cb0399589ed03c02/node_modules/@nuxt/ui/dist/runtime/composables/useFormField').useFormField
@@ -103,6 +103,9 @@ declare global {
   // @ts-ignore
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
+  // @ts-ignore
+  export type { ConfirmDialogOptions, PromptDialogOptions } from './composables/useConfirm'
+  import('./composables/useConfirm')
 }
 
 // for vue template auto import
@@ -170,10 +173,10 @@ declare module 'vue' {
     readonly useAttrs: UnwrapRef<typeof import('vue')['useAttrs']>
     readonly useChatAttachments: UnwrapRef<typeof import('./composables/useChatAttachments')['useChatAttachments']>
     readonly useCloseDrawerOnWide: UnwrapRef<typeof import('./composables/useCloseDrawerOnWide')['useCloseDrawerOnWide']>
+    readonly useConfirm: UnwrapRef<typeof import('./composables/useConfirm')['useConfirm']>
     readonly useContentSearch: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_d804d54539d36b69cb0399589ed03c02/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch')['useContentSearch']>
     readonly useCssModule: UnwrapRef<typeof import('vue')['useCssModule']>
     readonly useCssVars: UnwrapRef<typeof import('vue')['useCssVars']>
-    readonly useDrawerFocus: UnwrapRef<typeof import('./composables/useDrawerFocus')['useDrawerFocus']>
     readonly useFileUpload: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_d804d54539d36b69cb0399589ed03c02/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload')['useFileUpload']>
     readonly useFlashSuccess: UnwrapRef<typeof import('./composables/useFlashSuccess')['useFlashSuccess']>
     readonly useFormField: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_d804d54539d36b69cb0399589ed03c02/node_modules/@nuxt/ui/dist/runtime/composables/useFormField')['useFormField']>

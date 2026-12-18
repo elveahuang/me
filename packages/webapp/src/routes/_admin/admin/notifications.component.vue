@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { extractApiError, formatDate, NOTIFICATION_TYPES, type NotificationRecord } from '@commons/contract';
+import { extractApiError, formatDate, NOTIFICATION_TYPES, presetLabelOf, presetText, type NotificationRecord } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 interface AdminNotificationRow extends Omit<NotificationRecord, 'read' | 'readAt'> {
     readCount: number;
@@ -17,7 +18,7 @@ interface TargetUser {
     role: string;
 }
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const items = ref<AdminNotificationRow[]>([]);
 const total = ref(0);
@@ -156,7 +157,7 @@ async function send() {
         formError.value = t('notifications.noTargetSelected');
         return;
     }
-    if (!confirm(t('notifications.sendConfirm'))) return;
+    if (!(await confirmDialog(t('notifications.sendConfirm')))) return;
 
     sending.value = true;
     try {
@@ -185,7 +186,7 @@ async function send() {
 }
 
 async function remove(row: AdminNotificationRow) {
-    if (!confirm(t('notifications.deleteConfirm', { title: row.title }))) return;
+    if (!(await confirmDialog(t('notifications.deleteConfirm', { title: row.title })))) return;
     try {
         await $fetch(`/api/admin/notifications/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'));
@@ -202,7 +203,7 @@ function goPage(next: number) {
 }
 
 function typeLabel(value: string) {
-    return NOTIFICATION_TYPES.find((item) => item.value === value)?.label ?? value;
+    return presetLabelOf(NOTIFICATION_TYPES, value, locale.value);
 }
 
 /**
@@ -224,84 +225,95 @@ function readPercent(row: AdminNotificationRow): number {
 
 <template>
     <div class="space-y-6">
-        <div class="app-page-header !mb-0">
+        <div class="mb-0 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('nav.notifications') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.adminNotifSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('nav.notifications') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.adminNotifSubtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <button class="app-btn app-btn-primary" @click="openSend">{{ t('notifications.send') }}</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton color="primary" variant="solid" @click="openSend">{{ t('notifications.send') }}</UButton>
             </div>
         </div>
 
         <!-- 用主题令牌而不是 bg-red-50 / bg-emerald-50：浅色专用色块在深色模式下几乎读不出来 -->
-        <div v-if="error" class="app-alert app-alert-danger">
-            {{ error }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
 
         <!-- 推送表单（右侧抽屉） -->
         <AdminDrawer :open="sendOpen" :title="t('notifications.send')" width-class="sm:max-w-2xl" @close="sendOpen = false">
             <div class="space-y-3">
-                <p v-if="formError" class="app-alert app-alert-danger">{{ formError }}</p>
+                <UAlert color="error" variant="soft" v-if="formError"
+                    ><template #description>{{ formError }}</template></UAlert
+                >
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('notifications.pushTitle')"
                         v-model="form.title"
                         :placeholder="t('notifications.pushTitle')"
-                        class="app-input sm:col-span-2"
+                        class="w-full sm:col-span-2"
                     />
-                    <textarea
+                    <UTextarea
+                        size="sm"
                         :aria-label="t('notifications.pushContent')"
                         v-model="form.content"
-                        rows="3"
+                        :rows="3"
                         :placeholder="t('notifications.pushContent')"
-                        class="app-input sm:col-span-2"
+                        class="w-full sm:col-span-2"
                     />
-                    <select v-model="form.type" :aria-label="t('notifications.typeLabel')" class="app-input">
-                        <option v-for="tp in NOTIFICATION_TYPES" :key="tp.value" :value="tp.value">{{ tp.label }}</option>
+                    <select
+                        v-model="form.type"
+                        :aria-label="t('notifications.typeLabel')"
+                        class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                    >
+                        <option v-for="tp in NOTIFICATION_TYPES" :key="tp.value" :value="tp.value">{{ presetText(tp, locale) }}</option>
                     </select>
-                    <select v-model="form.level" :aria-label="t('adminForm.selectLevel')" class="app-input">
+                    <select
+                        v-model="form.level"
+                        :aria-label="t('adminForm.selectLevel')"
+                        class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                    >
                         <option value="info">{{ t('adminForm.levelInfo') }}</option>
                         <option value="success">{{ t('adminForm.levelSuccess') }}</option>
                         <option value="warning">{{ t('adminForm.levelWarning') }}</option>
                         <option value="danger">{{ t('adminForm.levelDanger') }}</option>
                     </select>
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('notifications.linkPlaceholder')"
                         v-model="form.linkUrl"
                         :placeholder="t('notifications.linkPlaceholder')"
-                        class="app-input sm:col-span-2"
+                        class="w-full sm:col-span-2"
                     />
                 </div>
 
                 <!-- 受众选择 -->
-                <div class="app-panel p-3">
+                <div class="app-border-line app-bg-surface-2 rounded-xl border p-3">
                     <div class="flex items-center gap-3">
                         <label class="app-text-soft flex items-center gap-2 text-sm">
-                            <input v-model="form.audience" type="radio" value="all" class="app-checkbox" />
+                            <input v-model="form.audience" type="radio" value="all" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             <span>{{ t('notifications.sendToAll') }}</span>
                         </label>
                         <label class="app-text-soft flex items-center gap-2 text-sm">
-                            <input v-model="form.audience" type="radio" value="users" class="app-checkbox" />
+                            <input v-model="form.audience" type="radio" value="users" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             <span>{{ t('notifications.sendToUsers') }}</span>
                         </label>
                     </div>
 
                     <div v-if="form.audience === 'users'" class="mt-3 space-y-2">
-                        <input
-                            v-model="userKeyword"
-                            :placeholder="t('notifications.selectUsers')"
-                            :aria-label="t('notifications.selectUsers')"
-                            class="app-input"
-                        />
+                        <UInput size="sm" v-model="userKeyword" :placeholder="t('notifications.selectUsers')" :aria-label="t('notifications.selectUsers')" />
 
                         <div v-if="selectedUsers.length" class="flex flex-wrap gap-2">
-                            <span v-for="user in selectedUsers" :key="user.id" class="app-chip app-chip-brand">
+                            <UBadge color="primary" variant="soft" size="xs" v-for="user in selectedUsers" :key="user.id" class="rounded-full">
                                 <span>{{ user.name }}（{{ user.email }}）</span>
                                 <button type="button" class="app-hover-text-strong" :aria-label="t('common.delete')" @click="removeUser(user.id)">✕</button>
-                            </span>
+                            </UBadge>
                         </div>
 
                         <div class="app-border-line app-bg-surface max-h-52 overflow-y-auto rounded-lg border">
@@ -326,18 +338,22 @@ function readPercent(row: AdminNotificationRow): number {
                 </div>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" @click="sendOpen = false">{{ t('common.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="sending" @click="send">
+                <UButton color="neutral" variant="ghost" @click="sendOpen = false">{{ t('common.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="sending" @click="send">
                     {{ sending ? t('common.loading') : t('notifications.send') }}
-                </button>
+                </UButton>
             </template>
         </AdminDrawer>
 
         <!-- 历史记录 -->
-        <div class="app-card p-6">
+        <UCard :ui="{ body: 'p-0' }" class="p-6">
             <div class="mb-4 flex flex-wrap items-center gap-3">
                 <h2 class="app-text-strong text-sm font-bold">{{ t('adminForm.pushHistory') }}</h2>
-                <select v-model="filterAudience" :aria-label="t('adminForm.selectAudience')" class="app-input !w-auto !py-1.5 !text-xs">
+                <select
+                    v-model="filterAudience"
+                    :aria-label="t('adminForm.selectAudience')"
+                    class="app-border-line app-bg-surface app-text-strong w-auto rounded-md border px-3 py-1.5 text-xs transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                >
                     <option value="all">{{ t('common.all') }}</option>
                     <option value="broadcast">{{ t('notifications.sendToAll') }}</option>
                     <option value="targeted">{{ t('notifications.sendToUsers') }}</option>
@@ -346,11 +362,13 @@ function readPercent(row: AdminNotificationRow): number {
             </div>
 
             <div v-if="loading" class="space-y-2">
-                <div v-for="i in 3" :key="i" class="app-skeleton h-14 !rounded-xl" />
+                <USkeleton v-for="i in 3" :key="i" class="h-14 rounded-xl" />
             </div>
 
             <div v-else class="overflow-x-auto">
-                <table class="app-table">
+                <table
+                    class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+                >
                     <thead>
                         <tr>
                             <th>{{ t('adminForm.colMessage') }}</th>
@@ -363,12 +381,12 @@ function readPercent(row: AdminNotificationRow): number {
                     </thead>
                     <tbody>
                         <tr v-for="row in items" :key="row.id">
-                            <td class="app-table-cell-wrap">
+                            <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                                 <p class="app-text-strong font-medium">{{ row.title }}</p>
                                 <p class="app-text-faint text-xs">{{ row.content }}</p>
                             </td>
                             <td>
-                                <span class="app-chip">{{ typeLabel(row.type) }}</span>
+                                <UBadge color="neutral" variant="soft" size="xs" class="rounded-full">{{ typeLabel(row.type) }}</UBadge>
                             </td>
                             <td class="app-text-muted text-xs">
                                 {{ row.audience === 'all' ? t('notifications.sendToAll') : `${row.targetCount} ${t('notifications.peopleUnit')}` }}
@@ -384,17 +402,17 @@ function readPercent(row: AdminNotificationRow): number {
                             </td>
                             <td class="app-text-faint text-xs">{{ formatDate(row.createdAt) }}</td>
                             <td>
-                                <div class="app-table-actions">
-                                    <button class="app-btn app-btn-danger app-btn-sm" @click="remove(row)">{{ t('common.delete') }}</button>
+                                <div class="flex items-center justify-end gap-1">
+                                    <UButton color="error" variant="soft" size="sm" @click="remove(row)">{{ t('common.delete') }}</UButton>
                                 </div>
                             </td>
                         </tr>
                         <tr v-if="!items.length">
-                            <td colspan="6" class="!whitespace-normal">
-                                <div class="app-empty">
-                                    <span class="app-empty-icon">📣</span>
-                                    <p class="app-empty-title">{{ t('admin.tableEmpty') }}</p>
-                                    <p class="app-empty-desc">{{ t('notifications.send') }}</p>
+                            <td colspan="6" class="whitespace-normal">
+                                <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                    <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">📣</span>
+                                    <p class="app-text-strong text-sm font-bold">{{ t('admin.tableEmpty') }}</p>
+                                    <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('notifications.send') }}</p>
                                 </div>
                             </td>
                         </tr>
@@ -403,10 +421,12 @@ function readPercent(row: AdminNotificationRow): number {
             </div>
 
             <div v-if="totalPages > 1" class="mt-4 flex items-center justify-end gap-2 text-xs">
-                <button class="app-btn app-btn-outline app-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">{{ t('admin.prevPage') }}</button>
+                <UButton color="neutral" variant="outline" size="sm" :disabled="page <= 1" @click="goPage(page - 1)">{{ t('admin.prevPage') }}</UButton>
                 <span class="app-text-muted tabular-nums">{{ page }} / {{ totalPages }}</span>
-                <button class="app-btn app-btn-outline app-btn-sm" :disabled="page >= totalPages" @click="goPage(page + 1)">{{ t('admin.nextPage') }}</button>
+                <UButton color="neutral" variant="outline" size="sm" :disabled="page >= totalPages" @click="goPage(page + 1)">{{
+                    t('admin.nextPage')
+                }}</UButton>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

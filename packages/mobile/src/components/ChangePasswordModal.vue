@@ -83,19 +83,17 @@ async function submit() {
     <ion-modal :is-open="open" @did-dismiss="emit('close')">
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-title class="!text-sm font-black">{{ t('profile.changePassword') }}</ion-title>
-                <template v-slot:end>
-                    <ion-buttons>
-                        <button type="button" class="app-btn app-btn-ghost" :aria-label="t('common.close')" @click="emit('close')">✕</button>
-                    </ion-buttons>
-                </template>
+                <ion-title class="text-sm font-black">{{ t('profile.changePassword') }}</ion-title>
+                <ion-buttons slot="end">
+                    <ion-button color="medium" fill="clear" type="button" :aria-label="t('common.close')" @click="emit('close')">✕</ion-button>
+                </ion-buttons>
             </ion-toolbar>
         </ion-header>
         <ion-content class="ion-padding">
             <div v-if="done" class="flex h-full flex-col items-center justify-center text-center">
                 <div class="app-text-brand text-5xl">✓</div>
                 <p class="mt-2 text-sm font-bold">{{ t('profile.passwordChanged') }}</p>
-                <button type="button" class="app-btn app-btn-primary mt-5 w-full" @click="emit('close')">{{ t('common.close') }}</button>
+                <ion-button color="primary" fill="solid" type="button" class="mt-5" @click="emit('close')">{{ t('common.close') }}</ion-button>
             </div>
 
             <form v-else class="space-y-3.5" @submit.prevent="submit">
@@ -106,7 +104,6 @@ async function submit() {
                     type="password"
                     required
                     autocomplete="current-password"
-                    class="app-input"
                 />
                 <ion-input
                     v-model="newPassword"
@@ -116,7 +113,6 @@ async function submit() {
                     required
                     :minlength="8"
                     autocomplete="new-password"
-                    class="app-input"
                 />
                 <ion-input
                     v-model="confirmPassword"
@@ -126,17 +122,21 @@ async function submit() {
                     required
                     :minlength="8"
                     autocomplete="new-password"
-                    class="app-input"
                 />
 
-                <p v-if="error" class="app-alert app-alert-danger">{{ error }}</p>
-                <p class="app-text-faint text-[11px] leading-relaxed">{{ t('profile.revokeOtherHint') }}</p>
+                <p
+                    v-if="error"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                >
+                    {{ error }}
+                </p>
+                <p class="app-text-faint text-xs leading-relaxed">{{ t('profile.revokeOtherHint') }}</p>
 
                 <div class="flex justify-end gap-2 pt-1">
-                    <button type="button" class="app-btn app-btn-ghost" @click="emit('close')">{{ t('common.cancel') }}</button>
-                    <button type="submit" class="app-btn app-btn-primary" :disabled="submitting">
+                    <ion-button color="medium" fill="clear" type="button" @click="emit('close')">{{ t('common.cancel') }}</ion-button>
+                    <ion-button color="primary" fill="solid" type="submit" :disabled="submitting">
                         {{ submitting ? t('common.loading') : t('common.confirm') }}
-                    </button>
+                    </ion-button>
                 </div>
             </form>
         </ion-content>

@@ -273,43 +273,55 @@ function planActionLabel(plan: Plan): string {
         <ion-header class="ion-no-border">
             <ion-toolbar>
                 <!-- 本页是 /tabs 常驻标签页：不放 ion-back-button（与 HomeView/MeView 一致），原生返回由标签导航接管 -->
-                <ion-title class="!text-sm font-black">{{ t('billing.title') }}</ion-title>
+                <ion-title class="text-sm font-black">{{ t('billing.title') }}</ion-title>
             </ion-toolbar>
         </ion-header>
 
         <ion-content>
-            <template v-slot:fixed>
-                <ion-refresher @ion-refresh="handleRefresh">
-                    <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
-                </ion-refresher>
-            </template>
+            <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
+                <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
+            </ion-refresher>
 
             <div class="space-y-5 p-4">
                 <!-- 加载失败提示：否则首屏请求失败时页面只剩默认值，看起来像"没有套餐" -->
-                <div v-if="loadError" class="app-alert app-alert-danger flex items-center justify-between gap-2 !text-[11px]">
+                <div
+                    v-if="loadError"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
                     <span>{{ loadError }}</span>
-                    <button type="button" class="app-btn app-btn-soft shrink-0 !px-2.5 !py-1 !text-[10px]" @click="loadData">
+                    <ion-button
+                        color="primary"
+                        fill="clear"
+                        type="button"
+                        class="text-xxs shrink-0 px-2.5 py-1 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                        @click="loadData"
+                    >
                         {{ t('common.retry') }}
-                    </button>
+                    </ion-button>
                 </div>
 
                 <!-- 支付前置校验的本地失败在弹层打开前就 return，payError 只在弹层内渲染——弹窗没开时需要页级出口，否则点击表现为静默失败 -->
-                <div v-if="payError && !payModalOpen" class="app-alert app-alert-danger !text-[11px]">{{ payError }}</div>
+                <div
+                    v-if="payError && !payModalOpen"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
+                    {{ payError }}
+                </div>
 
                 <!-- 首次加载骨架：避免失败/加载中显示成"免费版"造成误解 -->
                 <div v-if="loading && !plans.length" class="space-y-3">
-                    <div class="app-skeleton h-32" />
-                    <div class="app-skeleton h-48" />
+                    <div class="app-bg-surface-3 h-32 animate-pulse rounded-md" />
+                    <div class="app-bg-surface-3 h-48 animate-pulse rounded-md" />
                 </div>
 
                 <!-- 当前会员状态 -->
-                <div v-else class="app-card overflow-hidden">
+                <div v-else class="app-border-line app-bg-surface overflow-hidden rounded-2xl border shadow-sm">
                     <div class="app-bg-brand-gradient p-5">
                         <div class="flex items-center justify-between">
                             <div>
-                                <span class="app-chip">
+                                <ion-chip>
                                     {{ status?.expiresAt ? t('common.enabled') : t('billing.freePlan') }}
-                                </span>
+                                </ion-chip>
                                 <h2 class="mt-2 text-xl font-black">{{ status?.plan?.name || t('billing.freePlan') }}</h2>
                             </div>
                             <div class="text-3xl">👑</div>
@@ -330,8 +342,8 @@ function planActionLabel(plan: Plan): string {
                                 <span>{{ t('billing.expiresAt') }}</span>
                                 <span class="font-bold">{{ formatDate(status.expiresAt) }}</span>
                             </div>
-                            <div v-if="status?.chatQuotaPerDay" class="app-progress">
-                                <div class="app-progress-bar" :style="{ width: `${usedPercent}%` }" />
+                            <div v-if="status?.chatQuotaPerDay" class="app-bg-surface-3 h-2 w-full overflow-hidden rounded-full">
+                                <div class="app-bg-brand h-full rounded-full transition-all" :style="{ width: `${usedPercent}%` }" />
                             </div>
                         </div>
                     </div>
@@ -339,69 +351,98 @@ function planActionLabel(plan: Plan): string {
 
                 <!-- 周期切换 -->
                 <div class="flex justify-center">
-                    <div class="app-panel inline-flex gap-1 p-1.5">
-                        <button :class="['app-btn', period === 'monthly' ? 'app-btn-soft' : 'app-btn-ghost']" @click="switchPeriod('monthly')">
+                    <div class="app-border-line app-bg-surface-2 inline-flex gap-1 rounded-xl border p-1.5">
+                        <button
+                            :class="[
+                                'inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+                                period === 'monthly'
+                                    ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft border'
+                                    : 'app-text-soft app-hover-bg-surface-3 app-hover-text-strong',
+                            ]"
+                            @click="switchPeriod('monthly')"
+                        >
                             {{ t('billing.monthly') }}
                         </button>
-                        <button :class="['app-btn', period === 'yearly' ? 'app-btn-soft' : 'app-btn-ghost']" @click="switchPeriod('yearly')">
+                        <button
+                            :class="[
+                                'inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+                                period === 'yearly'
+                                    ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft border'
+                                    : 'app-text-soft app-hover-bg-surface-3 app-hover-text-strong',
+                            ]"
+                            @click="switchPeriod('yearly')"
+                        >
                             <span>{{ t('billing.yearly') }}</span>
-                            <span v-if="yearlyDiscount !== null" class="app-chip app-chip-brand !text-[9px]">-{{ yearlyDiscount }}%</span>
+                            <ion-chip
+                                v-if="yearlyDiscount !== null"
+                                class="text-xxs [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                                >-{{ yearlyDiscount }}%</ion-chip
+                            >
                         </button>
                     </div>
                 </div>
 
                 <!-- 套餐列表 -->
                 <div class="space-y-3.5">
-                    <div v-for="plan in plans" :key="plan.id" :class="['app-card relative p-5', plan.code === status?.plan?.code ? 'app-card-brand' : '']">
+                    <div
+                        v-for="plan in plans"
+                        :key="plan.id"
+                        :class="[
+                            'app-border-line app-bg-surface relative rounded-2xl border p-5 shadow-sm',
+                            plan.code === status?.plan?.code ? 'app-ring-brand' : '',
+                        ]"
+                    >
                         <div
                             v-if="plan.code === 'pro'"
-                            class="app-bg-brand-gradient absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase"
+                            class="app-bg-brand-gradient text-xxs absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 font-extrabold tracking-wider uppercase"
                         >
                             {{ t('billing.hotBadge') }}
                         </div>
                         <div class="flex items-start justify-between">
                             <div class="min-w-0 pr-2">
                                 <h3 class="text-base font-black">{{ plan.name }}</h3>
-                                <p class="app-text-muted mt-1 text-[11px] leading-relaxed">{{ plan.description }}</p>
+                                <p class="app-text-muted mt-1 text-xs leading-relaxed">{{ plan.description }}</p>
                             </div>
                             <div class="shrink-0 text-right">
                                 <span class="text-2xl font-black">
                                     ¥{{ formatYuan(period === 'monthly' ? plan.monthlyPriceCents : plan.yearlyPriceCents) }}
                                 </span>
-                                <p class="app-text-faint text-[10px]">{{ period === 'monthly' ? t('billing.perMonth') : t('billing.perYear') }}</p>
+                                <p class="app-text-faint text-xxs">{{ period === 'monthly' ? t('billing.perMonth') : t('billing.perYear') }}</p>
                             </div>
                         </div>
 
-                        <div class="app-text-soft mt-3 flex items-center gap-1.5 text-[11px]">
+                        <div class="app-text-soft mt-3 flex items-center gap-1.5 text-xs">
                             <span class="app-text-brand font-bold">✓</span>
                             <span>{{ t('billing.dailyQuota') }}{{ t('common.colon') }}{{ plan.chatQuotaPerDay ?? t('billing.unlimited') }}</span>
                         </div>
 
-                        <button
-                            class="app-btn mt-4 w-full !py-3 transition-transform active:scale-[0.98]"
+                        <ion-button
+                            color="medium"
+                            fill="clear"
+                            class="mt-4 py-3 transition-transform active:scale-[0.98]"
                             :class="
-                                plan.code === status?.plan?.code && !status?.expiresAt
-                                    ? 'app-btn-outline'
+                                plan.code === status?.plan?.code && status?.expiresAt
+                                    ? 'app-bg-surface app-text-strong app-border-line-strong border shadow-sm'
                                     : plan.monthlyPriceCents === 0
-                                      ? 'app-btn-outline'
-                                      : 'app-btn-primary'
+                                      ? 'app-bg-surface app-text-strong app-border-line-strong border shadow-sm'
+                                      : 'app-bg-brand app-text-on-brand shadow-sm hover:opacity-90'
                             "
                             :disabled="paying || isDisabledPlan(plan)"
                             @click="handleSubscribe(plan)"
                         >
                             {{ planActionLabel(plan) }}
-                        </button>
+                        </ion-button>
                     </div>
 
                     <!-- 套餐空态：服务端返回 0 个启用套餐时不再静默空白 -->
-                    <div v-if="!plans.length && !loading" class="app-empty">
-                        <div class="app-empty-icon">💳</div>
-                        <p class="app-empty-title">{{ t('billing.plansEmpty') }}</p>
+                    <div v-if="!plans.length && !loading" class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                        <div class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">💳</div>
+                        <p class="app-text-strong text-sm font-bold">{{ t('billing.plansEmpty') }}</p>
                     </div>
                 </div>
 
                 <!-- 常见问题解答 FAQ -->
-                <div class="app-card space-y-3 p-4">
+                <div class="app-border-line app-bg-surface space-y-3 rounded-2xl border p-4 shadow-sm">
                     <h3 class="flex items-center gap-1.5 text-sm font-black">
                         <span>❓</span>
                         <span>{{ t('billing.faqTitle') }}</span>
@@ -410,22 +451,22 @@ function planActionLabel(plan: Plan): string {
                         <details class="group app-bg-surface-2 app-text-soft app-open-bg-surface-3 rounded-xl p-3 transition-colors">
                             <summary class="flex cursor-pointer list-none items-center justify-between font-bold select-none">
                                 <span>{{ t('billing.faq1Q') }}</span>
-                                <span class="text-[10px] transition-transform group-open:rotate-180">▼</span>
+                                <span class="text-xxs transition-transform group-open:rotate-180">▼</span>
                             </summary>
-                            <p class="app-text-faint mt-2 text-[11px] leading-relaxed">{{ t('billing.faq1A') }}</p>
+                            <p class="app-text-faint mt-2 text-xs leading-relaxed">{{ t('billing.faq1A') }}</p>
                         </details>
                         <details class="group app-bg-surface-2 app-text-soft app-open-bg-surface-3 rounded-xl p-3 transition-colors">
                             <summary class="flex cursor-pointer list-none items-center justify-between font-bold select-none">
                                 <span>{{ t('billing.faq2Q') }}</span>
-                                <span class="text-[10px] transition-transform group-open:rotate-180">▼</span>
+                                <span class="text-xxs transition-transform group-open:rotate-180">▼</span>
                             </summary>
-                            <p class="app-text-faint mt-2 text-[11px] leading-relaxed">{{ t('billing.faq2A') }}</p>
+                            <p class="app-text-faint mt-2 text-xs leading-relaxed">{{ t('billing.faq2A') }}</p>
                         </details>
                     </div>
                 </div>
 
                 <!-- 订单记录 -->
-                <div class="app-card p-4">
+                <div class="app-border-line app-bg-surface rounded-2xl border p-4 shadow-sm">
                     <h3 class="text-sm font-black">{{ t('nav.orders') }}</h3>
                     <ul class="mt-3 space-y-3">
                         <li v-for="o in orders" :key="o.id" class="flex items-center justify-between text-xs">
@@ -433,11 +474,17 @@ function planActionLabel(plan: Plan): string {
                                 <p class="truncate font-semibold">
                                     {{ o.planCode }} · {{ o.period === 'yearly' ? t('billing.yearly') : t('billing.monthly') }}
                                 </p>
-                                <p class="app-text-faint mt-0.5 font-mono text-[10px]">{{ o.orderNo }}</p>
+                                <p class="app-text-faint text-xxs mt-0.5 font-mono">{{ o.orderNo }}</p>
                             </div>
                             <div class="text-right">
                                 <p class="font-black">¥{{ formatYuan(o.amountCents) }}</p>
-                                <span :class="['app-badge mt-1', orderStatusTone(o.status)]">{{ t(orderStatusLabelKey(o.status)) }}</span>
+                                <span
+                                    :class="[
+                                        'text-xxs mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold',
+                                        orderStatusTone(o.status),
+                                    ]"
+                                    >{{ t(orderStatusLabelKey(o.status)) }}</span
+                                >
                             </div>
                         </li>
                         <li v-if="!orders.length" class="app-text-faint py-6 text-center text-xs">{{ t('billing.ordersEmpty') }}</li>
@@ -450,12 +497,10 @@ function planActionLabel(plan: Plan): string {
         <ion-modal :is-open="payModalOpen" @did-dismiss="closePayModal">
             <ion-header class="ion-no-border">
                 <ion-toolbar>
-                    <ion-title class="!text-sm font-black">{{ t('billing.payMethod') }}</ion-title>
-                    <template v-slot:end>
-                        <ion-buttons>
-                            <button type="button" class="app-btn app-btn-ghost" :aria-label="t('common.close')" @click="closePayModal">✕</button>
-                        </ion-buttons>
-                    </template>
+                    <ion-title class="text-sm font-black">{{ t('billing.payMethod') }}</ion-title>
+                    <ion-buttons slot="end">
+                        <ion-button color="medium" fill="clear" type="button" :aria-label="t('common.close')" @click="closePayModal">✕</ion-button>
+                    </ion-buttons>
                 </ion-toolbar>
             </ion-header>
             <ion-content class="ion-padding">
@@ -475,14 +520,28 @@ function planActionLabel(plan: Plan): string {
                             <p class="app-text-faint mt-2 text-xs">{{ t('billing.scanToPay') }}</p>
                         </div>
 
-                        <div v-if="activeOrder?.mode === 'mock'" class="app-alert app-alert-warning mt-4 text-left">
+                        <div
+                            v-if="activeOrder?.mode === 'mock'"
+                            class="app-bg-warning-soft app-border-warning-soft app-text-warning mt-4 flex gap-2 rounded-lg border px-3 py-2 text-left text-sm leading-relaxed"
+                        >
                             <p class="text-xs font-bold">🛠️ {{ t('billing.mockPay') }}</p>
-                            <button class="app-btn app-btn-soft mt-3 w-full" :disabled="mockPaying" @click="handleMockPay">
+                            <ion-button
+                                color="primary"
+                                fill="clear"
+                                class="mt-3 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                                :disabled="mockPaying"
+                                @click="handleMockPay"
+                            >
                                 {{ mockPaying ? t('common.loading') : t('billing.mockPayConfirm') }}
-                            </button>
+                            </ion-button>
                         </div>
 
-                        <p v-if="payError" class="app-alert app-alert-danger mt-3">{{ payError }}</p>
+                        <p
+                            v-if="payError"
+                            class="app-bg-danger-soft app-border-danger-soft app-text-danger mt-3 flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                        >
+                            {{ payError }}
+                        </p>
 
                         <p class="app-text-faint mt-4 text-xs">⏳ {{ t('billing.paying') }}</p>
                     </template>

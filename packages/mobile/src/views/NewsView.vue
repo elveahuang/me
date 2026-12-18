@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { formatDate, type NewsListResponse, type NewsSummary } from '@commons/contract';
-import { IonContent, IonHeader, IonRefresher, IonRefresherContent, IonSearchbar, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
+import {
+    IonBackButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonRefresher,
+    IonRefresherContent,
+    IonSearchbar,
+    IonTitle,
+    IonToolbar,
+    onIonViewWillEnter,
+} from '@ionic/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from '../api/auth';
@@ -20,8 +31,13 @@ const pageSize = 10;
 const { loading, error, begin } = useSequencedLoad();
 const keyword = ref('');
 const category = ref('all');
+const categories = ref<{ value: string; count: number }[]>([]);
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
+const categoryChips = computed(() => [
+    { value: 'all', label: t('common.all'), count: undefined as number | undefined },
+    ...categories.value.map((item) => ({ value: item.value, label: item.value, count: item.count })),
+]);
 
 /** 分类切换、搜索防抖与下拉刷新共用 load()：先发后回的旧响应会把上一个条件的列表写回来（守卫在 useSequencedLoad） */
 async function load(reset = false) {
@@ -35,6 +51,8 @@ async function load(reset = false) {
         if (guard.isStale()) return;
         items.value = res.items;
         total.value = res.total;
+        // 分类统计由服务端随列表返回（全量、不随当前筛选变化），供顶部筛选胶囊使用
+        if (res.categories) categories.value = res.categories;
     } catch (e) {
         if (guard.isStale()) return;
         // 失败时清空列表：否则列表走空态，"接口挂了"会被读成"没有内容"；
@@ -60,38 +78,72 @@ onIonViewWillEnter(() => load(true));
 function onSearch() {
     void load(true);
 }
+
+function selectCategory(value: string) {
+    if (category.value === value) return;
+    category.value = value;
+    void load(true);
+}
 </script>
 
 <template>
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-title class="!text-lg font-black">{{ t('news.title') }}</ion-title>
+                <ion-buttons slot="start">
+                    <ion-back-button default-href="/tabs/home" text="" />
+                </ion-buttons>
+                <ion-title class="text-lg font-black">{{ t('news.title') }}</ion-title>
             </ion-toolbar>
             <ion-toolbar class="px-2">
                 <ion-searchbar v-model="keyword" :placeholder="t('common.search')" :debounce="300" class="p-0 text-xs" @ion-input="onSearch" />
             </ion-toolbar>
+            <div v-if="categoryChips.length > 1" class="app-no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2 text-xs">
+                <button
+                    v-for="chip in categoryChips"
+                    :key="chip.value"
+                    type="button"
+                    class="shrink-0 rounded-full border px-3 py-1 font-bold transition-colors"
+                    :class="
+                        category === chip.value
+                            ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft border-transparent'
+                            : 'app-bg-surface-2 app-text-muted app-border-line'
+                    "
+                    :aria-pressed="category === chip.value"
+                    @click="selectCategory(chip.value)"
+                >
+                    {{ chip.label }}
+                    <span v-if="chip.count !== undefined" class="ml-0.5 opacity-70">{{ chip.count }}</span>
+                </button>
+            </div>
         </ion-header>
 
         <ion-content>
-            <template v-slot:fixed>
-                <ion-refresher @ion-refresh="handleRefresh">
-                    <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
-                </ion-refresher>
-            </template>
+            <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
+                <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
+            </ion-refresher>
 
             <BulletinBanner position="global" />
 
             <div class="space-y-3 p-4">
-                <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-2 !text-[11px]">
+                <div
+                    v-if="error"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
                     <span>{{ error }}</span>
-                    <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-[10px]" @click="load(true)">
+                    <ion-button
+                        color="primary"
+                        fill="clear"
+                        type="button"
+                        class="text-xxs shrink-0 px-3 py-1 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                        @click="load(true)"
+                    >
                         {{ t('common.retry') }}
-                    </button>
+                    </ion-button>
                 </div>
 
                 <div v-if="loading && !items.length" class="space-y-3">
-                    <div v-for="i in 4" :key="i" class="app-skeleton h-40" />
+                    <div v-for="i in 4" :key="i" class="app-bg-surface-3 h-40 animate-pulse rounded-md" />
                 </div>
 
                 <div v-else-if="items.length" class="space-y-3">
@@ -99,7 +151,7 @@ function onSearch() {
                         v-for="item in items"
                         :key="item.id"
                         :to="`/news/${item.id}`"
-                        class="app-card app-card-hover block overflow-hidden transition-transform active:scale-[0.98]"
+                        class="app-border-line app-bg-surface block overflow-hidden rounded-2xl border shadow-sm transition-all transition-transform hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
                     >
                         <div class="app-bg-surface-3 relative h-36">
                             <!-- 相对地址在原生壳解析到 capacitor://localhost 必裂图：守卫返回空串时回退到占位图标 -->
@@ -110,12 +162,16 @@ function onSearch() {
                                 class="h-full w-full object-cover"
                             />
                             <div v-else class="app-text-faint flex h-full items-center justify-center text-3xl">📰</div>
-                            <span v-if="item.pinned" class="app-chip app-chip-brand absolute top-2 left-2 !text-[9px]">{{ t('agents.topPin') }}</span>
+                            <ion-chip
+                                v-if="item.pinned"
+                                class="text-xxs absolute top-2 left-2 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                                >{{ t('agents.topPin') }}</ion-chip
+                            >
                         </div>
                         <div class="p-3">
                             <h3 class="line-clamp-2 text-xs font-black">{{ item.title }}</h3>
-                            <p class="app-text-muted mt-1 line-clamp-2 text-[10px] leading-relaxed">{{ item.summary || t('common.none') }}</p>
-                            <div class="app-text-faint mt-2 flex items-center justify-between text-[9px]">
+                            <p class="app-text-muted text-xxs mt-1 line-clamp-2 leading-relaxed">{{ item.summary || t('common.none') }}</p>
+                            <div class="app-text-faint text-xxs mt-2 flex items-center justify-between">
                                 <span>{{ formatDate(item.publishedAt || item.createdAt) }}</span>
                                 <span>👁 {{ item.viewCount }}</span>
                             </div>

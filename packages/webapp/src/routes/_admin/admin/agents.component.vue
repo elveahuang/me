@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -59,15 +60,6 @@ const autoConfigModalOpen = ref(false);
 const autoConfigPrompt = ref('');
 const autoConfigLoading = ref(false);
 const autoConfigError = ref('');
-/** 弹层面板：Esc 关闭、Tab 焦点圈闭、滚动锁与焦点归还统一走 useDrawerFocus（与 AdminDrawer 同一套行为） */
-const autoConfigPanel = ref<HTMLElement | null>(null);
-useDrawerFocus(
-    () => autoConfigModalOpen.value,
-    autoConfigPanel,
-    () => {
-        autoConfigModalOpen.value = false;
-    },
-);
 /**
  * 「这次生成的结果还归这个表单吗」的令牌。
  *
@@ -258,7 +250,7 @@ async function save() {
 }
 
 async function remove(id: string) {
-    if (!confirm(t('adminForm.agentDeleteConfirm'))) return;
+    if (!(await confirmDialog(t('adminForm.agentDeleteConfirm')))) return;
     listError.value = '';
     try {
         await $fetch(`/api/admin/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -271,20 +263,21 @@ async function remove(id: string) {
 
 <template>
     <div>
-        <div v-if="listError" class="app-alert app-alert-danger mb-4">
-            {{ listError }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div class="app-page-header !mb-0">
+        <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
+            ><template #description
+                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <div class="mb-0 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('adminForm.agentTitle') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.agentSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('adminForm.agentTitle') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.agentSubtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <button class="app-btn app-btn-outline" @click="autoConfigModalOpen = true">
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton color="neutral" variant="outline" @click="autoConfigModalOpen = true">
                     <span aria-hidden="true">✨</span> {{ t('adminForm.agentAutoTitle') }}
-                </button>
-                <button class="app-btn app-btn-primary" @click="openCreate">{{ t('adminForm.agentNew') }}</button>
+                </UButton>
+                <UButton color="primary" variant="solid" @click="openCreate">{{ t('adminForm.agentNew') }}</UButton>
             </div>
         </div>
 
@@ -296,38 +289,44 @@ async function remove(id: string) {
         >
             <div class="space-y-3">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input :aria-label="t('adminForm.namePlaceholder')" v-model="form.name" :placeholder="t('adminForm.namePlaceholder')" class="app-input" />
-                    <input
+                    <UInput size="sm" :aria-label="t('adminForm.namePlaceholder')" v-model="form.name" :placeholder="t('adminForm.namePlaceholder')" />
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.agentEmojiPlaceholder')"
                         v-model="form.emoji"
                         :placeholder="t('adminForm.agentEmojiPlaceholder')"
-                        class="app-input"
                     />
                 </div>
-                <input :aria-label="t('adminForm.description')" v-model="form.description" :placeholder="t('adminForm.description')" class="app-input" />
-                <textarea
+                <UInput size="sm" :aria-label="t('adminForm.description')" v-model="form.description" :placeholder="t('adminForm.description')" />
+                <UTextarea
+                    size="sm"
                     :aria-label="t('adminForm.systemPrompt')"
                     v-model="form.systemPrompt"
                     :placeholder="t('adminForm.systemPrompt')"
-                    rows="3"
-                    class="app-input"
+                    :rows="3"
                 />
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                        <label class="app-label">{{ t('adminForm.provider') }}</label>
-                        <select :aria-label="t('adminForm.provider')" v-model="form.providerId" class="app-input">
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.provider') }}</label>
+                        <select
+                            :aria-label="t('adminForm.provider')"
+                            v-model="form.providerId"
+                            class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                        >
                             <option value="">{{ t('adminForm.defaultProvider') }}</option>
                             <option v-for="p in providerList" :key="p.id" :value="p.id">{{ p.name }}</option>
                         </select>
                     </div>
                     <div>
-                        <label class="app-label">{{ t('adminForm.model') }}</label>
-                        <input
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.model') }}</label>
+                        <UInput
+                            size="sm"
+                            :ui="{ base: 'font-mono text-xs' }"
                             :aria-label="t('adminForm.model')"
                             v-model="form.model"
                             list="provider-models"
                             :placeholder="t('adminForm.modelIdPlaceholder')"
-                            class="app-input !font-mono !text-xs"
+                            class="w-full"
                         />
                         <datalist id="provider-models">
                             <option v-for="m in selectedProviderModels" :key="m" :value="m" />
@@ -336,8 +335,10 @@ async function remove(id: string) {
                 </div>
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                        <label class="app-label">{{ t('adminForm.agentTemperature') }}</label>
-                        <input
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.agentTemperature') }}</label>
+                        <UInput
+                            size="sm"
+                            :ui="{ base: 'font-mono text-xs' }"
                             :aria-label="t('adminForm.agentTemperature')"
                             v-model.number="form.temperature"
                             type="number"
@@ -345,63 +346,72 @@ async function remove(id: string) {
                             min="0"
                             max="2"
                             placeholder="0.7"
-                            class="app-input !font-mono"
+                            class="w-full"
                         />
                     </div>
                     <div>
-                        <label class="app-label">{{ t('adminForm.maxTokensOptional') }}</label>
-                        <input
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.maxTokensOptional') }}</label>
+                        <UInput
+                            size="sm"
+                            :ui="{ base: 'font-mono text-xs' }"
                             :aria-label="t('adminForm.maxTokensOptional')"
                             v-model.number="form.maxTokens"
                             type="number"
                             min="1"
                             :placeholder="t('adminForm.unlimitedPlaceholder')"
-                            class="app-input !font-mono"
+                            class="w-full"
                         />
                     </div>
                     <div>
-                        <label class="app-label">{{ t('adminForm.maxStepsLabel') }}</label>
-                        <input
+                        <label class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.maxStepsLabel') }}</label>
+                        <UInput
+                            size="sm"
+                            :ui="{ base: 'font-mono text-xs' }"
                             :aria-label="t('adminForm.maxStepsLabel')"
                             v-model.number="form.maxSteps"
                             type="number"
                             min="1"
                             max="30"
                             placeholder="6"
-                            class="app-input !font-mono"
+                            class="w-full"
                         />
                     </div>
                 </div>
                 <div class="app-text-soft flex items-center gap-4 text-sm">
                     <label class="flex items-center gap-1.5">
-                        <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
+                        <input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                         {{ t('adminForm.enable') }}
                     </label>
                     <label class="flex items-center gap-1.5">
-                        <input v-model="form.selfConfig" type="checkbox" class="app-checkbox" />
+                        <input v-model="form.selfConfig" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                         {{ t('adminForm.agentSelfConfigHint') }}
                     </label>
                 </div>
                 <div>
-                    <p class="app-label">{{ t('adminForm.agentBindSkill') }}</p>
+                    <p class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.agentBindSkill') }}</p>
                     <div class="flex flex-wrap gap-2">
-                        <label v-for="s in skillList" :key="s.id" class="app-chip cursor-pointer" :class="form.skillIds.includes(s.id) ? 'app-chip-brand' : ''">
-                            <input v-model="form.skillIds" type="checkbox" :value="s.id" class="app-checkbox" />
+                        <label
+                            v-for="s in skillList"
+                            :key="s.id"
+                            class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold"
+                            :class="form.skillIds.includes(s.id) ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
+                        >
+                            <input v-model="form.skillIds" type="checkbox" :value="s.id" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             {{ s.name }}
                         </label>
                     </div>
                 </div>
                 <div>
-                    <p class="app-label">{{ t('adminForm.agentBindTool') }}</p>
+                    <p class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.agentBindTool') }}</p>
                     <div class="flex flex-wrap gap-2">
                         <!-- 循环变量命名为 tool 而非 t：避免遮蔽 i18n 的 t() 函数 -->
                         <label
                             v-for="tool in toolList"
                             :key="tool.id"
-                            class="app-chip cursor-pointer"
-                            :class="form.toolIds.includes(tool.id) ? 'app-chip-brand' : ''"
+                            class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold"
+                            :class="form.toolIds.includes(tool.id) ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                         >
-                            <input v-model="form.toolIds" type="checkbox" :value="tool.id" class="app-checkbox" />
+                            <input v-model="form.toolIds" type="checkbox" :value="tool.id" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             {{ tool.name }}
                             <span class="app-text-faint app-text-xxs">{{ tool.type === 'http' ? 'HTTP' : t('adminForm.builtinTag') }}</span>
                         </label>
@@ -409,38 +419,50 @@ async function remove(id: string) {
                     </div>
                 </div>
                 <div>
-                    <p class="app-label">{{ t('adminForm.agentBindKb') }}</p>
+                    <p class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.agentBindKb') }}</p>
                     <div class="flex flex-wrap gap-2">
-                        <label v-for="kb in kbList" :key="kb.id" class="app-chip cursor-pointer" :class="form.kbIds.includes(kb.id) ? 'app-chip-brand' : ''">
-                            <input v-model="form.kbIds" type="checkbox" :value="kb.id" class="app-checkbox" />
+                        <label
+                            v-for="kb in kbList"
+                            :key="kb.id"
+                            class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold"
+                            :class="form.kbIds.includes(kb.id) ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
+                        >
+                            <input v-model="form.kbIds" type="checkbox" :value="kb.id" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             {{ kb.name }}
                         </label>
                         <span v-if="!kbList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoKb') }}</span>
                     </div>
                 </div>
                 <div>
-                    <p class="app-label">{{ t('adminForm.agentBindMcp') }}</p>
+                    <p class="app-text-soft mb-1 block text-xs font-bold">{{ t('adminForm.agentBindMcp') }}</p>
                     <div class="flex flex-wrap gap-2">
-                        <label v-for="m in mcpList" :key="m.id" class="app-chip cursor-pointer" :class="form.mcpIds.includes(m.id) ? 'app-chip-brand' : ''">
-                            <input v-model="form.mcpIds" type="checkbox" :value="m.id" class="app-checkbox" />
+                        <label
+                            v-for="m in mcpList"
+                            :key="m.id"
+                            class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold"
+                            :class="form.mcpIds.includes(m.id) ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
+                        >
+                            <input v-model="form.mcpIds" type="checkbox" :value="m.id" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             {{ m.name }}
                         </label>
-                        <span v-if="!mcpList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoMcp') }}</span>
+                        <span v-if="mcpList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoMcp') }}</span>
                     </div>
                 </div>
-                <p v-if="formError" class="app-help-error text-sm">{{ formError }}</p>
+                <p v-if="formError" class="app-text-danger text-sm">{{ formError }}</p>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="saving" @click="save">{{ t('adminForm.save') }}</button>
+                <UButton color="neutral" variant="ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="saving" @click="save">{{ t('adminForm.save') }}</UButton>
             </template>
         </AdminDrawer>
 
         <div v-if="loading" class="space-y-2">
-            <div v-for="i in 3" :key="i" class="app-skeleton h-16 !rounded-xl" />
+            <USkeleton v-for="i in 3" :key="i" class="h-16 rounded-xl" />
         </div>
-        <div v-else class="app-table-wrap">
-            <table class="app-table">
+        <div v-else class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+            <table
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>{{ t('adminForm.colAgent') }}</th>
@@ -454,53 +476,70 @@ async function remove(id: string) {
                 </thead>
                 <tbody>
                     <tr v-for="a in agents" :key="a.id">
-                        <td class="app-table-cell-wrap">
+                        <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                             <p class="app-text-strong font-medium">
                                 <span aria-hidden="true">{{ a.emoji || a.avatar || '🤖' }}</span> {{ a.name }}
-                                <span v-if="a.selfConfig" class="app-badge app-badge-info ml-1" :title="t('adminForm.agentSelfConfigHint')">
+                                <UBadge
+                                    color="info"
+                                    variant="soft"
+                                    size="sm"
+                                    v-if="a.selfConfig"
+                                    class="ml-1 rounded-full"
+                                    :title="t('adminForm.agentSelfConfigHint')"
+                                >
                                     {{ t('adminForm.agentSelfConfigBadge') }}
-                                </span>
+                                </UBadge>
                             </p>
                             <p class="app-text-faint text-xs">{{ a.description }}</p>
                         </td>
-                        <td class="app-table-cell-wrap app-text-muted font-mono text-xs">
+                        <td class="app-text-muted max-w-[22rem] overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap">
                             {{ a.provider?.name ?? t('adminForm.defaultProvider') }} / {{ a.model }}
                         </td>
                         <td>
-                            <span v-for="s in a.skills" :key="s.id" class="app-chip mr-1">{{ s.name }}</span>
+                            <UBadge color="neutral" variant="soft" size="xs" v-for="s in a.skills" :key="s.id" class="mr-1 rounded-full">{{ s.name }}</UBadge>
                             <span v-if="!a.skills?.length" class="app-text-faint">-</span>
                         </td>
                         <td>
-                            <span v-for="tool in a.tools" :key="tool.id" class="app-chip mr-1">{{ tool.name }}</span>
+                            <UBadge color="neutral" variant="soft" size="xs" v-for="tool in a.tools" :key="tool.id" class="mr-1 rounded-full">{{
+                                tool.name
+                            }}</UBadge>
                             <span v-if="!a.tools?.length" class="app-text-faint">-</span>
                         </td>
                         <td>
-                            <span v-for="kb in a.knowledgeBases" :key="kb.id" class="app-chip mr-1">{{ kb.name }}</span>
+                            <UBadge color="neutral" variant="soft" size="xs" v-for="kb in a.knowledgeBases" :key="kb.id" class="mr-1 rounded-full">{{
+                                kb.name
+                            }}</UBadge>
                             <span v-if="!a.knowledgeBases?.length" class="app-text-faint">-</span>
                         </td>
                         <td>
-                            <span :class="a.enabled ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
+                            <UBadge
+                                color="neutral"
+                                variant="soft"
+                                size="sm"
+                                :class="a.enabled ? 'app-bg-success-soft app-text-success' : 'app-bg-surface-3 app-text-muted'"
+                                class="rounded-full"
+                            >
                                 {{ a.enabled ? t('common.enabled') : t('common.disabled') }}
-                            </span>
+                            </UBadge>
                         </td>
                         <td>
-                            <div class="app-table-actions">
-                                <button class="app-btn app-btn-soft app-btn-sm" @click="openEdit(a)">{{ t('adminForm.edit') }}</button>
-                                <button class="app-btn app-btn-danger app-btn-sm" @click="remove(a.id)">{{ t('adminForm.delete') }}</button>
+                            <div class="flex items-center justify-end gap-1">
+                                <UButton color="primary" variant="soft" size="sm" @click="openEdit(a)">{{ t('adminForm.edit') }}</UButton>
+                                <UButton color="error" variant="soft" size="sm" @click="remove(a.id)">{{ t('adminForm.delete') }}</UButton>
                             </div>
                         </td>
                     </tr>
                     <tr v-if="!agents.length">
-                        <td colspan="7" class="!whitespace-normal">
-                            <div class="app-empty">
-                                <span class="app-empty-icon">🤖</span>
-                                <p class="app-empty-title">{{ t('adminForm.agentEmpty') }}</p>
-                                <p class="app-empty-desc">{{ t('adminForm.agentSubtitle') }}</p>
+                        <td colspan="7" class="whitespace-normal">
+                            <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🤖</span>
+                                <p class="app-text-strong text-sm font-bold">{{ t('adminForm.agentEmpty') }}</p>
+                                <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.agentSubtitle') }}</p>
                                 <div class="mt-2 flex gap-2">
-                                    <button class="app-btn app-btn-outline app-btn-sm" @click="autoConfigModalOpen = true">
+                                    <UButton color="neutral" variant="outline" size="sm" @click="autoConfigModalOpen = true">
                                         <span aria-hidden="true">✨</span> {{ t('adminForm.agentAutoTitle') }}
-                                    </button>
-                                    <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">{{ t('adminForm.agentNew') }}</button>
+                                    </UButton>
+                                    <UButton color="primary" variant="solid" size="sm" @click="openCreate">{{ t('adminForm.agentNew') }}</UButton>
                                 </div>
                             </div>
                         </td>
@@ -510,45 +549,29 @@ async function remove(id: string) {
         </div>
 
         <!-- AI Auto-Config Modal -->
-        <div
-            v-if="autoConfigModalOpen"
-            ref="autoConfigPanel"
-            class="app-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            :aria-label="t('adminForm.agentAutoTitle')"
-            @click.self="autoConfigModalOpen = false"
-        >
-            <div class="app-card w-full max-w-lg p-6 !shadow-xl">
-                <div class="mb-4 flex items-center justify-between">
-                    <h3 class="app-text-strong flex items-center gap-2 text-lg font-bold">
-                        <span aria-hidden="true">✨</span> {{ t('adminForm.agentAutoTitle') }}
-                    </h3>
-                    <button type="button" class="app-text-faint app-hover-text-strong" :aria-label="t('common.close')" @click="autoConfigModalOpen = false">
-                        ✕
-                    </button>
-                </div>
+        <UModal v-model:open="autoConfigModalOpen" :title="t('adminForm.agentAutoTitle')">
+            <template #body>
                 <p class="app-text-muted mb-3 text-xs">
                     {{ t('adminForm.agentAutoDesc') }}
                 </p>
-                <textarea
+                <UTextarea
+                    size="sm"
                     :aria-label="t('adminForm.agentAutoTitle')"
                     v-model="autoConfigPrompt"
-                    rows="4"
+                    :rows="4"
                     :placeholder="t('adminForm.agentAutoPlaceholder')"
-                    class="app-input"
                 />
-                <p v-if="autoConfigError" class="app-help-error mt-2 text-xs">{{ autoConfigError }}</p>
-                <div class="mt-4 flex justify-end gap-2">
-                    <button class="app-btn app-btn-ghost" :disabled="autoConfigLoading" @click="autoConfigModalOpen = false">
-                        {{ t('adminForm.cancel') }}
-                    </button>
-                    <button class="app-btn app-btn-primary" :disabled="autoConfigLoading || !autoConfigPrompt.trim()" @click="handleAutoConfig">
-                        <span v-if="autoConfigLoading" class="animate-spin">🔄</span>
-                        <span>{{ autoConfigLoading ? t('adminForm.agentAutoGenerating') : t('adminForm.agentAutoGenerate') }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+                <p v-if="autoConfigError" class="app-text-danger mt-2 text-xs">{{ autoConfigError }}</p>
+            </template>
+            <template #footer>
+                <UButton color="neutral" variant="ghost" :disabled="autoConfigLoading" @click="autoConfigModalOpen = false">
+                    {{ t('adminForm.cancel') }}
+                </UButton>
+                <UButton color="primary" variant="solid" :disabled="autoConfigLoading || !autoConfigPrompt.trim()" @click="handleAutoConfig">
+                    <span v-if="autoConfigLoading" class="animate-spin">🔄</span>
+                    <span>{{ autoConfigLoading ? t('adminForm.agentAutoGenerating') : t('adminForm.agentAutoGenerate') }}</span>
+                </UButton>
+            </template>
+        </UModal>
     </div>
 </template>

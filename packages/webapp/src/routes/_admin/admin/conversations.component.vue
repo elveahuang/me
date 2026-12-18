@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatDate } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -85,7 +86,7 @@ function closeDetail() {
 }
 
 async function remove(id: string) {
-    if (!confirm(t('chat.deleteConfirm'))) return;
+    if (!(await confirmDialog(t('chat.deleteConfirm')))) return;
     error.value = '';
     try {
         await $fetch(`/api/admin/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -106,32 +107,34 @@ function textOf(parts: MessageRow['parts']) {
 
 <template>
     <div class="space-y-6">
-        <div class="app-page-header !mb-0">
+        <div class="mb-0 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('nav.conversations') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.convSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('nav.conversations') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.convSubtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <span class="app-chip">{{
+            <div class="flex flex-wrap items-center gap-2">
+                <UBadge color="neutral" variant="soft" size="xs" class="rounded-full">{{
                     searchKeyword.trim()
                         ? t('adminForm.convFilteredChip', { n: filteredConversations.length })
                         : t('adminForm.convTotalChip', { n: serverTotal })
-                }}</span>
-                <span v-if="!searchKeyword.trim() && serverTotal > conversations.length" class="app-chip">{{
+                }}</UBadge>
+                <UBadge color="neutral" variant="soft" size="xs" v-if="!searchKeyword.trim() && serverTotal > conversations.length" class="rounded-full">{{
                     t('adminForm.convTruncatedChip', { limit: serverLimit })
-                }}</span>
-                <button type="button" class="app-btn app-btn-outline app-btn-sm" @click="load">🔄 {{ t('common.refresh') }}</button>
+                }}</UBadge>
+                <UButton color="neutral" variant="outline" size="sm" type="button" @click="load">🔄 {{ t('common.refresh') }}</UButton>
             </div>
         </div>
 
         <!-- 检索工具条 -->
-        <div class="app-card p-3">
+        <UCard :ui="{ body: 'p-0' }" class="p-3">
             <div class="relative w-full">
-                <input
+                <UInput
+                    size="sm"
                     v-model="searchKeyword"
                     :placeholder="t('admin.searchConversations')"
                     :aria-label="t('admin.searchConversations')"
-                    class="app-input !py-2 !pr-8 !text-xs"
+                    class="w-full"
+                    :ui="{ base: 'pr-8 text-xs' }"
                 />
                 <button
                     v-if="searchKeyword"
@@ -143,18 +146,21 @@ function textOf(parts: MessageRow['parts']) {
                     ✕
                 </button>
             </div>
-        </div>
+        </UCard>
 
-        <div v-if="error" class="app-alert app-alert-danger">
-            {{ error }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
 
         <div class="flex flex-col gap-6 lg:flex-row">
             <!-- 会话列表 -->
             <div class="w-full lg:w-1/2">
-                <div class="app-table-wrap">
-                    <table class="app-table">
+                <div class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+                    <table
+                        class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+                    >
                         <thead>
                             <tr>
                                 <th>{{ t('nav.chat') }}</th>
@@ -173,25 +179,25 @@ function textOf(parts: MessageRow['parts']) {
                                     <p class="app-text-faint app-text-xxs max-w-[150px] truncate">{{ c.userEmail }}</p>
                                 </td>
                                 <td>
-                                    <div class="app-table-actions">
-                                        <button class="app-btn app-btn-soft app-btn-sm" @click="open(c)">{{ t('adminForm.view') }}</button>
-                                        <button class="app-btn app-btn-danger app-btn-sm" @click="remove(c.id)">{{ t('common.delete') }}</button>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <UButton color="primary" variant="soft" size="sm" @click="open(c)">{{ t('adminForm.view') }}</UButton>
+                                        <UButton color="error" variant="soft" size="sm" @click="remove(c.id)">{{ t('common.delete') }}</UButton>
                                     </div>
                                 </td>
                             </tr>
                             <tr v-if="!filteredConversations.length && !loading">
-                                <td colspan="3" class="!whitespace-normal">
-                                    <div class="app-empty">
-                                        <span class="app-empty-icon">💬</span>
-                                        <p class="app-empty-title">{{ t('admin.noData') }}</p>
-                                        <p class="app-empty-desc">{{ t('adminForm.convEmptyFiltered') }}</p>
+                                <td colspan="3" class="whitespace-normal">
+                                    <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                        <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">💬</span>
+                                        <p class="app-text-strong text-sm font-bold">{{ t('admin.noData') }}</p>
+                                        <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.convEmptyFiltered') }}</p>
                                     </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                     <div v-if="loading" class="space-y-2 p-4">
-                        <div v-for="i in 4" :key="i" class="app-skeleton h-10 !rounded-xl" />
+                        <USkeleton v-for="i in 4" :key="i" class="h-10 rounded-xl" />
                     </div>
                 </div>
             </div>
@@ -199,7 +205,7 @@ function textOf(parts: MessageRow['parts']) {
             <!-- 会话详情面板 -->
             <div class="w-full lg:w-1/2">
                 <!-- sticky 只在 lg 双栏时有意义；窄屏单列下吸顶会盖住列表内容 -->
-                <div v-if="detail" class="app-card space-y-4 p-6 lg:sticky lg:top-20">
+                <UCard :ui="{ body: 'p-0' }" v-if="detail" class="space-y-4 p-6 lg:sticky lg:top-20">
                     <div class="app-border-line flex items-center justify-between border-b pb-3">
                         <div class="min-w-0">
                             <h2 class="app-text-strong max-w-full truncate text-base font-black">{{ detail.conversation.title }}</h2>
@@ -223,11 +229,11 @@ function textOf(parts: MessageRow['parts']) {
                             <p class="app-text-strong leading-relaxed whitespace-pre-wrap">{{ textOf(m.parts) || t('adminForm.convNoPlainText') }}</p>
                         </div>
                     </div>
-                </div>
-                <div v-else class="app-card app-empty">
-                    <span class="app-empty-icon">🔍</span>
-                    <p class="app-empty-desc">{{ t('adminForm.convDetailHint') }}</p>
-                </div>
+                </UCard>
+                <UCard :ui="{ body: 'p-0' }" v-else class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                    <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🔍</span>
+                    <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.convDetailHint') }}</p>
+                </UCard>
             </div>
         </div>
     </div>

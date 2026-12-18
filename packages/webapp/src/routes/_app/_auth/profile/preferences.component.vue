@@ -16,13 +16,13 @@ function handleLocaleChange(e: Event) {
 </script>
 
 <template>
-    <div class="app-card p-6">
+    <UCard :ui="{ body: 'p-0' }" class="p-6">
         <h2 class="text-base font-black">{{ t('profile.preferences') }}</h2>
         <p class="app-text-faint mt-0.5 text-xs">{{ t('profile.preferencesHint') }}</p>
 
         <div class="mt-5 space-y-4">
             <!-- 深浅色 -->
-            <div class="app-panel flex items-center justify-between p-4">
+            <div class="app-border-line app-bg-surface-2 flex items-center justify-between rounded-xl border p-4">
                 <div>
                     <p class="text-xs font-bold">{{ t('profile.appearance') }}</p>
                     <p class="app-text-faint mt-0.5 text-xs">{{ t('profile.appearanceHint') }}</p>
@@ -44,7 +44,7 @@ function handleLocaleChange(e: Event) {
             </div>
 
             <!-- 品牌色 -->
-            <div class="app-panel flex items-center justify-between p-4">
+            <div class="app-border-line app-bg-surface-2 flex items-center justify-between rounded-xl border p-4">
                 <div>
                     <p class="text-xs font-bold">{{ t('profile.themeColor') }}</p>
                     <p class="app-text-faint mt-0.5 text-xs">{{ t('profile.themeColorHint') }}</p>
@@ -54,7 +54,7 @@ function handleLocaleChange(e: Event) {
                         v-for="preset in BRAND_PRESETS"
                         :key="preset.value"
                         type="button"
-                        class="app-theme-dot"
+                        class="h-[1.15rem] w-[1.15rem] cursor-pointer rounded-full border-2 border-transparent transition-transform hover:scale-110 data-[active=true]:border-[var(--app-text-color)]"
                         :data-active="brand === preset.value"
                         :style="{ backgroundColor: preset.swatch }"
                         :title="presetText(preset)"
@@ -65,14 +65,14 @@ function handleLocaleChange(e: Event) {
             </div>
 
             <!-- 语言 -->
-            <div class="app-panel flex items-center justify-between p-4">
+            <div class="app-border-line app-bg-surface-2 flex items-center justify-between rounded-xl border p-4">
                 <div>
                     <p class="text-xs font-bold">{{ t('profile.languageSelect') }}</p>
                     <p class="app-text-faint mt-0.5 text-xs">{{ t('profile.languageOptions') }}</p>
                 </div>
                 <select
                     :value="locale"
-                    class="app-input !w-auto !py-1.5 !text-xs font-bold"
+                    class="app-border-line app-bg-surface app-text-strong w-auto rounded-md border px-3 py-1.5 text-xs font-bold transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
                     :aria-label="t('profile.languageSelect')"
                     @change="handleLocaleChange"
                 >
@@ -86,5 +86,5 @@ function handleLocaleChange(e: Event) {
             <span>ME Agent Platform</span>
             <span>v26.4.0</span>
         </div>
-    </div>
+    </UCard>
 </template>

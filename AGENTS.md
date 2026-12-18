@@ -22,7 +22,7 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 | 目录                       | 包名 / 职责与入口                                                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/webapp`          | `@repo/webapp`：TanStack Start (Vue 3) 全栈应用；`src/routes/` 是文件路由页面与 `api/**` Server Routes，`src/server/` 是 API 处理器与数据层 |
-| `packages/mobile`          | `@repo/mobile`：Ionic 9 + Vue 3 + Vite 前端、Capacitor 9 壳；调用 `@repo/webapp` 后端                                                       |
+| `packages/mobile`          | `@repo/mobile`：Ionic 9 + Vue 3 + Vite 前端、Capacitor 9 壳；仅用户端（管理端只在 Web），调用 `@repo/webapp` 后端                           |
 | `packages/commons`         | `@repo/commons`：精简共享包，保留 `contract/`、`markdown-export.ts` 与 `styles/`（Tailwind + DaisyUI 基础样式层）                           |
 | `packages/console`         | `@repo/console`：基于 `@x18n/cli` 的多语言文案工具 + 运维 CLI 种子（纯 Node，无框架依赖）                                                   |
 | `packages/config`          | `@repo/config`：ESLint、Prettier、Stylelint、Commitlint、TypeScript 共享配置（自带插件解析）                                                |
@@ -34,12 +34,12 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 **共享契约与 `@repo/commons` 边界：**
 
 - 真实导出入口（见 `packages/commons/package.json` `exports`）：
-    1. `./contract`（`packages/commons/src/contract/index.ts`）：业务代码通过 `@commons/contract` 引用（接口类型、错误归一化、金额/日期/配额/主题预设、订单/徽章映射）。
+    1. `./contract`（`packages/commons/src/contract/index.ts`）：业务代码通过 `@commons/contract` 引用（接口类型、错误归一化、金额/日期/配额/主题预设、订单/徽章映射、`matchesAgentCategory` 两端共用的智能体分类匹配）。
     2. `./markdown-export`（`packages/commons/src/markdown-export.ts`）：通过 `@commons/markdown-export` 引用（Web `ChatPane.vue` 与 Mobile `ChatView.vue` 共用；导出文案由调用方经 `labels` 传入）。
     3. `./styles/core.css`（`packages/commons/src/styles/core.css`）：唯一共享样式来源，包含 `--app-*` 设计令牌、浅/深色与品牌色切换、基础元素样式、以及全部 `app-` 前缀语义类（`app-bg-*`、`app-text-*`、`app-border-*`、`app-hover-*`、`app-safe-*` 等；Markdown 渲染由 `markdown.css` 的 `.markdown-body` 提供）。不再扩展 Tailwind 工具类，自定义类统一 `app-` 前缀。
     4. `./styles/daisyui.css`（`packages/commons/src/styles/daisyui.css`）：DaisyUI 插件加载（`themes: false`）与 `--color-*` 主题变量桥接。
 - **contract 必须保持零 DOM 引用**：服务端 `import type` 或运行时引用时不能依赖浏览器 DOM 类型，否则无 DOM lib 的 tsconfig 会报错。
-- Web 别名在 `packages/webapp/vite.config.js` 与 `packages/webapp/tsconfig.json`：`~/`、`@/` 指向 `packages/webapp/src/`，`@commons*` 指向 `packages/commons/src` 对应入口。
+- Web 别名在 `packages/webapp/vite.config.mjs` 与 `packages/webapp/tsconfig.json`：`~/`、`@/` 指向 `packages/webapp/src/`，`@commons*` 指向 `packages/commons/src` 对应入口。
 - Mobile 别名在 `packages/mobile/tsconfig.json`：`@/*` → `packages/mobile/src/*`，`@commons/*` → `packages/commons/src/*`。
 
 ## 3. 常用命令与验证边界
@@ -116,10 +116,13 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 - **TanStack 文件路由**：页面 `*.ts` + `*.component.vue`，无 `definePageMeta` 残留：
     - 根路由：`__root.ts` 将 `loaderData.settings.themeMode` 动态注入内联主题脚本（读写 `data-me-color-mode`，与 `src/lib/theme.ts` 一致），并在 `getServerBootstrap()` 中同步预取已登录用户的未读通知数 `unread`（初始化 `_app.component.vue` 的 `shell-unread` 角标）；`__root.component.vue` 在 SSR 阶段把 `body` 渲染为 `app-theme-<brand>`，客户端由 `applyBrandToDocument()` 同步（共享 `core.css` 通过 `body.app-theme-*` 切换主色，不再使用 `html[data-brand]`）。
     - Auth/Admin 布局：`_app/_auth.ts` 与 `_admin.ts` 的 `beforeLoad` 负责鉴权；`/`, `/chat`, `/chat/$agentId`, `/news`, `/news/$id`, `/pricing`, `/attachments`, `/profile` 均配 `loader` 通过 `server/fns/data.ts` 做 SSR 首屏数据加载。
-- **Web 端样式层**：`src/assets/css/main.css` 依次引入 Tailwind、共享 `core.css`、`daisyui.css`、`nuxt.css`（`@import '@nuxt/ui'` 并把 `--ui-*` / `--ui-color-*` 桥接到 `--app-*`，自身不再定义颜色/字号/圆角/阴影令牌）与 Webapp `components.css`（Web 端自建 `app-*` 组件类与布局样式）。Web 端业务优先使用 Nuxt UI 组件；业务模板语义类统一为 `app-` 前缀（`app-text-strong` / `app-bg-surface-2` / `app-border-line` 等），不要直接引用旧变量（`--surface` / `--brand-*` 等已不存在），也不要在业务代码里硬编码字号（`text-[11px]` 等改用 `text-xxs` / `text-xs`）。
-- **Mobile 端样式层**：`src/theme/main.css` 依次引入 Tailwind、共享 `core.css`、`daisyui.css`、`ionic.css`（Ionic 基础样式 + toolbar / content / tab-bar / input / searchbar / modal / spinner / item 对 `--app-*` 的变量桥接）与 Mobile `components.css`；`@custom-variant dark` 在入口只声明一次。Mobile 业务优先使用 Ionic 组件，模板同样使用共享 `app-` 前缀语义类。
-- 用户外壳 `_app.component.vue` 为「顶部粘性导航（`h-16`）+ 居中主区（`max-w-7xl`）+ 页脚」，`< lg` 收进右侧抽屉。
-- 对话区 `ChatPane.vue` 与 Mobile `ChatView.vue`、共享样式层（`core.css` / `daisyui.css`）、两端适配层（`nuxt.css` / `ionic.css`）与自定义 `components.css`、x18n 等约定保持一致；新增 `@iconify-json/mdi` 图标修改 `generate-icons.mjs` 的 `NAMES` 后运行 `pnpm --filter @repo/webapp icons`。
+- **Web 端样式层**：`src/assets/css/main.css` 依次引入 Tailwind、共享 `core.css`、`daisyui.css`、`markdown.css` 与 `nuxt.css`（`@import '@nuxt/ui'` 并把 `--ui-*` / `--ui-color-*` 桥接到 `--app-*`）。两端均不再维护独立 `components.css`：组件外观由 Nuxt UI（Web）/ Ionic（Mobile）提供，业务模板只组合共享 `app-` 语义类（`app-text-strong` / `app-bg-surface-2` / `app-border-line` 等）与 Tailwind 工具类。`core.css` 通过 `@theme inline` 把字体、字号、行高、圆角、阴影接入 Tailwind 工具类；模板不要直接引用旧变量（`--surface` / `--brand-*` 等已不存在），也不要硬编码字号（`text-[11px]` 等改用 `text-xxs` / `text-xs`）。
+- **Mobile 端样式层**：`src/theme/main.css` 声明 `@layer theme, base, ionic, components, utilities;` 并依次引入 Tailwind、共享 `core.css`、`daisyui.css`、`markdown.css`、`ionic.css`（Ionic 基础样式全部包在 `@layer ionic`，含 toolbar / content / tab-bar / input / searchbar / modal / spinner / item 对 `--app-*` 的变量桥接）；`@custom-variant dark` 在入口只声明一次。Mobile 业务优先使用 Ionic 组件。
+- **Ionic 9 插槽写法（必守）**：`@ionic/vue@9.1.1` 的 `defineContainer` 只渲染默认插槽（`slots.default`），所有命名插槽的内容必须写在带原生 `slot` 属性的子元素上，例如 `<ion-buttons slot="start">`、`<ion-buttons slot="end">`、`<ion-refresher slot="fixed">`；禁止写成 `<template v-slot:start>` / `<template v-slot:end>` / `<template v-slot:fixed>`（会被静默丢弃：返回按钮、下拉刷新、头部入口和弹窗关闭按钮全部不渲染）。tab bar 仍用 `<ion-tab-bar slot="bottom">` 的普通元素写法。
+- 用户外壳 `_app.component.vue` 为「顶部粘性导航（`h-16`）+ 居中主区（`max-w-7xl`）+ 页脚」，`< lg` 收进右侧 `USlideover` 抽屉；头部外观设置浮层使用 `UPopover`。
+- 对话区 `ChatPane.vue` 与 Mobile `ChatView.vue`、共享样式层（`core.css` / `daisyui.css` / `markdown.css`）、两端适配层（`nuxt.css` / `ionic.css`）、x18n 等约定保持一致；Nuxt UI 图标通过 `vite.config.mjs` 的 `ui.icons` 映射到 `@iconify-json/mdi`；新增 `@iconify-json/mdi` 图标修改 `generate-icons.mjs` 的 `NAMES` 后运行 `pnpm --filter @repo/webapp icons`。
+- **Web 端用户交互约定**：不使用原生 `window.confirm` / `window.prompt`；确认与输入弹窗统一用自动导入的 `useConfirm()`（`src/composables/useConfirm.ts`，基于 `useOverlay` + `UModal`，对应 `ConfirmDialog.vue` / `PromptDialog.vue`），调用 `await confirmDialog(message, options)` 返回布尔、`await promptDialog(message, options)` 返回 `string | null`。通知站内链接用 SPA `navigate`，外链才 `window.open(..., '_blank', 'noopener')`；图标/预设文案随当前 locale 经 `presetText` / `presetLabelOf` 输出。
+- **Mobile 端用户端路由与交互约定**：仅覆盖用户端（无管理端入口或管理员徽标，`adminBadge` 文案已移除）；路由为 `/tabs/{home,membership,me}`、`/chat/:agentId`、`/news`、`/news/:id`、`/notifications`、`/attachments`、`/orders`、`/wechat-callback`（非 Tab 页统一带 `IonBackButton`）。确认/输入用 `useDialog()`（`alertController` 的 `confirmDialog` / `promptDialog`，不使用原生对话框），轻提示用 `toast`；Web 站内路径经 `src/utils/nav-link.ts` 的 `resolveMobileInternalPath()` 映射到移动端路由，外链才 `window.open`。智能体广场与资讯页分类筛选分别用共享 `matchesAgentCategory` 与服务端返回的 `categories` 胶囊；对话页支持会话重命名（`PATCH /api/conversations/:id`）、删除与切换智能体（路由 `router.replace` 触发 `initForAgent`）。
 
 ## 6. 服务端业务模块与不变量
 
@@ -158,5 +161,6 @@ ME 是智能体对话平台。Web 与移动端共享业务契约与同一套全�
 - SSR / 主题 / 路由：`packages/webapp/src/server.ts` → `src/routes/__root.{ts,component.vue}` → `src/lib/{app-state,guards,http,theme}.ts`。
 - 对话与 RAG：`src/server/services/chat.ts` → `src/server/services/admin/knowledge-bases.ts` → `src/server/utils/{providers,tools,mcp,embedding,document-parser}.ts`。
 - 计费与退款：`src/server/utils/billing.ts` → `src/server/utils/payments/*` → `src/server/services/{billing,admin/index}.ts` → `src/routes/_admin/admin/orders.component.vue`。
+- Web 全局确认/输入弹窗：`packages/webapp/src/composables/useConfirm.ts` → `src/components/{ConfirmDialog,PromptDialog}.vue`；Mobile 对话框：`packages/mobile/src/composables/useDialog.ts` → `src/utils/nav-link.ts`（站内链接映射）→ `src/views/{OrdersView,ChatView}.vue`。
 - 日志与后台任务：`src/server/utils/{logger,jobs,knowledge-jobs}.ts` → `src/server/bootstrap.ts`；冒烟测试：`packages/webapp/scripts/smoke-test.ts`。
 - 维护本文仅记录稳定事实、入口路径、真实约束，不写入临时报错或密钥；文档修改后执行 `git diff --check`。

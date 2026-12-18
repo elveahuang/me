@@ -29,15 +29,6 @@ const uploadLabels: UploadLabels = {
 };
 
 const open = ref(false);
-/** 弹层的键盘可达性：Esc 关、Tab 圈闭、滚动锁与焦点归还 */
-const pickerPanel = ref<HTMLElement | null>(null);
-useDrawerFocus(
-    () => open.value,
-    pickerPanel,
-    () => {
-        open.value = false;
-    },
-);
 const loading = ref(false);
 const error = ref('');
 const items = ref<AttachmentRecord[]>([]);
@@ -94,71 +85,58 @@ watch(open, (value) => {
 <template>
     <div class="space-y-2">
         <div class="flex gap-2">
-            <input
+            <UInput
+                size="sm"
+                :ui="{ base: 'font-mono text-xs' }"
                 :value="modelValue"
                 :aria-label="placeholder || t('adminForm.imageUrlPlaceholder')"
                 :placeholder="placeholder || t('adminForm.imageUrlPlaceholder')"
-                class="app-input flex-1 !font-mono !text-xs"
+                class="flex-1"
                 @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
             />
-            <button type="button" class="app-btn app-btn-outline app-btn-sm shrink-0" @click="open = true">
+            <UButton color="neutral" variant="outline" size="sm" type="button" class="shrink-0" @click="open = true">
                 {{ t('adminForm.pickFromAttachments') }}
-            </button>
-            <button v-if="modelValue" type="button" class="app-btn app-btn-ghost app-btn-sm shrink-0" @click="emit('update:modelValue', '')">
+            </UButton>
+            <UButton color="neutral" variant="ghost" size="sm" v-if="modelValue" type="button" class="shrink-0" @click="emit('update:modelValue', '')">
                 {{ t('common.clear') }}
-            </button>
+            </UButton>
         </div>
         <img v-if="previewUrl" :src="previewUrl" :alt="modelValue" class="app-border-line max-h-32 rounded-lg border object-cover" />
 
-        <Teleport to="body">
-            <div
-                v-if="open"
-                ref="pickerPanel"
-                class="app-modal-backdrop"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="t('adminForm.pickFromAttachments')"
-                @click.self="open = false"
-            >
-                <div class="app-modal">
-                    <div class="app-modal-header">
-                        <h3 class="app-text-strong text-sm font-bold">{{ t('adminForm.pickFromAttachments') }}</h3>
-                        <button type="button" class="app-hover-text-strong app-text-faint" :aria-label="t('common.close')" @click="open = false">✕</button>
+        <UModal v-model:open="open" :title="t('adminForm.pickFromAttachments')">
+            <template #body>
+                <div class="space-y-3">
+                    <div>
+                        <UButton color="neutral" variant="outline" size="sm" type="button" :disabled="uploading" @click="fileInput?.click()">
+                            {{ uploading ? t('attachments.uploading') : t('adminForm.uploadImage') }}
+                        </UButton>
+                        <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="uploadAndChoose" />
                     </div>
 
-                    <div class="app-modal-body space-y-3">
-                        <div>
-                            <button type="button" class="app-btn app-btn-outline app-btn-sm" :disabled="uploading" @click="fileInput?.click()">
-                                {{ uploading ? t('attachments.uploading') : t('adminForm.uploadImage') }}
-                            </button>
-                            <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="uploadAndChoose" />
-                        </div>
+                    <p v-if="error" class="app-text-danger">{{ error }}</p>
 
-                        <p v-if="error" class="app-help-error">{{ error }}</p>
-
-                        <div v-if="loading" class="grid grid-cols-3 gap-2">
-                            <div v-for="i in 6" :key="i" class="app-skeleton h-24 !rounded-lg" />
-                        </div>
-                        <div v-else-if="items.length" class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto">
-                            <button
-                                v-for="item in items"
-                                :key="item.id"
-                                type="button"
-                                class="app-border-line app-hover-border-brand overflow-hidden rounded-lg border transition-colors"
-                                :title="`${item.filename} · ${formatBytes(item.size)}`"
-                                @click="choose(item)"
-                            >
-                                <img
-                                    :src="item.url || `/api/attachments/${encodeURIComponent(item.id)}/raw`"
-                                    :alt="item.filename"
-                                    class="h-24 w-full object-cover"
-                                />
-                            </button>
-                        </div>
-                        <p v-else class="app-text-faint py-8 text-center text-xs">{{ t('attachments.emptyHint') }}</p>
+                    <div v-if="loading" class="grid grid-cols-3 gap-2">
+                        <USkeleton v-for="i in 6" :key="i" class="h-24 rounded-lg" />
                     </div>
+                    <div v-else-if="items.length" class="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto">
+                        <button
+                            v-for="item in items"
+                            :key="item.id"
+                            type="button"
+                            class="app-border-line app-hover-border-brand overflow-hidden rounded-lg border transition-colors"
+                            :title="`${item.filename} · ${formatBytes(item.size)}`"
+                            @click="choose(item)"
+                        >
+                            <img
+                                :src="item.url || `/api/attachments/${encodeURIComponent(item.id)}/raw`"
+                                :alt="item.filename"
+                                class="h-24 w-full object-cover"
+                            />
+                        </button>
+                    </div>
+                    <p v-else class="app-text-faint py-8 text-center text-xs">{{ t('attachments.emptyHint') }}</p>
                 </div>
-            </div>
-        </Teleport>
+            </template>
+        </UModal>
     </div>
 </template>

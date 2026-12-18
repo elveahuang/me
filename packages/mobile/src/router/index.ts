@@ -30,6 +30,7 @@ const routes: RouteRecordRaw[] = [
     { path: '/news/:id', name: 'NewsDetail', component: () => import('../views/NewsDetailView.vue') },
     { path: '/notifications', name: 'Notifications', component: () => import('../views/NotificationsView.vue') },
     { path: '/attachments', name: 'Attachments', component: () => import('../views/AttachmentsView.vue') },
+    { path: '/orders', name: 'Orders', component: () => import('../views/OrdersView.vue') },
     { path: '/wechat-callback', name: 'WechatCallback', component: () => import('../views/WechatCallbackView.vue') },
 ];
 

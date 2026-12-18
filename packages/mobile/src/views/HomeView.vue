@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { AgentSummary } from '@commons/contract';
-import { IonContent, IonHeader, IonRefresher, IonRefresherContent, IonSearchbar, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
+import { matchesAgentCategory, type AgentSummary } from '@commons/contract';
+import { IonButtons, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonSearchbar, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api, fetchSession } from '../api/auth';
@@ -89,15 +89,11 @@ const filteredAgents = computed(() => {
     const q = searchKeyword.value.trim().toLowerCase();
     let list = agents.value;
 
-    // 分类筛选
+    // 分类筛选（匹配规则与 Web 端共用 @commons/contract 的 matchesAgentCategory）
     if (activeCategory.value === 'favorites') {
         list = list.filter((a) => favorites.value.includes(a.id));
-    } else if (activeCategory.value === 'writing') {
-        list = list.filter((a) => /写作|文案|翻译|创作|write|copy/i.test(a.name + (a.description || '')));
-    } else if (activeCategory.value === 'coding') {
-        list = list.filter((a) => /代码|编程|开发|code|dev|python|sql/i.test(a.name + (a.description || '')));
-    } else if (activeCategory.value === 'productivity') {
-        list = list.filter((a) => /效率|总结|分析|助理|tool|plan/i.test(a.name + (a.description || '')));
+    } else if (activeCategory.value !== 'all') {
+        list = list.filter((a) => matchesAgentCategory(a, activeCategory.value));
     }
 
     if (q) {
@@ -118,30 +114,38 @@ const filteredAgents = computed(() => {
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-title class="!text-lg font-black">{{ userName ? t('agents.greeting', { name: userName }) : t('agents.title') }}</ion-title>
-                <template v-slot:end>
-                    <router-link to="/news" class="app-btn app-btn-ghost mr-1 !px-2.5" :title="t('nav.news')" :aria-label="t('nav.news')">📰</router-link>
+                <ion-title class="text-lg font-black">{{ userName ? t('agents.greeting', { name: userName }) : t('agents.title') }}</ion-title>
+                <ion-buttons slot="end">
+                    <router-link
+                        to="/news"
+                        class="app-text-soft app-hover-bg-surface-3 app-hover-text-strong mr-1 inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-2.5 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                        :title="t('nav.news')"
+                        :aria-label="t('nav.news')"
+                        >📰</router-link
+                    >
                     <router-link
                         to="/notifications"
-                        class="app-btn app-btn-ghost relative mr-1 !px-2.5"
+                        class="app-text-soft app-hover-bg-surface-3 app-hover-text-strong relative mr-1 inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-2.5 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
                         :title="t('nav.notifications')"
                         :aria-label="t('nav.notifications')"
                     >
                         🔔
-                        <span v-if="unread" class="app-badge app-badge-danger absolute -top-0.5 right-0 h-4 min-w-4 justify-center !px-1 !text-[9px]">
+                        <ion-badge color="danger" v-if="unread" class="text-xxs absolute -top-0.5 right-0 h-4 min-w-4 justify-center px-1">
                             {{ unread > 99 ? '99+' : unread }}
-                        </span>
+                        </ion-badge>
                     </router-link>
-                    <button
+                    <ion-button
+                        color="medium"
+                        fill="clear"
                         type="button"
-                        class="app-btn app-btn-ghost mr-1 !px-2.5"
+                        class="mr-1 px-2.5"
                         :title="t('chat.toggleTheme')"
                         :aria-label="t('chat.toggleTheme')"
                         @click="toggleMode"
                     >
                         🌓
-                    </button>
-                </template>
+                    </ion-button>
+                </ion-buttons>
             </ion-toolbar>
             <ion-toolbar class="px-2">
                 <ion-searchbar v-model="searchKeyword" :placeholder="t('agents.searchPlaceholder')" :debounce="200" class="p-0 text-xs" />
@@ -170,21 +174,28 @@ const filteredAgents = computed(() => {
         </ion-header>
 
         <ion-content>
-            <template v-slot:fixed>
-                <ion-refresher @ion-refresh="handleRefresh">
-                    <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
-                </ion-refresher>
-            </template>
+            <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
+                <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
+            </ion-refresher>
 
             <div class="p-4">
                 <BulletinBanner position="home" />
-                <p class="app-text-faint mb-3 text-[11px]">{{ t('agents.subtitle') }}</p>
+                <p class="app-text-faint mb-3 text-xs">{{ t('agents.subtitle') }}</p>
 
-                <div v-if="error" class="app-alert app-alert-danger mb-3 flex items-center justify-between gap-2 !text-[11px]">
+                <div
+                    v-if="error"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger mb-3 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
                     <span>{{ error }}</span>
-                    <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-[10px]" @click="loadAgents()">
+                    <ion-button
+                        color="primary"
+                        fill="clear"
+                        type="button"
+                        class="text-xxs shrink-0 px-3 py-1 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                        @click="loadAgents()"
+                    >
                         {{ t('common.retry') }}
-                    </button>
+                    </ion-button>
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -192,7 +203,7 @@ const filteredAgents = computed(() => {
                         v-for="agent in filteredAgents"
                         :key="agent.id"
                         :to="`/chat/${agent.id}`"
-                        class="app-card app-card-hover relative flex flex-col justify-between p-4 transition-transform active:scale-[0.97]"
+                        class="app-border-line app-bg-surface relative flex flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all transition-transform hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97]"
                     >
                         <button
                             type="button"
@@ -207,27 +218,30 @@ const filteredAgents = computed(() => {
 
                         <div>
                             <div class="flex items-center gap-2 pr-5">
-                                <span class="app-avatar-icon h-9 w-9 shrink-0 text-xl">{{ agent.emoji || agent.avatar || '🤖' }}</span>
+                                <span
+                                    class="app-border-brand-soft app-bg-brand-soft inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-xl"
+                                    >{{ agent.emoji || agent.avatar || '🤖' }}</span
+                                >
                                 <div class="min-w-0 flex-1">
                                     <span class="block truncate text-xs font-bold">{{ agent.name }}</span>
-                                    <span v-if="favorites.includes(agent.id)" class="app-text-warning text-[9px] font-extrabold">
+                                    <span v-if="favorites.includes(agent.id)" class="app-text-warning text-xxs font-extrabold">
                                         {{ t('agents.topPin') }}
                                     </span>
                                 </div>
                             </div>
-                            <p class="app-text-muted mt-2 line-clamp-2 text-[11px] leading-relaxed">{{ agent.description || t('common.none') }}</p>
+                            <p class="app-text-muted mt-2 line-clamp-2 text-xs leading-relaxed">{{ agent.description || t('common.none') }}</p>
                         </div>
 
                         <div v-if="agent.skills?.length" class="mt-3 flex flex-wrap gap-1">
-                            <span v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="app-chip !text-[9px]"> {{ s.name }} </span>
-                            <span v-if="agent.skills.length > 2" class="app-text-faint text-[9px]">+{{ agent.skills.length - 2 }}</span>
+                            <ion-chip v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="text-xxs"> {{ s.name }} </ion-chip>
+                            <span v-if="agent.skills.length > 2" class="app-text-faint text-xxs">+{{ agent.skills.length - 2 }}</span>
                         </div>
                     </router-link>
                 </div>
 
                 <!-- 骨架屏 -->
                 <div v-if="loading && !agents.length" class="grid grid-cols-2 gap-3">
-                    <div v-for="i in 4" :key="i" class="app-skeleton h-32" />
+                    <div v-for="i in 4" :key="i" class="app-bg-surface-3 h-32 animate-pulse rounded-md" />
                 </div>
 
                 <!-- 失败时不渲染空态：否则「还没有智能体」会把「接口挂了」读成「真的没有数据」 -->

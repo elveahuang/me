@@ -25,8 +25,6 @@ export function useChatAttachments() {
     /** 待发送的附件（发送成功后清空；失败时保留，避免用户重选） */
     const pendingAttachments = ref<AttachmentRecord[]>([]);
     const attachPickerOpen = ref(false);
-    /** 附件弹层的键盘可达性：Esc 关、Tab 圈闭、滚动锁与焦点归还（与 AdminDrawer 同一套行为） */
-    const attachPickerPanel = ref<HTMLElement | null>(null);
     const attachOptions = ref<AttachmentRecord[]>([]);
     const attachLoading = ref(false);
     const attachError = ref('');
@@ -117,7 +115,6 @@ export function useChatAttachments() {
     return {
         pendingAttachments,
         attachPickerOpen,
-        attachPickerPanel,
         attachOptions,
         attachLoading,
         attachError,

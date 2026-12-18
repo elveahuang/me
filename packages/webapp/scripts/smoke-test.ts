@@ -226,12 +226,14 @@ async function runSmokeTests() {
     assert(formatDateTime('garbage') === '-' && formatDateTime(null) === '-', '无效时间值回退 - 而不是 Invalid Date');
     assert(formatYuan(1234) === '12.34' && formatYuan(null) === '0.00', '分转元保留两位、空值视为 0.00');
     assert(
-        badgeTone('danger') === 'app-badge-danger' && badgeTone(null) === 'app-badge-neutral' && badgeTone('不存在的tone') === 'app-badge-neutral',
+        badgeTone('danger') === 'app-bg-danger-soft app-text-danger' &&
+            badgeTone(null) === 'app-bg-surface-3 app-text-muted' &&
+            badgeTone('不存在的tone') === 'app-bg-surface-3 app-text-muted',
         '徽章 tone 映射且未知值回退 neutral',
     );
     assert(
-        orderStatusTone('paid').startsWith('app-badge-') &&
-            orderStatusTone('不存在') === 'app-badge-neutral' &&
+        orderStatusTone('paid') === 'app-bg-success-soft app-text-success' &&
+            orderStatusTone('不存在') === 'app-bg-surface-3 app-text-muted' &&
             orderStatusLabelKey('不存在') === 'billing.statusClosed',
         '订单状态徽章与文案键映射、未知状态回退',
     );

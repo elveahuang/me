@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { extractApiError, formatDate, type AgentSummary, type ConversationSummary } from '@commons/contract';
+import { extractApiError, formatDate, matchesAgentCategory, type AgentSummary, type ConversationSummary } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 import { Route } from './index';
 import { Link } from '@tanstack/vue-router';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 const loaderData = Route.useLoaderData();
@@ -11,9 +12,25 @@ const initialData = loaderData.value;
 const agents = ref<AgentSummary[]>(initialData?.agents ?? []);
 const conversations = ref<ConversationSummary[]>(initialData?.conversations ?? []);
 const searchKeyword = ref('');
+const activeCategory = ref('all');
 const favorites = ref<string[]>([]);
 const loading = ref(!initialData);
 const loadError = ref(Boolean(initialData?.failed));
+
+const categories = computed(() => [
+    { key: 'all', label: t('agents.categoryAll') },
+    { key: 'favorites', label: '★ ' + t('agents.categoryFavorites') },
+    { key: 'writing', label: '✍️ ' + t('agents.categoryWriting') },
+    { key: 'coding', label: '💻 ' + t('agents.categoryCoding') },
+    { key: 'productivity', label: '⚡ ' + t('agents.categoryProductivity') },
+]);
+
+const hasActiveFilter = computed(() => Boolean(searchKeyword.value.trim() || activeCategory.value !== 'all'));
+
+function resetFilters() {
+    searchKeyword.value = '';
+    activeCategory.value = 'all';
+}
 
 function loadFavorites() {
     try {
@@ -67,6 +84,11 @@ function toggleFavorite(id: string, event: Event) {
 const filteredAgents = computed(() => {
     const q = searchKeyword.value.trim().toLowerCase();
     let list = agents.value;
+    if (activeCategory.value === 'favorites') {
+        list = list.filter((a) => favorites.value.includes(a.id));
+    } else if (activeCategory.value !== 'all') {
+        list = list.filter((a) => matchesAgentCategory(a, activeCategory.value));
+    }
     if (q) {
         list = list.filter(
             (a) => a.name.toLowerCase().includes(q) || a.description?.toLowerCase().includes(q) || a.skills?.some((s) => s.name.toLowerCase().includes(q)),
@@ -84,7 +106,7 @@ const filteredAgents = computed(() => {
 const { error: listError, show: showListError } = useTransientError();
 
 async function removeConversation(id: string) {
-    if (!confirm(t('chat.deleteConfirm'))) return;
+    if (!(await confirmDialog(t('chat.deleteConfirm')))) return;
     try {
         await $fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
         conversations.value = conversations.value.filter((c) => c.id !== id);
@@ -99,17 +121,19 @@ async function removeConversation(id: string) {
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-6">
         <!-- 最近会话历史列表 -->
         <aside class="order-2 min-w-0 lg:order-1">
-            <div class="app-panel flex flex-col overflow-hidden lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)]">
+            <div class="app-border-line app-bg-surface-2 flex flex-col overflow-hidden rounded-xl border lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)]">
                 <h2 class="flex shrink-0 items-center justify-between px-4 py-3.5 text-sm font-black">
                     <span>{{ t('nav.conversations') }}</span>
-                    <span class="app-chip">{{ conversations.length }}</span>
+                    <UBadge color="neutral" variant="soft" size="xs" class="rounded-full">{{ conversations.length }}</UBadge>
                 </h2>
 
-                <div v-if="listError" class="app-alert app-alert-danger !text-xs">{{ listError }}</div>
+                <UAlert color="error" variant="soft" v-if="listError" class="" :ui="{ description: 'text-xs' }"
+                    ><template #description>{{ listError }}</template></UAlert
+                >
 
                 <ul class="app-border-line max-h-[22rem] space-y-1.5 overflow-y-auto border-t px-2 pb-2 lg:max-h-none">
                     <li v-if="loading" class="space-y-1.5 py-1.5">
-                        <div v-for="n in 4" :key="n" class="app-skeleton h-11 !rounded-xl" />
+                        <USkeleton v-for="n in 4" :key="n" class="h-11 rounded-xl" />
                     </li>
                     <li v-for="c in conversations" :key="c.id" class="group app-hover-bg-surface-2 relative rounded-xl transition-colors">
                         <Link :to="`/chat/${c.agentId}?c=${c.id}`" class="block min-w-0 py-2.5 pr-8 pl-2.5 text-xs">
@@ -131,10 +155,10 @@ async function removeConversation(id: string) {
                         </button>
                     </li>
                     <li v-if="!conversations.length && !loading && !loadError">
-                        <div class="app-empty !px-2 !py-9">
-                            <div class="app-empty-icon !h-11 !w-11 !text-lg">💬</div>
-                            <p class="app-empty-title !text-xs">{{ t('chat.sidebarEmptyTitle') }}</p>
-                            <p class="app-empty-desc">{{ t('chat.sidebarEmptyDesc') }}</p>
+                        <div class="flex flex-col items-center justify-center gap-1 px-2 py-9 text-center">
+                            <div class="app-bg-surface-2 app-text-faint flex h-11 w-11 items-center justify-center rounded-xl text-lg">💬</div>
+                            <p class="app-text-strong text-xs font-bold">{{ t('chat.sidebarEmptyTitle') }}</p>
+                            <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('chat.sidebarEmptyDesc') }}</p>
                         </div>
                     </li>
                 </ul>
@@ -147,20 +171,22 @@ async function removeConversation(id: string) {
                 <div>
                     <h1 class="flex items-center gap-2 text-xl font-black">
                         <span>{{ t('agents.title') }}</span>
-                        <span class="app-chip app-chip-brand">
+                        <UBadge color="primary" variant="soft" size="xs" class="rounded-full">
                             {{ filteredAgents.length }}
-                        </span>
+                        </UBadge>
                     </h1>
                     <p class="app-text-muted mt-1 text-xs">{{ t('agents.subtitle') }}</p>
                 </div>
 
                 <!-- 搜索栏与标题同级，收窄后贴在操作行右侧 -->
                 <div class="relative w-full shrink-0 sm:w-64">
-                    <input
+                    <UInput
+                        size="sm"
                         v-model="searchKeyword"
                         :placeholder="t('agents.searchPlaceholder')"
                         :aria-label="t('agents.searchPlaceholder')"
-                        class="app-input !pl-9 !text-xs"
+                        class="w-full"
+                        :ui="{ base: 'pl-9 text-xs' }"
                     />
                     <span aria-hidden="true" class="app-text-faint absolute top-2.5 left-3 text-xs">🔍</span>
                     <button
@@ -175,15 +201,39 @@ async function removeConversation(id: string) {
                 </div>
             </div>
 
-            <!-- 加载失败：与「没有数据」区分，给出重试入口 -->
-            <div v-if="loadError && !loading" class="app-card app-alert app-alert-danger flex items-center justify-between gap-3 !p-6 !text-xs">
-                <span>{{ t('common.error') }}</span>
-                <button type="button" class="app-btn app-btn-outline shrink-0 !py-1.5" @click="load">{{ t('common.retry') }}</button>
+            <!-- 分类筛选与移动端广场保持一致，规则收敛在 @commons/contract 的 matchesAgentCategory -->
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button
+                    v-for="cat in categories"
+                    :key="cat.key"
+                    type="button"
+                    class="shrink-0 rounded-full px-3 py-1 font-bold transition-all active:scale-95"
+                    :class="activeCategory === cat.key ? 'app-bg-brand shadow-xs' : 'app-bg-surface-2 app-text-muted app-hover-bg-surface-3'"
+                    :aria-pressed="activeCategory === cat.key"
+                    @click="activeCategory = cat.key"
+                >
+                    {{ cat.label }}
+                </button>
             </div>
+
+            <!-- 加载失败：与「没有数据」区分，给出重试入口 -->
+            <UAlert
+                color="error"
+                variant="soft"
+                v-if="loadError && !loading"
+                class="app-border-line app-bg-surface p-6 shadow-sm"
+                :ui="{ description: 'text-xs' }"
+                ><template #description
+                    ><div class="flex flex-wrap items-center justify-between gap-3">
+                        <span>{{ t('common.error') }}</span>
+                        <UButton color="neutral" variant="outline" type="button" class="shrink-0 py-1.5" @click="load">{{ t('common.retry') }}</UButton>
+                    </div></template
+                ></UAlert
+            >
 
             <!-- 首屏骨架：避免加载期间只剩一片空白 -->
             <div v-else-if="loading && !filteredAgents.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <div v-for="n in 6" :key="n" class="app-skeleton app-skeleton-card" />
+                <USkeleton v-for="n in 6" :key="n" class="h-28 rounded-xl" />
             </div>
 
             <!-- 智能体网格卡片：主体宽度足够，三列铺开 -->
@@ -192,7 +242,7 @@ async function removeConversation(id: string) {
                     v-for="agent in filteredAgents"
                     :key="agent.id"
                     :to="`/chat/${agent.id}`"
-                    class="app-card app-card-hover group relative flex flex-col p-5"
+                    class="app-border-line app-bg-surface group relative flex flex-col rounded-2xl border p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                 >
                     <!-- 收藏：整块热区，已收藏时常亮高亮（不再另加文字标签） -->
                     <button
@@ -209,7 +259,9 @@ async function removeConversation(id: string) {
                     </button>
 
                     <div class="flex items-center gap-3 pr-8">
-                        <div class="app-avatar-icon h-11 w-11 shrink-0 text-2xl transition-transform group-hover:scale-105">
+                        <div
+                            class="app-border-brand-soft app-bg-brand-soft inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-2xl transition-transform group-hover:scale-105"
+                        >
                             {{ agent.emoji || agent.avatar || '🤖' }}
                         </div>
                         <p class="app-group-hover-brand min-w-0 truncate text-sm font-bold transition-colors">{{ agent.name }}</p>
@@ -219,29 +271,44 @@ async function removeConversation(id: string) {
 
                     <!-- 技能标签收敛成一行并弱化，主行动点交给下方按钮 -->
                     <div v-if="agent.skills?.length" class="mt-3 flex gap-1.5 overflow-hidden">
-                        <span v-for="s in agent.skills.slice(0, 2)" :key="s.id" class="app-chip app-text-xxs shrink-0 !px-2">
+                        <UBadge
+                            color="neutral"
+                            variant="soft"
+                            size="xs"
+                            v-for="s in agent.skills.slice(0, 2)"
+                            :key="s.id"
+                            class="app-text-xxs shrink-0 rounded-full px-2"
+                        >
                             {{ s.name }}
-                        </span>
-                        <span v-if="agent.skills.length > 2" class="app-chip app-text-xxs shrink-0 !px-2">+{{ agent.skills.length - 2 }}</span>
+                        </UBadge>
+                        <UBadge color="neutral" variant="soft" size="xs" v-if="agent.skills.length > 2" class="app-text-xxs shrink-0 rounded-full px-2"
+                            >+{{ agent.skills.length - 2 }}</UBadge
+                        >
                     </div>
 
-                    <span class="app-btn app-btn-sm app-btn-block app-card-cta mt-4">
+                    <span
+                        class="text-xxs app-bg-brand-soft app-text-brand-text app-border-brand-soft mt-4 flex inline-flex w-full items-center justify-center gap-1 rounded-md border px-2 py-1 leading-tight font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                    >
                         {{ t('agents.startChat') }}
                         <span aria-hidden="true">→</span>
                     </span>
                 </Link>
 
                 <!-- 空态：区分「搜索无结果」与「平台暂无智能体」，各自给出下一步；加载失败时由上方错误横幅独占表达 -->
-                <div v-if="!filteredAgents.length && !loading && !loadError" class="app-card col-span-full">
-                    <div class="app-empty">
-                        <div class="app-empty-icon">{{ searchKeyword ? '🔍' : '🤖' }}</div>
-                        <p class="app-empty-title">{{ searchKeyword ? t('agents.noAgents') : t('agents.emptyPlaza') }}</p>
-                        <p class="app-empty-desc">{{ searchKeyword ? t('agents.tryOtherKeyword') : t('agents.emptyPlazaDesc') }}</p>
-                        <button v-if="searchKeyword" type="button" class="app-btn app-btn-outline app-btn-sm mt-2" @click="searchKeyword = ''">
-                            {{ t('agents.clearSearch') }}
-                        </button>
+                <UCard :ui="{ body: 'p-0' }" v-if="!filteredAgents.length && !loading && !loadError" class="col-span-full">
+                    <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                        <div class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">
+                            {{ hasActiveFilter ? '🔍' : '🤖' }}
+                        </div>
+                        <p class="app-text-strong text-sm font-bold">{{ hasActiveFilter ? t('agents.noAgents') : t('agents.emptyPlaza') }}</p>
+                        <p class="app-text-faint max-w-xs text-xs leading-normal">
+                            {{ hasActiveFilter ? t('agents.tryOtherKeyword') : t('agents.emptyPlazaDesc') }}
+                        </p>
+                        <UButton color="neutral" variant="outline" size="sm" v-if="hasActiveFilter" type="button" class="mt-2" @click="resetFilters">
+                            {{ t('agents.resetFilter') }}
+                        </UButton>
                     </div>
-                </div>
+                </UCard>
             </div>
         </section>
     </div>

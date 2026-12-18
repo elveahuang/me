@@ -6,11 +6,11 @@ import { useI18n } from 'vue-i18n';
  * 移动端会话历史抽屉（< md 才渲染）：HomeChat 与 /chat/[agentId] 共用。
  *
  * 会话侧栏（ConversationList）窄屏下隐藏，本组件承载它的抽屉形态：
- * 遮罩点击 / Esc 关闭（useDrawerFocus 负责焦点圈闭、滚动锁与焦点归还），
+ * 抽屉交互（遮罩点击 / Esc 关闭、焦点圈闭、滚动锁与焦点归还）由 USlideover 承载；
  * 「视口跨过 md 变宽时自动关闭」由父级持有 open 状态并挂 useCloseDrawerOnWide。
  * 选中/新建会话后组件自行关闭——父级只需要处理业务侧的状态切换。
  */
-const props = withDefaults(
+withDefaults(
     defineProps<{
         /** 开关由父级持有：父级需要在 open 上挂 useCloseDrawerOnWide 与路由 watch */
         open: boolean;
@@ -35,13 +35,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const panel = ref<HTMLElement | null>(null);
-useDrawerFocus(
-    () => props.open,
-    panel,
-    () => emit('close'),
-);
-
 function onSelect(payload: { id: string; agentId: string }) {
     emit('select', payload);
     emit('close');
@@ -54,21 +47,14 @@ function onCreate() {
 </script>
 
 <template>
-    <div v-if="open" class="md:hidden">
-        <div class="app-drawer-backdrop" @click="emit('close')" />
-        <aside
-            ref="panel"
-            class="app-drawer app-drawer-left app-safe-top app-safe-bottom"
-            role="dialog"
-            aria-modal="true"
-            :aria-label="t('chat.recentConversations')"
-        >
-            <div class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--app-border-color-subtle)">
-                <span class="text-sm font-bold">{{ t('chat.recentConversations') }}</span>
-                <button type="button" data-drawer-close class="app-btn app-btn-ghost app-btn-icon" :aria-label="t('common.close')" @click="emit('close')">
-                    <AppIcon name="close" :size="18" />
-                </button>
-            </div>
+    <USlideover
+        :open="open"
+        :title="t('chat.recentConversations')"
+        side="left"
+        :ui="{ content: 'max-w-xs sm:max-w-xs md:hidden' }"
+        @update:open="(value: boolean) => !value && emit('close')"
+    >
+        <template #body>
             <ConversationList
                 variant="drawer"
                 :conversations="conversations"
@@ -81,6 +67,6 @@ function onCreate() {
                 @changed="emit('changed')"
                 @deleted="(id: string) => emit('deleted', id)"
             />
-        </aside>
-    </div>
+        </template>
+    </USlideover>
 </template>

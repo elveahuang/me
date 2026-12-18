@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -134,7 +135,7 @@ async function toggle(p: ProviderItem) {
 }
 
 async function remove(id: string) {
-    if (!confirm(t('adminForm.providerDeleteConfirm'))) return;
+    if (!(await confirmDialog(t('adminForm.providerDeleteConfirm')))) return;
     error.value = '';
     try {
         await $fetch(`/api/admin/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -148,38 +149,42 @@ async function remove(id: string) {
 
 <template>
     <div>
-        <div v-if="error" class="app-alert app-alert-danger mb-4">
-            {{ error }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success mb-4">{{ success }}</div>
-        <div class="app-page-header">
+        <UAlert color="error" variant="soft" v-if="error" class="mb-4"
+            ><template #description
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success" class="mb-4"
+            ><template #description>{{ success }}</template></UAlert
+        >
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('adminForm.providerTitle') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.providerSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('adminForm.providerTitle') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.providerSubtitle') }}</p>
             </div>
-            <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">
+            <UButton color="primary" variant="solid" size="sm" @click="openCreate">
                 {{ t('adminForm.providerNew') }}
-            </button>
+            </UButton>
         </div>
 
         <AdminDrawer :open="editing !== null" :title="editing?.id ? t('common.edit') : t('adminForm.providerNew')" @close="editing = null">
             <div class="space-y-3">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.providerNamePlaceholder')"
                         v-model="form.name"
                         :placeholder="t('adminForm.providerNamePlaceholder')"
-                        class="app-input"
                     />
-                    <input
+                    <UInput
+                        size="sm"
                         :aria-label="t('adminForm.providerBaseUrlPlaceholder')"
                         v-model="form.baseUrl"
                         :placeholder="t('adminForm.providerBaseUrlPlaceholder')"
-                        class="app-input"
                     />
                 </div>
-                <input
+                <UInput
+                    size="sm"
                     :aria-label="t('adminForm.providerApiKey')"
                     v-model="form.apiKey"
                     :placeholder="
@@ -187,37 +192,42 @@ async function remove(id: string) {
                             ? t('adminForm.providerApiKeyKeep', { mask: form.apiKey || t('adminForm.providerApiKeyUnset') })
                             : t('adminForm.providerApiKey')
                     "
-                    class="app-input"
                 />
-                <textarea
+                <UTextarea
+                    size="sm"
+                    :ui="{ base: 'font-mono text-xs' }"
                     :aria-label="t('adminForm.providerModelsPlaceholder')"
                     v-model="modelsText"
-                    rows="3"
+                    :rows="3"
                     :placeholder="t('adminForm.providerModelsPlaceholder')"
-                    class="app-input !font-mono !text-xs"
+                    class="w-full"
                 />
                 <div class="app-text-soft flex items-center gap-4 text-sm">
                     <label class="flex items-center gap-1"
-                        ><input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}</label
+                        ><input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
+                        {{ t('adminForm.enable') }}</label
                     >
                     <label class="flex items-center gap-1"
-                        ><input v-model="form.isDefault" type="checkbox" class="app-checkbox" /> {{ t('adminForm.providerIsDefault') }}</label
+                        ><input v-model="form.isDefault" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
+                        {{ t('adminForm.providerIsDefault') }}</label
                     >
                 </div>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</button>
-                <button class="app-btn app-btn-primary app-btn-sm" :disabled="saving" @click="save">
+                <UButton color="neutral" variant="ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" size="sm" :disabled="saving" @click="save">
                     {{ t('adminForm.save') }}
-                </button>
+                </UButton>
             </template>
         </AdminDrawer>
 
         <div v-if="loading" class="space-y-2">
-            <div v-for="i in 3" :key="i" class="app-skeleton h-16 !rounded-xl" />
+            <USkeleton v-for="i in 3" :key="i" class="h-16 rounded-xl" />
         </div>
-        <div v-else class="app-table-wrap">
-            <table class="app-table">
+        <div v-else class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+            <table
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>{{ t('adminForm.provider') }}</th>
@@ -233,18 +243,23 @@ async function remove(id: string) {
                         <td>
                             <p class="app-text-strong font-medium">
                                 {{ p.name }}
-                                <span v-if="p.isDefault" class="app-badge app-badge-success ml-1">{{ t('adminForm.providerDefaultBadge') }}</span>
+                                <UBadge color="success" variant="soft" size="sm" v-if="p.isDefault" class="ml-1 rounded-full">{{
+                                    t('adminForm.providerDefaultBadge')
+                                }}</UBadge>
                             </p>
                             <p v-if="testResult[p.id]" class="app-text-faint mt-0.5 text-xs">{{ testResult[p.id] }}</p>
                         </td>
-                        <td class="app-table-cell-wrap app-text-muted font-mono text-xs">{{ p.baseUrl }}</td>
-                        <td class="app-table-cell-wrap app-text-muted font-mono text-xs">{{ p.apiKey || t('adminForm.providerApiKeyUnset') }}</td>
+                        <td class="app-text-muted max-w-[22rem] overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap">{{ p.baseUrl }}</td>
+                        <td class="app-text-muted max-w-[22rem] overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap">
+                            {{ p.apiKey || t('adminForm.providerApiKeyUnset') }}
+                        </td>
                         <td class="app-text-muted tabular-nums">{{ p.models?.length ?? 0 }}</td>
                         <td>
                             <button
-                                type="button"
                                 role="switch"
-                                class="app-switch"
+                                type="button"
+                                :class="p.enabled ? 'app-bg-brand' : 'app-bg-surface-3'"
+                                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-0 transition-colors"
                                 :aria-checked="p.enabled"
                                 :aria-label="t('adminForm.enable')"
                                 :title="p.enabled ? t('common.enabled') : t('common.disabled')"
@@ -252,19 +267,19 @@ async function remove(id: string) {
                             />
                         </td>
                         <td>
-                            <div class="app-table-actions">
-                                <button class="app-btn app-btn-ghost app-btn-sm" @click="test(p)">{{ t('adminForm.providerTest') }}</button>
-                                <button class="app-btn app-btn-soft app-btn-sm" @click="openEdit(p)">{{ t('adminForm.edit') }}</button>
-                                <button class="app-btn app-btn-danger app-btn-sm" @click="remove(p.id)">{{ t('adminForm.delete') }}</button>
+                            <div class="flex items-center justify-end gap-1">
+                                <UButton color="neutral" variant="ghost" size="sm" @click="test(p)">{{ t('adminForm.providerTest') }}</UButton>
+                                <UButton color="primary" variant="soft" size="sm" @click="openEdit(p)">{{ t('adminForm.edit') }}</UButton>
+                                <UButton color="error" variant="soft" size="sm" @click="remove(p.id)">{{ t('adminForm.delete') }}</UButton>
                             </div>
                         </td>
                     </tr>
-                    <tr v-if="!providers.length">
-                        <td colspan="6" class="!whitespace-normal">
-                            <div class="app-empty">
-                                <span class="app-empty-icon">🛰️</span>
-                                <p class="app-empty-title">{{ t('adminForm.providerEmpty') }}</p>
-                                <p class="app-empty-desc">{{ t('adminForm.providerSubtitle') }}</p>
+                    <tr v-if="providers.length">
+                        <td colspan="6" class="whitespace-normal">
+                            <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🛰️</span>
+                                <p class="app-text-strong text-sm font-bold">{{ t('adminForm.providerEmpty') }}</p>
+                                <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.providerSubtitle') }}</p>
                             </div>
                         </td>
                     </tr>

@@ -7,10 +7,8 @@ import { useI18n } from 'vue-i18n';
  * 用户端外壳。
  *
  * 响应式策略：
- * - < lg：主导航收进右侧抽屉，头部保留 消息/语言/用户菜单，汉堡按钮固定在最右端。
- * - ≥ lg：导航平铺在头部（纯文字），外观设置收进下拉，抽屉按钮隐藏。
- * - 汉堡按钮外层包 lg:hidden 容器而非在 .app-btn 上加变体：主题 CSS 未分层，
- *   .app-btn 的 display 会压掉 utilities 层的 lg:hidden（详见 AGENTS.md）。
+ * - < lg：主导航收进右侧 USlideover 抽屉，头部保留 消息/语言/用户菜单，汉堡按钮固定在最右端。
+ * - ≥ lg：导航平铺在头部（纯文字），外观设置收进 UPopover，抽屉按钮隐藏。
  */
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
 import { useAppLocale } from '~/composables/useAppLocale';
@@ -23,7 +21,6 @@ const siteTitle = useSiteSettings().siteTitle;
 const location = useLocation();
 const navigate = useNavigate();
 const drawerOpen = ref(false);
-const drawerRef = ref<HTMLElement | null>(null);
 
 /**
  * 未读消息角标。登录态就绪后取一次，客户端每 60 秒刷新。
@@ -89,52 +86,6 @@ function switchLocale(next: 'zh-CN' | 'en-US' = otherLocale.value) {
     setLocale(next);
 }
 
-/** 抽屉打开时把 Tab 焦点圈闭在抽屉内，避免焦点落到遮罩背后的页面内容 */
-function trapDrawerFocus(event: KeyboardEvent) {
-    const root = drawerRef.value;
-    if (!root) return;
-    const focusables = Array.from(
-        root.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), select, input, textarea, [tabindex]:not([tabindex="-1"])'),
-    ).filter((el) => el.offsetParent !== null);
-    const current = document.activeElement;
-    if (focusables.length === 0 || !(current instanceof Node) || !root.contains(current)) {
-        event.preventDefault();
-        focusables[0]?.focus();
-        return;
-    }
-    const first = focusables[0]!;
-    const last = focusables[focusables.length - 1]!;
-    if (event.shiftKey && current === first) {
-        event.preventDefault();
-        last.focus();
-    } else if (!event.shiftKey && current === last) {
-        event.preventDefault();
-        first.focus();
-    }
-}
-
-/** 抽屉打开时锁定页面滚动，并把焦点移入抽屉（Esc 关闭，关闭后焦点回到汉堡按钮） */
-function onKeydown(event: KeyboardEvent) {
-    if (!drawerOpen.value) return;
-    if (event.key === 'Escape') {
-        drawerOpen.value = false;
-        (document.getElementById('shell-drawer-trigger') as HTMLElement | null)?.focus();
-        return;
-    }
-    if (event.key === 'Tab') {
-        trapDrawerFocus(event);
-    }
-}
-
-watch(drawerOpen, async (open) => {
-    if (!!import.meta.env.SSR) return;
-    document.body.style.overflow = open ? 'hidden' : '';
-    if (open) {
-        await nextTick();
-        drawerRef.value?.querySelector<HTMLElement>('[data-drawer-close]')?.focus();
-    }
-});
-
 watch(
     () => location.value.href,
     () => (drawerOpen.value = false),
@@ -158,17 +109,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    if (!import.meta.env.SSR) {
-        document.body.style.overflow = '';
-        document.removeEventListener('keydown', onKeydown);
-        document.removeEventListener('visibilitychange', onVisibilityChange);
-    }
+    if (!import.meta.env.SSR) document.removeEventListener('visibilitychange', onVisibilityChange);
     stopUnreadPolling();
 });
-
-if (!import.meta.env.SSR) {
-    document.addEventListener('keydown', onKeydown);
-}
 
 /** 登出失败的就地提示：外壳跨路由存续，靠 showTransient 的超时自动清除避免横幅常驻 */
 const { error: shellError, show: showShellError } = useTransientError();
@@ -188,7 +131,11 @@ async function logout() {
 
 <template>
     <div class="app-bg-surface-2 app-text-strong flex min-h-screen flex-col antialiased">
-        <a href="#main" class="app-skip-link">{{ t('common.skipToContent') }}</a>
+        <a
+            href="#main"
+            class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-100 focus:rounded-md focus:bg-[var(--app-primary-color)] focus:px-3 focus:py-1 focus:text-xs"
+            >{{ t('common.skipToContent') }}</a
+        >
 
         <header
             class="sticky top-0 z-30 border-b backdrop-blur-md"
@@ -196,7 +143,10 @@ async function logout() {
         >
             <div class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
                 <Link to="/" class="group flex shrink-0 items-center gap-2.5">
-                    <span class="app-avatar-brand h-9 w-9 text-sm shadow-xs transition-transform group-hover:scale-105">ME</span>
+                    <span
+                        class="app-text-on-brand app-bg-brand-gradient inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold shadow-xs transition-transform group-hover:scale-105"
+                        >ME</span
+                    >
                     <span class="app-text-brand hidden text-lg font-black tracking-tight sm:inline">{{ siteTitle }}</span>
                 </Link>
 
@@ -206,8 +156,8 @@ async function logout() {
                         v-for="link in primaryLinks"
                         :key="link.to"
                         :to="link.to"
-                        class="app-nav-link inline-flex items-center"
-                        :active-props="{ class: 'app-nav-link-active' }"
+                        class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong inline-flex items-center rounded-lg px-3 py-1 text-sm font-semibold transition-colors"
+                        :active-props="{ class: 'app-bg-brand-soft app-text-brand-text' }"
                     >
                         <span>{{ link.label }}</span>
                     </Link>
@@ -218,64 +168,74 @@ async function logout() {
                     <Link
                         v-if="session"
                         to="/profile/notifications"
-                        class="app-btn app-btn-ghost app-btn-icon relative"
+                        class="app-text-soft app-hover-bg-surface-3 app-hover-text-strong relative inline-flex h-9 w-9 items-center justify-center gap-1 rounded-xl border border-transparent p-0 px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
                         :title="t('notifications.title')"
                         :aria-label="t('notifications.title')"
                     >
                         <AppIcon name="bell-outline" :size="18" />
                         <span
                             v-if="unreadCount"
-                            class="app-badge-danger-solid app-text-xxs absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-bold"
+                            class="app-bg-danger app-text-xxs absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-bold text-white"
                         >
                             {{ unreadCount > 99 ? '99+' : unreadCount }}
                         </span>
                     </Link>
 
-                    <!-- 外观设置：桌面端收进下拉，避免头部堆一排主题按钮 -->
-                    <AppDropdown class="hidden lg:block" align="right" width="18rem">
-                        <template #trigger="{ toggle, attrs }">
-                            <button v-bind="attrs" type="button" class="app-btn app-btn-ghost app-btn-icon" :title="t('common.theme')" @click="toggle">
-                                <AppIcon name="theme-light-dark" :size="18" />
-                            </button>
-                        </template>
-                        <template #default>
+                    <!-- 外观设置：桌面端收进浮层，避免头部堆一排主题按钮 -->
+                    <UPopover class="hidden lg:block" :content="{ align: 'end', sideOffset: 8 }" :ui="{ content: 'w-[18rem] rounded-xl p-1' }">
+                        <UButton color="neutral" variant="ghost" square type="button" :title="t('common.theme')" :aria-label="t('common.theme')">
+                            <AppIcon name="theme-light-dark" :size="18" />
+                        </UButton>
+                        <template #content>
                             <div class="p-1.5">
                                 <ThemeSwitcher variant="panel" />
                             </div>
                         </template>
-                    </AppDropdown>
+                    </UPopover>
 
                     <!-- 语言切换 -->
-                    <button
+                    <UButton
+                        color="neutral"
+                        variant="ghost"
+                        square
                         type="button"
-                        class="app-btn app-btn-ghost app-btn-icon"
                         :title="t('profile.languageSelect')"
                         :aria-label="t('common.switchToLocale', { locale: otherLocaleLabel })"
                         @click="switchLocale()"
                     >
                         <AppIcon name="translate" :size="18" />
-                    </button>
+                    </UButton>
 
                     <UserMenu />
 
                     <template v-if="!session">
-                        <Link to="/login" class="app-nav-link hidden sm:inline-flex">{{ t('nav.login') }}</Link>
-                        <Link to="/register" class="app-btn app-btn-primary">{{ t('nav.register') }}</Link>
+                        <Link
+                            to="/login"
+                            class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong hidden rounded-lg px-3 py-1 text-sm font-semibold transition-colors sm:inline-flex"
+                            >{{ t('nav.login') }}</Link
+                        >
+                        <Link
+                            to="/register"
+                            class="app-bg-brand app-text-on-brand inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap shadow-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
+                            >{{ t('nav.register') }}</Link
+                        >
                     </template>
 
                     <!-- 移动端汉堡菜单：固定在头部最右端；外层 lg:hidden 容器负责桌面端隐藏 -->
                     <div class="lg:hidden">
-                        <button
+                        <UButton
+                            color="neutral"
+                            variant="ghost"
+                            square
                             id="shell-drawer-trigger"
                             type="button"
-                            class="app-btn app-btn-ghost app-btn-icon"
                             :aria-label="t('common.openMenu')"
                             aria-controls="shell-drawer"
                             :aria-expanded="drawerOpen"
                             @click="drawerOpen = true"
                         >
                             <AppIcon name="menu" :size="20" />
-                        </button>
+                        </UButton>
                     </div>
                 </div>
             </div>
@@ -286,7 +246,9 @@ async function logout() {
             <div class="mb-4">
                 <BulletinBanner position="global" />
             </div>
-            <div v-if="shellError" class="app-alert app-alert-danger mb-4">{{ shellError }}</div>
+            <UAlert v-if="shellError" color="error" variant="soft" class="mb-4">
+                <template #description>{{ shellError }}</template>
+            </UAlert>
             <Outlet />
         </main>
 
@@ -300,91 +262,81 @@ async function logout() {
             </div>
         </footer>
 
-        <!--
-            移动端导航抽屉。遮罩与抽屉的入场动画写在 CSS 里（.app-drawer-backdrop / .app-drawer-left），
-            不用 <Transition> 包裹：外层容器一旦拿到 transform 就会成为 fixed 子元素的包含块，
-            而该容器自身高度为 0，会把抽屉压成 0 高度。
-        -->
-        <Teleport to="body">
-            <div v-if="drawerOpen" class="lg:hidden">
-                <div class="app-drawer-backdrop" @click="drawerOpen = false" />
-                <aside
-                    id="shell-drawer"
-                    ref="drawerRef"
-                    class="app-drawer app-drawer-right app-safe-top app-safe-bottom"
-                    role="dialog"
-                    aria-modal="true"
-                    :aria-label="t('common.navigation')"
-                >
-                    <div class="flex items-center justify-between border-b px-4 py-3" style="border-color: var(--app-border-color-subtle)">
-                        <span class="flex items-center gap-2.5">
-                            <span class="app-avatar-brand h-8 w-8 text-xs">ME</span>
-                            <span class="text-sm font-black">{{ siteTitle }}</span>
-                        </span>
-                        <button
-                            type="button"
-                            data-drawer-close
-                            class="app-btn app-btn-ghost app-btn-icon"
-                            :aria-label="t('common.close')"
-                            @click="drawerOpen = false"
-                        >
-                            <AppIcon name="close" :size="18" />
-                        </button>
+        <!-- 移动端导航抽屉：焦点圈闭、Esc、滚动锁与路由切换关闭统一交由 USlideover -->
+        <USlideover
+            id="shell-drawer"
+            :open="drawerOpen"
+            side="right"
+            :title="t('common.navigation')"
+            :ui="{ content: 'w-[min(19rem,82vw)] sm:max-w-none lg:hidden', body: 'space-y-4 p-4 sm:p-4' }"
+            @update:open="(value: boolean) => (drawerOpen = value)"
+        >
+            <template #title>
+                <span class="flex items-center gap-2.5">
+                    <span class="app-text-on-brand app-bg-brand-gradient inline-flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold">ME</span>
+                    <span class="text-sm font-black">{{ siteTitle }}</span>
+                </span>
+            </template>
+            <template #body>
+                <!-- 登录态摘要 -->
+                <div v-if="session" class="app-border-line app-bg-surface-2 flex items-center gap-3 rounded-xl border p-3">
+                    <span class="app-text-on-brand app-bg-brand-gradient inline-flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold">{{
+                        session.user.name?.[0]?.toUpperCase() || 'U'
+                    }}</span>
+                    <div class="min-w-0">
+                        <p class="truncate text-xs font-bold">{{ session.user.name }}</p>
+                        <p class="app-text-faint truncate text-xs">{{ session.user.email }}</p>
                     </div>
+                </div>
 
-                    <div class="app-drawer-body space-y-4">
-                        <!-- 登录态摘要 -->
-                        <div v-if="session" class="app-panel flex items-center gap-3 p-3">
-                            <span class="app-avatar-brand h-10 w-10 text-sm">{{ session.user.name?.[0]?.toUpperCase() || 'U' }}</span>
-                            <div class="min-w-0">
-                                <p class="truncate text-xs font-bold">{{ session.user.name }}</p>
-                                <p class="app-text-faint truncate text-xs">{{ session.user.email }}</p>
-                            </div>
-                        </div>
+                <nav class="space-y-1">
+                    <p class="text-xxs app-text-faint px-2 pb-1 font-bold tracking-wider uppercase">{{ t('common.navigation') }}</p>
+                    <Link
+                        v-for="link in navLinks"
+                        :key="link.to"
+                        :to="link.to"
+                        class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                        :active-props="{ class: 'app-bg-brand-soft app-text-brand-text font-extrabold' }"
+                        @click="drawerOpen = false"
+                    >
+                        <AppIcon :name="link.icon" :size="17" />
+                        <span>{{ link.label }}</span>
+                    </Link>
+                    <Link
+                        v-if="session"
+                        to="/profile"
+                        class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                        :active-props="{ class: 'app-bg-brand-soft app-text-brand-text font-extrabold' }"
+                        @click="drawerOpen = false"
+                    >
+                        <AppIcon name="account-outline" :size="17" />
+                        <span>{{ t('nav.profile') }}</span>
+                    </Link>
+                </nav>
 
-                        <nav class="space-y-1">
-                            <p class="app-sidebar-group-title !px-2">{{ t('common.navigation') }}</p>
-                            <Link
-                                v-for="link in navLinks"
-                                :key="link.to"
-                                :to="link.to"
-                                class="app-sidebar-link"
-                                :active-props="{ class: 'app-sidebar-link-active' }"
-                            >
-                                <AppIcon :name="link.icon" :size="17" />
-                                <span>{{ link.label }}</span>
-                            </Link>
-                            <Link v-if="session" to="/profile" class="app-sidebar-link" :active-props="{ class: 'app-sidebar-link-active' }">
-                                <AppIcon name="account-outline" :size="17" />
-                                <span>{{ t('nav.profile') }}</span>
-                            </Link>
-                        </nav>
+                <div class="app-border-line border-t" />
 
-                        <div class="app-border-line border-t" />
+                <div class="px-1">
+                    <ThemeSwitcher variant="panel" />
+                </div>
 
-                        <div class="px-1">
-                            <ThemeSwitcher variant="panel" />
-                        </div>
+                <div class="app-border-line border-t" />
 
-                        <div class="app-border-line border-t" />
+                <!-- 抽屉是导航面板而非 role=menu，这里不能标 menuitem -->
+                <UButton color="neutral" variant="ghost" block class="justify-start gap-2 px-3 py-2 text-xs font-semibold" @click="switchLocale()">
+                    <AppIcon name="translate" :size="17" />
+                    <span>{{ otherLocaleLabel }}</span>
+                </UButton>
 
-                        <!-- 抽屉是导航面板而非 role=menu，这里不能标 menuitem -->
-                        <button type="button" class="app-dropdown-item" @click="switchLocale()">
-                            <AppIcon name="translate" :size="17" />
-                            <span>{{ otherLocaleLabel }}</span>
-                        </button>
-
-                        <button v-if="session" type="button" class="app-dropdown-item app-dropdown-item-danger" @click="logout">
-                            <AppIcon name="logout-variant" :size="17" />
-                            <span>{{ t('nav.logout') }}</span>
-                        </button>
-                        <div v-else class="app-page-actions">
-                            <Link to="/login" class="app-btn app-btn-outline flex-1">{{ t('nav.login') }}</Link>
-                            <Link to="/register" class="app-btn app-btn-primary flex-1">{{ t('nav.register') }}</Link>
-                        </div>
-                    </div>
-                </aside>
-            </div>
-        </Teleport>
+                <UButton v-if="session" color="error" variant="ghost" block class="justify-start gap-2 px-3 py-2 text-xs font-semibold" @click="logout">
+                    <AppIcon name="logout-variant" :size="17" />
+                    <span>{{ t('nav.logout') }}</span>
+                </UButton>
+                <div v-else class="flex flex-wrap items-center gap-2">
+                    <UButton to="/login" color="neutral" variant="outline" block class="flex-1" @click="drawerOpen = false">{{ t('nav.login') }}</UButton>
+                    <UButton to="/register" color="primary" variant="solid" block class="flex-1" @click="drawerOpen = false">{{ t('nav.register') }}</UButton>
+                </div>
+            </template>
+        </USlideover>
     </div>
 </template>

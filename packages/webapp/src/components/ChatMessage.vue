@@ -75,18 +75,6 @@ const toolNames = computed(() => [...new Set(segments.value.filter((s) => s.kind
 const hasText = computed(() => segments.value.some((s) => s.kind === 'text'));
 
 const imagePreview = ref('');
-/**
- * 预览层的行为收敛到 useDrawerFocus：它自带 Esc 关闭，还补上了这里原来没有的
- * Tab 圈闭、body 滚动锁与关闭后焦点归还（原来焦点会留在已被隐藏的缩略图上）。
- */
-const previewPanel = ref<HTMLElement | null>(null);
-useDrawerFocus(
-    () => !!imagePreview.value,
-    previewPanel,
-    () => {
-        imagePreview.value = '';
-    },
-);
 
 /** 复制结果的短暂反馈：成功与失败共用一个定时器，2 秒后各自复位 */
 function flashCopy(ok: boolean) {
@@ -136,7 +124,9 @@ onBeforeUnmount(() => {
         <div :class="['relative max-w-[85%] px-4 py-3 text-sm leading-relaxed', isUser ? 'app-bubble-user' : 'app-bubble-assistant']">
             <!-- 工具调用标记 -->
             <div v-if="!isUser && toolNames.length" class="mb-2.5 flex flex-wrap gap-1.5">
-                <span v-for="name in toolNames" :key="name" class="app-chip app-text-xxs"> 🔧 {{ name }} </span>
+                <UBadge color="neutral" variant="soft" size="xs" v-for="name in toolNames" :key="name" class="app-text-xxs rounded-full">
+                    🔧 {{ name }}
+                </UBadge>
             </div>
 
             <template v-for="(seg, i) in segments" :key="i">
@@ -158,7 +148,7 @@ onBeforeUnmount(() => {
                         <div class="flex items-center gap-2">
                             <span class="text-sm">💭</span>
                             <span class="font-bold">{{ t('chat.reasoning') }}</span>
-                            <span class="app-chip app-text-xxs !py-0.5">Deep Thinking</span>
+                            <UBadge color="neutral" variant="soft" size="xs" class="app-text-xxs rounded-full py-0.5">Deep Thinking</UBadge>
                         </div>
                         <span class="text-xs transition-transform duration-200" :class="{ 'rotate-180': reasoningExpanded }"> ▼ </span>
                     </button>
@@ -196,7 +186,7 @@ onBeforeUnmount(() => {
                         :href="seg.url"
                         target="_blank"
                         rel="noopener"
-                        class="app-chip max-w-[16rem] !py-1.5 hover:opacity-90"
+                        class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex max-w-[16rem] items-center gap-1 rounded-full border px-2 py-1.5 leading-normal font-semibold hover:opacity-90"
                         :title="seg.value"
                         download
                     >
@@ -233,21 +223,15 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- 附件图片大图预览 -->
-        <Teleport to="body">
-            <div
-                v-if="imagePreview"
-                ref="previewPanel"
-                class="app-modal-backdrop"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="t('chat.imagePreview')"
-                @click.self="imagePreview = ''"
-            >
+        <UModal
+            :open="!!imagePreview"
+            :title="t('chat.imagePreview')"
+            :ui="{ content: 'w-auto max-w-fit bg-transparent ring-0 shadow-none' }"
+            @update:open="(value: boolean) => !value && (imagePreview = '')"
+        >
+            <template #body>
                 <img :src="imagePreview" :alt="t('chat.imagePreview')" class="max-h-[85vh] max-w-[90vw] rounded-xl object-contain" />
-                <button type="button" class="app-btn app-btn-soft absolute top-4 right-4" :aria-label="t('common.close')" @click="imagePreview = ''">
-                    <AppIcon name="close" :size="16" />
-                </button>
-            </div>
-        </Teleport>
+            </template>
+        </UModal>
     </div>
 </template>

@@ -14,5 +14,5 @@ const cls = computed(() => badgeTone(props.tone));
 </script>
 
 <template>
-    <span :class="['app-badge my-0.5', cls]">{{ label }}</span>
+    <span :class="['text-xxs my-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold', cls]">{{ label }}</span>
 </template>

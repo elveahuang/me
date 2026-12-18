@@ -15,7 +15,7 @@ import { readonly, ref } from 'vue';
  * 把主题写到 <html> 上（从 contract 搬回唯一消费方）：
  * - `.dark` 类：Tailwind / Nuxt UI / Ionic 深色主题开关
  * - `ion-palette-dark`：Ionic 的深色调色板
- * - `data-brand`：当前品牌标识（与 webapp 共用 core.css 的 --app-* 令牌）
+ * - `data-brand`：当前品牌标识（core.css 通过 html[data-brand] / body.app-theme-* 两套入口共用同一组 --app-* 令牌）
  * - `color-scheme`：让浏览器原生控件（滚动条、输入框）跟随
  *
  * contract 是服务端也会 import 的共享层，不能引用 DOM 类型（server tsconfig 无 DOM lib，
@@ -30,7 +30,7 @@ function applyThemeToElement(el: HTMLElement, state: ThemeState, prefersDark: bo
 }
 
 /**
- * 移动端主题：与 webapp 使用同一套契约（浅色/深色/跟随系统 + 蓝绿黄红四色），
+ * 移动端主题：与 webapp 使用同一套契约（浅色/深色/跟随系统 + 六色品牌），
  * 状态存 localStorage，通过 <html data-brand> 与 .dark / .ion-palette-dark 生效。
  */
 const mode = ref<ThemeMode>(DEFAULT_MODE);

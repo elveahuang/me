@@ -12,6 +12,7 @@ import {
 import { useI18n } from 'vue-i18n';
 import { uploadAttachmentFile, type UploadLabels } from '~/lib/upload';
 import { Route } from './attachments';
+const { confirmDialog } = useConfirm();
 
 const { t, locale } = useI18n();
 const uploadLabels: UploadLabels = {
@@ -182,7 +183,7 @@ function onDrop(event: DragEvent) {
 }
 
 async function remove(item: AttachmentRecord) {
-    if (!confirm(t('attachments.deleteConfirm', { name: item.filename }))) return;
+    if (!(await confirmDialog(t('attachments.deleteConfirm', { name: item.filename })))) return;
     try {
         await $fetch(`/api/attachments/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'));
@@ -219,19 +220,6 @@ function preview(item: AttachmentRecord) {
     previewUrl.value = item.url;
 }
 
-/**
- * 预览是自造浮层：Esc 关闭、Tab 圈闭、滚动锁与焦点归还统一走 useDrawerFocus，
- * 不再在这里各写一份 keydown 监听（那份只解决关闭，焦点仍会跑到遮罩背后）。
- */
-const previewPanel = ref<HTMLElement | null>(null);
-useDrawerFocus(
-    () => !!previewUrl.value,
-    previewPanel,
-    () => {
-        previewUrl.value = '';
-    },
-);
-
 const categoryLabel = (value: string) => presetLabelOf(ATTACHMENT_CATEGORIES, value, locale.value);
 
 /** 分类筛选 chip：展示名按当前语言从契约取，英文界面不露出中文枚举 */
@@ -261,32 +249,39 @@ function iconFor(mime: string): string {
                 <p class="app-text-faint mt-1 text-xs">{{ t('attachments.subtitle') }}</p>
             </div>
             <div class="flex items-center gap-2">
-                <select v-model="uploadCategory" class="app-input !w-auto !text-xs" :aria-label="t('attachments.categorySelect')">
+                <select
+                    v-model="uploadCategory"
+                    class="app-border-line app-bg-surface app-text-strong w-auto rounded-md border px-3 py-2 text-xs transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                    :aria-label="t('attachments.categorySelect')"
+                >
                     <option v-for="c in ATTACHMENT_CATEGORIES" :key="c.value" :value="c.value">{{ presetText(c, locale) }}</option>
                 </select>
-                <button type="button" class="app-btn app-btn-primary" :disabled="!canUpload" @click="pickFile">
+                <UButton color="primary" variant="solid" type="button" :disabled="!canUpload" @click="pickFile">
                     <AppIcon name="tray-arrow-up" :size="16" />
                     <span>{{ uploading ? t('attachments.uploading') : t('attachments.upload') }}</span>
-                </button>
+                </UButton>
                 <input ref="fileInput" type="file" multiple class="hidden" @change="onFileChange" />
             </div>
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger flex items-center gap-2">
-            <AppIcon name="alert-outline" :size="16" class="shrink-0" />
-            <span class="min-w-0 flex-1">{{ error }}</span>
-            <button v-if="loadFailed" type="button" class="app-btn app-btn-soft app-text-xxs ml-auto shrink-0 !px-3 !py-1" @click="load">
-                {{ t('common.retry') }}
-            </button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success">
-            <AppIcon name="check-circle-outline" :size="16" />
-            <span>{{ success }}</span>
-        </div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                ><AppIcon name="alert-outline" :size="16" class="shrink-0" />
+                <span class="min-w-0 flex-1">{{ error }}</span>
+                <UButton color="primary" variant="soft" v-if="loadFailed" type="button" class="app-text-xxs ml-auto shrink-0 px-3 py-1" @click="load">
+                    {{ t('common.retry') }}
+                </UButton></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description
+                ><AppIcon name="check-circle-outline" :size="16" /> <span>{{ success }}</span></template
+            ></UAlert
+        >
 
         <!-- 拖拽上传区 -->
         <div
-            class="app-card flex flex-col items-center justify-center gap-2 !border-2 !border-dashed p-8 text-center transition-colors"
+            class="app-border-line app-bg-surface flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center shadow-sm transition-colors"
             :class="dragActive ? 'app-border-brand app-bg-brand-soft' : ''"
             @dragover.prevent="dragActive = true"
             @dragleave.prevent="dragActive = false"
@@ -300,19 +295,21 @@ function iconFor(mime: string): string {
         <div class="flex flex-wrap items-center gap-2">
             <div class="relative flex-1 sm:max-w-xs">
                 <AppIcon name="magnify" :size="15" class="app-text-faint pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" />
-                <input
+                <UInput
+                    size="sm"
                     v-model="keyword"
-                    class="app-input !pl-8 !text-xs"
+                    class="w-full"
                     :placeholder="t('attachments.searchPlaceholder')"
                     :aria-label="t('attachments.searchPlaceholder')"
+                    :ui="{ base: 'pl-8 text-xs' }"
                 />
             </div>
             <button
                 v-for="c in categoryChips"
                 :key="c.value"
                 type="button"
-                class="app-chip transition-colors"
-                :class="category === c.value ? 'app-chip-brand' : ''"
+                class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold transition-colors"
+                :class="category === c.value ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                 :aria-pressed="category === c.value"
                 @click="category = c.value"
             >
@@ -322,7 +319,7 @@ function iconFor(mime: string): string {
             <span class="app-text-faint ml-auto text-xs">{{ summaryText }}</span>
         </div>
 
-        <div v-if="stats.byCategory.length > 1" class="app-card p-4">
+        <UCard :ui="{ body: 'p-0' }" v-if="stats.byCategory.length > 1" class="p-4">
             <p class="text-xs font-bold">{{ t('attachments.usageTitle') }}</p>
             <div class="mt-3 space-y-2">
                 <div v-for="row in stats.byCategory" :key="row.category" class="flex items-center gap-3">
@@ -333,14 +330,18 @@ function iconFor(mime: string): string {
                     <span class="app-text-faint w-24 shrink-0 text-right text-xs">{{ formatBytes(row.bytes) }} · {{ row.count }}</span>
                 </div>
             </div>
-        </div>
+        </UCard>
 
         <div v-if="loading" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="i in 6" :key="i" class="app-skeleton h-28" />
+            <USkeleton v-for="i in 6" :key="i" class="h-28" />
         </div>
 
         <div v-else-if="attachments.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="item in attachments" :key="item.id" class="app-card app-card-hover flex flex-col gap-3 p-4">
+            <div
+                v-for="item in attachments"
+                :key="item.id"
+                class="app-border-line app-bg-surface flex flex-col gap-3 rounded-2xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+            >
                 <div class="flex items-start gap-3">
                     <button
                         type="button"
@@ -358,55 +359,67 @@ function iconFor(mime: string): string {
                     </div>
                 </div>
                 <div class="app-border-line flex items-center gap-3 border-t pt-2 text-xs">
-                    <a v-if="item.url" :href="item.url" target="_blank" rel="noopener" class="app-link">{{ t('common.viewDetail') }}</a>
-                    <button type="button" class="app-link" @click="download(item)">{{ t('attachments.download') }}</button>
-                    <button type="button" class="app-link" @click="copyLink(item)">{{ t('attachments.copyLink') }}</button>
-                    <button type="button" class="app-link app-text-danger ml-auto" @click="remove(item)">{{ t('common.delete') }}</button>
+                    <a v-if="item.url" :href="item.url" target="_blank" rel="noopener" class="app-text-brand cursor-pointer font-semibold hover:underline">{{
+                        t('common.viewDetail')
+                    }}</a>
+                    <button type="button" class="app-text-brand cursor-pointer font-semibold hover:underline" @click="download(item)">
+                        {{ t('attachments.download') }}
+                    </button>
+                    <button type="button" class="app-text-brand cursor-pointer font-semibold hover:underline" @click="copyLink(item)">
+                        {{ t('attachments.copyLink') }}
+                    </button>
+                    <button type="button" class="app-text-brand app-text-danger ml-auto cursor-pointer font-semibold hover:underline" @click="remove(item)">
+                        {{ t('common.delete') }}
+                    </button>
                 </div>
             </div>
         </div>
 
         <!-- 列表加载失败时不渲染空态：「还没有文件」会把接口故障读成「确实没上传过东西」 -->
-        <div v-else-if="!loadFailed" class="app-card flex flex-col items-center gap-2 p-12 text-center">
+        <div v-else-if="!loadFailed" class="app-border-line app-bg-surface flex flex-col items-center gap-2 rounded-2xl border p-12 text-center shadow-sm">
             <AppIcon name="folder-multiple-outline" :size="34" class="app-text-faint" />
             <p class="text-sm font-bold">{{ t('attachments.empty') }}</p>
             <p class="app-text-faint text-xs">{{ t('attachments.emptyHint') }}</p>
         </div>
 
         <div v-if="totalPages > 1" class="flex items-center justify-center gap-2">
-            <button type="button" class="app-btn app-btn-outline !px-3" :disabled="page <= 1" :aria-label="t('common.prevPage')" @click="goPage(page - 1)">
-                <AppIcon name="chevron-left" :size="16" />
-            </button>
-            <span class="text-xs">{{ page }} / {{ totalPages }}</span>
-            <button
+            <UButton
+                color="neutral"
+                variant="outline"
                 type="button"
-                class="app-btn app-btn-outline !px-3"
+                class="px-3"
+                :disabled="page <= 1"
+                :aria-label="t('common.prevPage')"
+                @click="goPage(page - 1)"
+            >
+                <AppIcon name="chevron-left" :size="16" />
+            </UButton>
+            <span class="text-xs">{{ page }} / {{ totalPages }}</span>
+            <UButton
+                color="neutral"
+                variant="outline"
+                type="button"
+                class="px-3"
                 :disabled="page >= totalPages"
                 :aria-label="t('common.nextPage')"
                 @click="goPage(page + 1)"
             >
                 <AppIcon name="chevron-right" :size="16" />
-            </button>
+            </UButton>
         </div>
 
         <!-- 图片预览 -->
-        <Teleport to="body">
-            <div
-                v-if="previewUrl"
-                ref="previewPanel"
-                class="app-modal-backdrop"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="t('attachments.preview')"
-                @click.self="previewUrl = ''"
-            >
+        <UModal
+            :open="!!previewUrl"
+            :title="t('attachments.preview')"
+            :ui="{ content: 'w-auto max-w-fit bg-transparent ring-0 shadow-none' }"
+            @update:open="(value: boolean) => !value && (previewUrl = '')"
+        >
+            <template #body>
                 <div class="max-h-[85vh] max-w-[90vw]">
                     <img :src="previewUrl" :alt="t('attachments.preview')" class="max-h-[85vh] max-w-[90vw] rounded-xl object-contain" />
                 </div>
-                <button type="button" class="app-btn app-btn-soft absolute top-4 right-4" :aria-label="t('common.close')" @click="previewUrl = ''">
-                    <AppIcon name="close" :size="16" />
-                </button>
-            </div>
-        </Teleport>
+            </template>
+        </UModal>
     </div>
 </template>

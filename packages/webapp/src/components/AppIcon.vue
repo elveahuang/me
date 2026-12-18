@@ -29,7 +29,7 @@ const { t } = useI18n();
 <template>
     <svg
         v-if="icon"
-        class="app-icon"
+        class="inline-block shrink-0 fill-current"
         :viewBox="icon.viewBox"
         :width="dimension"
         :height="dimension"
@@ -39,5 +39,10 @@ const { t } = useI18n();
         v-html="icon.body"
     />
     <!-- 图标名写错时给一个可见占位，避免静默渲染成空白（开发期一眼可见） -->
-    <span v-else class="app-icon app-icon-missing" :style="{ width: dimension, height: dimension }" :title="t('common.iconUnregistered', { name })" />
+    <span
+        v-else
+        class="app-border-danger-soft inline-block shrink-0 rounded border border-dashed fill-current"
+        :style="{ width: dimension, height: dimension }"
+        :title="t('common.iconUnregistered', { name })"
+    />
 </template>

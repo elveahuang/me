@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-brand="green">
+<html lang="zh-CN" data-brand="purple">
     <head>
         <meta charset="utf-8" />
         <title>ME 智能体</title>
@@ -20,7 +20,8 @@
                     var raw = localStorage.getItem('ee_theme') || '';
                     var parts = raw.split(':');
                     var mode = parts[0] === 'dark' || parts[0] === 'light' || parts[0] === 'system' ? parts[0] : 'system';
-                    var brand = ['blue', 'green', 'yellow', 'red'].indexOf(parts[1]) >= 0 ? parts[1] : 'green';
+                    var brands = ['gray', 'red', 'yellow', 'green', 'blue', 'purple'];
+                    var brand = brands.indexOf(parts[1]) >= 0 ? parts[1] : 'purple';
                     var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
                     var dark = mode === 'dark' || (mode === 'system' && prefersDark);
                     var el = document.documentElement;

@@ -9,12 +9,15 @@ const orderList = computed(() => orders.value?.orders ?? []);
 </script>
 
 <template>
-    <div class="app-card p-6 sm:p-8">
+    <UCard :ui="{ body: 'p-0' }" class="p-6 sm:p-8">
         <h2 class="text-base font-black">{{ t('nav.orders') }}</h2>
         <p class="app-text-faint mt-0.5 text-xs">{{ t('profile.ordersHint') }}</p>
 
         <div class="mt-4 overflow-x-auto">
-            <table v-if="orderList.length" class="app-table">
+            <table
+                v-if="orderList.length"
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>{{ t('billing.orderNo') }}</th>
@@ -36,13 +39,19 @@ const orderList = computed(() => orders.value?.orders ?? []);
                             <span v-else class="app-text-muted">{{ order.provider }}</span>
                         </td>
                         <td>
-                            <span :class="['app-badge', orderStatusTone(order.status)]">{{ t(orderStatusLabelKey(order.status)) }}</span>
+                            <span
+                                :class="[
+                                    'text-xxs inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold',
+                                    orderStatusTone(order.status),
+                                ]"
+                                >{{ t(orderStatusLabelKey(order.status)) }}</span
+                            >
                         </td>
                         <td class="app-text-faint">{{ formatDate(order.createdAt) }}</td>
                     </tr>
                 </tbody>
             </table>
-            <div v-else class="app-text-faint py-8 text-center text-xs">{{ t('admin.tableEmpty') }}</div>
+            <div v-else class="app-text-faint py-8 text-center text-xs">{{ t('profile.noOrders') }}</div>
         </div>
-    </div>
+    </UCard>
 </template>

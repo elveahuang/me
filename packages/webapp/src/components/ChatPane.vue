@@ -53,7 +53,6 @@ const { t, locale } = useI18n();
 const {
     pendingAttachments,
     attachPickerOpen,
-    attachPickerPanel,
     attachOptions,
     attachLoading,
     attachError,
@@ -66,13 +65,6 @@ const {
     onChatFileChange,
     clearPending,
 } = useChatAttachments();
-useDrawerFocus(
-    () => attachPickerOpen.value,
-    attachPickerPanel,
-    () => {
-        attachPickerOpen.value = false;
-    },
-);
 
 const agent = ref<AgentDetail | null>(props.initialAgent);
 const chat = shallowRef<Chat<UIMessage> | null>(null);
@@ -379,14 +371,6 @@ function fillPrompt(prompt: string) {
 /* ---------------- 智能体切换与导出 ---------------- */
 
 const agentPickerOpen = ref(false);
-const agentPickerPanel = ref<HTMLElement | null>(null);
-useDrawerFocus(
-    () => agentPickerOpen.value,
-    agentPickerPanel,
-    () => {
-        agentPickerOpen.value = false;
-    },
-);
 const agentSearch = ref('');
 
 const filteredAgentOptions = computed(() => {
@@ -458,7 +442,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
 </script>
 
 <template>
-    <section class="app-card relative flex min-w-0 flex-1 flex-col overflow-hidden !rounded-2xl">
+    <section class="app-border-line app-bg-surface relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border shadow-sm">
         <!-- 顶部信息条：智能体（首页可切换）+ 导出 / 新对话 -->
         <div
             class="flex items-center justify-between gap-2 px-4 py-3"
@@ -466,30 +450,37 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         >
             <div class="flex min-w-0 items-center gap-3">
                 <!-- 移动端会话历史入口：侧栏 < md 隐藏，抽屉由父级摆放。
-                     按钮外层包 md:hidden 容器而非在 .app-btn 上加变体：
-                     主题 CSS 未分层，.app-btn 的 display 会压掉 utilities 层的 md:hidden。 -->
+                     按钮外层包 md:hidden 容器而非在 .inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55 上加变体：
+                     主题 CSS 未分层，.inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55 的 display 会压掉 utilities 层的 md:hidden。 -->
                 <div class="md:hidden">
-                    <button
+                    <UButton
+                        color="neutral"
+                        variant="ghost"
+                        square
                         type="button"
-                        class="app-btn app-btn-ghost app-btn-icon"
                         :title="t('chat.recentConversations')"
                         :aria-label="t('chat.recentConversations')"
                         @click="emit('open-history')"
                     >
                         <AppIcon name="menu" :size="18" />
-                    </button>
+                    </UButton>
                 </div>
                 <button
                     v-if="switchable"
                     type="button"
-                    class="app-avatar-icon h-10 w-10 shrink-0 text-xl"
+                    class="app-border-brand-soft app-bg-brand-soft inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-xl"
                     :title="t('chat.switchAgent')"
                     :aria-label="t('chat.switchAgent')"
                     @click="openAgentPicker"
                 >
                     {{ agentEmoji }}
                 </button>
-                <div v-else class="app-avatar-icon h-10 w-10 shrink-0 text-xl">{{ agentEmoji }}</div>
+                <div
+                    v-else
+                    class="app-border-brand-soft app-bg-brand-soft inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-xl"
+                >
+                    {{ agentEmoji }}
+                </div>
 
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
@@ -505,37 +496,68 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                         </button>
                         <h2 v-else class="truncate text-sm font-bold">{{ agentName }}</h2>
 
-                        <span class="app-chip font-mono">{{ agent?.model || 'deepseek-chat' }}</span>
-                        <span v-if="agent?.temperature !== null && agent?.temperature !== undefined" class="app-chip app-chip-brand">
+                        <UBadge color="neutral" variant="soft" size="xs" class="rounded-full font-mono">{{ agent?.model || 'deepseek-chat' }}</UBadge>
+                        <UBadge
+                            color="primary"
+                            variant="soft"
+                            size="xs"
+                            v-if="agent?.temperature !== null && agent?.temperature !== undefined"
+                            class="rounded-full"
+                        >
                             Temp {{ agent.temperature }}
-                        </span>
-                        <span v-if="agent?.tools?.length" class="app-chip"> 🛠️ {{ agent.tools.length }} </span>
-                        <span v-if="agent?.skills?.length" class="app-chip"> 🧩 {{ agent.skills.length }} </span>
-                        <span v-if="agent?.knowledgeBases?.length" class="app-chip" :title="agent.knowledgeBases.map((k) => k.name).join('、')">
+                        </UBadge>
+                        <UBadge color="neutral" variant="soft" size="xs" v-if="agent?.tools?.length" class="rounded-full"> 🛠️ {{ agent.tools.length }} </UBadge>
+                        <UBadge color="neutral" variant="soft" size="xs" v-if="agent?.skills?.length" class="rounded-full">
+                            🧩 {{ agent.skills.length }}
+                        </UBadge>
+                        <UBadge
+                            color="neutral"
+                            variant="soft"
+                            size="xs"
+                            v-if="agent?.knowledgeBases?.length"
+                            class="rounded-full"
+                            :title="agent.knowledgeBases.map((k) => k.name).join('、')"
+                        >
                             📚 {{ agent.knowledgeBases.length }}
-                        </span>
-                        <span v-if="agent?.mcpServers?.length" class="app-chip" :title="agent.mcpServers.map((m) => m.name).join('、')">
+                        </UBadge>
+                        <UBadge
+                            color="neutral"
+                            variant="soft"
+                            size="xs"
+                            v-if="agent?.mcpServers?.length"
+                            class="rounded-full"
+                            :title="agent.mcpServers.map((m) => m.name).join('、')"
+                        >
                             🔌 {{ agent.mcpServers.length }}
-                        </span>
+                        </UBadge>
                     </div>
                     <p class="app-text-faint truncate text-xs">{{ agent?.description || currentSummary?.description || t('chat.welcomeDesc') }}</p>
                 </div>
             </div>
 
             <div class="flex shrink-0 items-center gap-2">
-                <button
+                <UButton
+                    color="neutral"
+                    variant="outline"
                     v-if="chat?.messages?.length"
                     type="button"
-                    class="app-btn app-btn-outline !px-2.5 !py-1.5"
+                    class="px-2.5 py-1.5"
                     :title="t('chat.exportMarkdown')"
                     @click="exportMarkdown"
                 >
                     <span>📥</span>
                     <span class="hidden sm:inline">{{ t('chat.exportMarkdown') }}</span>
-                </button>
-                <button type="button" class="app-btn app-btn-ghost !px-2.5 !py-1.5" :title="t('chat.newChat')" @click="emit('update:conversationId', null)">
+                </UButton>
+                <UButton
+                    color="neutral"
+                    variant="ghost"
+                    type="button"
+                    class="px-2.5 py-1.5"
+                    :title="t('chat.newChat')"
+                    @click="emit('update:conversationId', null)"
+                >
                     ＋
-                </button>
+                </UButton>
             </div>
         </div>
 
@@ -557,7 +579,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                 <div
                     v-if="chat.error"
                     class="rounded-2xl border p-4 text-xs"
-                    :class="isQuotaExceeded ? 'app-border-brand-soft app-bg-brand-soft' : 'app-alert-danger'"
+                    :class="isQuotaExceeded ? 'app-border-brand-soft app-bg-brand-soft' : 'app-bg-danger-soft app-border-danger-soft app-text-danger'"
                 >
                     <template v-if="isQuotaExceeded">
                         <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -568,7 +590,10 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                                     <p class="mt-0.5 text-xs opacity-80">{{ t('billing.subtitle') }}</p>
                                 </div>
                             </div>
-                            <Link to="/pricing" class="app-btn app-btn-primary">
+                            <Link
+                                to="/pricing"
+                                class="app-bg-brand app-text-on-brand inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap shadow-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
+                            >
                                 {{ t('chat.upgradeNow') }}
                             </Link>
                         </div>
@@ -584,16 +609,18 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
 
             <!-- 冷启动空状态：未选智能体时先选人，否则展示欢迎卡片与引导提示词 -->
             <div v-else class="flex h-full flex-col items-center justify-center py-10 text-center">
-                <template v-if="!props.agentId">
-                    <div class="app-avatar-icon h-16 w-16 !rounded-3xl text-3xl">🤖</div>
+                <template v-if="props.agentId">
+                    <div class="app-border-brand-soft app-bg-brand-soft inline-flex h-16 w-16 items-center justify-center rounded-3xl border text-3xl">🤖</div>
                     <h3 class="mt-3 text-base font-bold">{{ t('chat.pickAgentTitle') }}</h3>
                     <p class="app-text-faint mt-1 max-w-sm text-xs">{{ t('chat.pickAgentDesc') }}</p>
-                    <button v-if="switchable" type="button" class="app-btn app-btn-primary mt-5" @click="openAgentPicker">
+                    <UButton color="primary" variant="solid" v-if="switchable" type="button" class="mt-5" @click="openAgentPicker">
                         {{ t('chat.selectAgent') }}
-                    </button>
+                    </UButton>
                 </template>
                 <template v-else>
-                    <div class="app-avatar-icon h-16 w-16 !rounded-3xl text-3xl">{{ agentEmoji }}</div>
+                    <div class="app-border-brand-soft app-bg-brand-soft inline-flex h-16 w-16 items-center justify-center rounded-3xl border text-3xl">
+                        {{ agentEmoji }}
+                    </div>
                     <h3 class="mt-3 text-base font-bold">{{ t('chat.welcomeTitle') }} · {{ agentName }}</h3>
                     <p class="app-text-faint mt-1 max-w-sm text-xs">
                         {{ agent?.description || currentSummary?.description || t('chat.welcomeDesc') }}
@@ -603,7 +630,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                         <div
                             v-for="prompt in starterPrompts"
                             :key="prompt"
-                            class="app-card app-card-hover group flex items-center justify-between px-4 py-3 text-left text-xs transition-all"
+                            class="app-border-line app-bg-surface group flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                         >
                             <button type="button" class="app-text-soft flex-1 text-left" @click="handleSubmit(prompt)">
                                 {{ prompt }}
@@ -636,19 +663,21 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         </div>
 
         <!-- 发送前本地错误（建会话失败）与会话历史加载失败：不渲染就会被误当成空会话 -->
-        <div v-if="submitError || loadError" class="app-alert app-alert-danger">
-            <div class="flex items-center justify-between gap-3">
-                <span>{{ submitError || loadError }}</span>
-                <button
-                    v-if="loadError && !submitError && failedConversationId"
-                    type="button"
-                    class="font-bold underline"
-                    @click="loadConversation(failedConversationId)"
-                >
-                    {{ t('common.retry') }}
-                </button>
-            </div>
-        </div>
+        <UAlert color="error" variant="soft" v-if="submitError || loadError"
+            ><template #description
+                ><div class="flex items-center justify-between gap-3">
+                    <span>{{ submitError || loadError }}</span>
+                    <button
+                        v-if="loadError && !submitError && failedConversationId"
+                        type="button"
+                        class="font-bold underline"
+                        @click="loadConversation(failedConversationId)"
+                    >
+                        {{ t('common.retry') }}
+                    </button>
+                </div></template
+            ></UAlert
+        >
 
         <!-- 输入栏 -->
         <form
@@ -658,32 +687,44 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         >
             <!-- 待发送附件 -->
             <div v-if="pendingAttachments.length" class="mb-2 flex flex-wrap gap-2">
-                <span v-for="a in pendingAttachments" :key="a.id" class="app-chip max-w-[14rem] !py-1">
+                <UBadge color="neutral" variant="soft" size="xs" v-for="a in pendingAttachments" :key="a.id" class="max-w-[14rem] rounded-full py-1">
                     <AppIcon :name="a.isImage ? 'file-image-outline' : 'file-outline'" :size="13" />
                     <span class="truncate">{{ a.filename }}</span>
                     <span class="app-text-faint app-text-xxs">{{ formatBytes(a.size) }}</span>
                     <button type="button" class="app-text-faint app-hover-text-strong -m-1 p-1.5" :title="t('common.delete')" @click="removePending(a.id)">
                         ✕
                     </button>
-                </span>
+                </UBadge>
             </div>
-            <div v-if="attachError" class="app-alert app-alert-danger mb-2 !text-xs">{{ attachError }}</div>
+            <UAlert color="error" variant="soft" v-if="attachError" class="mb-2" :ui="{ description: 'text-xs' }"
+                ><template #description>{{ attachError }}</template></UAlert
+            >
 
             <div class="relative flex items-center gap-2.5">
                 <!-- 附件入口：选择已有附件或直接上传 -->
-                <button
+                <UButton
+                    color="neutral"
+                    variant="ghost"
+                    square
                     type="button"
-                    class="app-btn app-btn-ghost app-btn-icon shrink-0"
+                    class="shrink-0"
                     :title="t('chat.attach')"
                     :disabled="uploadingInChat"
                     @click="openAttachPicker"
                 >
                     <AppIcon name="paperclip" :size="18" />
-                </button>
+                </UButton>
                 <input ref="chatFileInput" type="file" class="hidden" @change="onChatFileChange" />
 
                 <div class="relative flex-1">
-                    <input v-model="input" :placeholder="t('chat.inputPlaceholder')" :aria-label="t('chat.inputPlaceholder')" class="app-input !pr-8" />
+                    <UInput
+                        size="sm"
+                        v-model="input"
+                        :placeholder="t('chat.inputPlaceholder')"
+                        :aria-label="t('chat.inputPlaceholder')"
+                        class="w-full"
+                        :ui="{ base: 'pr-8' }"
+                    />
                     <button
                         v-if="input"
                         type="button"
@@ -694,12 +735,18 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                         ✕
                     </button>
                 </div>
-                <button v-if="chat?.status === 'streaming' || chat?.status === 'submitted'" type="button" class="app-btn app-btn-outline" @click="chat?.stop()">
+                <UButton
+                    color="neutral"
+                    variant="outline"
+                    v-if="chat?.status === 'streaming' || chat?.status === 'submitted'"
+                    type="button"
+                    @click="chat?.stop()"
+                >
                     {{ t('chat.stop') }}
-                </button>
-                <button v-else type="submit" class="app-btn app-btn-primary !px-6" :disabled="submitting">
+                </UButton>
+                <UButton color="primary" variant="solid" v-else type="submit" class="px-6" :disabled="submitting">
                     {{ t('chat.send') }}
-                </button>
+                </UButton>
             </div>
             <div class="app-text-faint mt-1.5 flex items-center justify-between px-1 text-xs select-none">
                 <span>💡 {{ t('chat.shortcutHint') }}</span>
@@ -708,104 +755,83 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
         </form>
 
         <!-- 附件选择弹层：列最近上传的附件，也可直接上传新文件 -->
-        <Teleport to="body">
-            <div
-                v-if="attachPickerOpen"
-                ref="attachPickerPanel"
-                class="app-modal-backdrop"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="t('chat.attach')"
-                @click.self="attachPickerOpen = false"
-            >
-                <div class="app-card w-full max-w-lg p-5">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">{{ t('chat.attach') }}</h3>
-                        <button type="button" class="app-text-faint app-hover-text-strong" :aria-label="t('common.close')" @click="attachPickerOpen = false">
-                            ✕
-                        </button>
-                    </div>
-
-                    <div class="mt-3 flex gap-2">
-                        <button type="button" class="app-btn app-btn-outline !py-1.5" :disabled="uploadingInChat" @click="chatFileInput?.click()">
-                            <AppIcon name="tray-arrow-up" :size="14" />
-                            <span>{{ uploadingInChat ? t('attachments.uploading') : t('chat.uploadAndAttach') }}</span>
-                        </button>
-                        <Link to="/attachments" class="app-btn app-btn-ghost !py-1.5">{{ t('attachments.title') }} →</Link>
-                    </div>
-
-                    <div v-if="attachLoading" class="mt-3 space-y-2">
-                        <div v-for="i in 3" :key="i" class="app-skeleton h-10" />
-                    </div>
-                    <div v-else-if="attachOptions.length" class="mt-3 max-h-72 space-y-2 overflow-y-auto">
-                        <button
-                            v-for="item in attachOptions"
-                            :key="item.id"
-                            type="button"
-                            class="app-card app-card-hover flex w-full items-center gap-3 p-2.5 text-left"
-                            @click="pickAttachment(item)"
-                        >
-                            <span class="app-bg-surface-3 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
-                                <img v-if="item.isImage && item.url" :src="item.url" :alt="item.filename" class="h-full w-full object-cover" />
-                                <AppIcon v-else :name="'file-outline'" :size="16" />
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block truncate text-xs font-bold">{{ item.filename }}</span>
-                                <span class="app-text-faint app-text-xxs">{{ formatBytes(item.size) }}</span>
-                            </span>
-                            <span v-if="pendingAttachments.some((a) => a.id === item.id)" class="app-badge app-badge-success app-text-xxs shrink-0">
-                                {{ t('common.confirm') }}
-                            </span>
-                        </button>
-                    </div>
-                    <p v-else class="app-text-faint mt-3 py-8 text-center text-xs">{{ t('attachments.empty') }}</p>
+        <UModal v-model:open="attachPickerOpen" :title="t('chat.attach')">
+            <template #body>
+                <div class="flex gap-2">
+                    <UButton color="neutral" variant="outline" type="button" :disabled="uploadingInChat" @click="chatFileInput?.click()">
+                        <AppIcon name="tray-arrow-up" :size="14" />
+                        <span>{{ uploadingInChat ? t('attachments.uploading') : t('chat.uploadAndAttach') }}</span>
+                    </UButton>
+                    <Link
+                        to="/attachments"
+                        class="app-text-soft app-hover-bg-surface-3 app-hover-text-strong inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors"
+                        >{{ t('attachments.title') }} →</Link
+                    >
                 </div>
-            </div>
-        </Teleport>
+
+                <div v-if="attachLoading" class="mt-3 space-y-2">
+                    <USkeleton v-for="i in 3" :key="i" class="h-10" />
+                </div>
+                <div v-else-if="attachOptions.length" class="mt-3 max-h-72 space-y-2 overflow-y-auto">
+                    <button
+                        v-for="item in attachOptions"
+                        :key="item.id"
+                        type="button"
+                        class="app-border-line app-bg-surface flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                        @click="pickAttachment(item)"
+                    >
+                        <span class="app-bg-surface-3 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+                            <img v-if="item.isImage && item.url" :src="item.url" :alt="item.filename" class="h-full w-full object-cover" />
+                            <AppIcon v-else :name="'file-outline'" :size="16" />
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-xs font-bold">{{ item.filename }}</span>
+                            <span class="app-text-faint app-text-xxs">{{ formatBytes(item.size) }}</span>
+                        </span>
+                        <UBadge
+                            color="success"
+                            variant="soft"
+                            size="sm"
+                            v-if="pendingAttachments.some((a) => a.id === item.id)"
+                            class="app-text-xxs shrink-0 rounded-full"
+                        >
+                            {{ t('common.confirm') }}
+                        </UBadge>
+                    </button>
+                </div>
+                <p v-else class="app-text-faint mt-3 py-8 text-center text-xs">{{ t('attachments.empty') }}</p>
+            </template>
+        </UModal>
 
         <!-- 智能体选择弹层（首页）：切换即开一段新对话 -->
-        <Teleport to="body">
-            <div
-                v-if="agentPickerOpen"
-                ref="agentPickerPanel"
-                class="app-modal-backdrop"
-                role="dialog"
-                aria-modal="true"
-                :aria-label="t('chat.selectAgent')"
-                @click.self="agentPickerOpen = false"
-            >
-                <div class="app-card w-full max-w-lg p-5">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">{{ t('chat.selectAgent') }}</h3>
-                        <button type="button" class="app-text-faint app-hover-text-strong" :aria-label="t('common.close')" @click="agentPickerOpen = false">
-                            ✕
-                        </button>
-                    </div>
+        <UModal v-model:open="agentPickerOpen" :title="t('chat.selectAgent')">
+            <template #body>
+                <UInput size="sm" v-model="agentSearch" :aria-label="t('chat.searchAgent')" :placeholder="t('chat.searchAgent')" />
 
-                    <input v-model="agentSearch" :aria-label="t('chat.searchAgent')" class="app-input mt-3 !text-xs" :placeholder="t('chat.searchAgent')" />
-
-                    <div v-if="filteredAgentOptions.length" class="mt-3 max-h-80 space-y-2 overflow-y-auto">
-                        <button
-                            v-for="item in filteredAgentOptions"
-                            :key="item.id"
-                            type="button"
-                            class="app-card app-card-hover flex w-full items-center gap-3 p-2.5 text-left"
-                            :class="item.id === agentId ? 'app-card-brand' : ''"
-                            @click="selectAgent(item.id)"
+                <div v-if="filteredAgentOptions.length" class="mt-3 max-h-80 space-y-2 overflow-y-auto">
+                    <button
+                        v-for="item in filteredAgentOptions"
+                        :key="item.id"
+                        type="button"
+                        class="app-border-line app-bg-surface flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                        :class="item.id === agentId ? 'app-ring-brand' : ''"
+                        @click="selectAgent(item.id)"
+                    >
+                        <span
+                            class="app-border-brand-soft app-bg-brand-soft inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-lg"
+                            >{{ item.emoji || item.avatar || '🤖' }}</span
                         >
-                            <span class="app-avatar-icon h-8 w-8 shrink-0 text-lg">{{ item.emoji || item.avatar || '🤖' }}</span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block truncate text-xs font-bold">{{ item.name }}</span>
-                                <span class="app-text-faint app-text-xxs block truncate">{{ item.description || t('common.none') }}</span>
-                            </span>
-                            <span v-if="item.id === agentId" class="app-badge app-badge-success app-text-xxs shrink-0">
-                                {{ t('common.confirm') }}
-                            </span>
-                        </button>
-                    </div>
-                    <p v-else class="app-text-faint mt-3 py-8 text-center text-xs">{{ t('agents.noAgents') }}</p>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-xs font-bold">{{ item.name }}</span>
+                            <span class="app-text-faint app-text-xxs block truncate">{{ item.description || t('common.none') }}</span>
+                        </span>
+                        <UBadge color="success" variant="soft" size="sm" v-if="item.id === agentId" class="app-text-xxs shrink-0 rounded-full">
+                            {{ t('common.confirm') }}
+                        </UBadge>
+                    </button>
                 </div>
-            </div>
-        </Teleport>
+                <p v-else class="app-text-faint mt-3 py-8 text-center text-xs">{{ t('agents.noAgents') }}</p>
+            </template>
+        </UModal>
     </section>
 </template>

@@ -42,7 +42,7 @@ async function submit() {
 
 <template>
     <div class="mx-auto mt-10 w-full max-w-md">
-        <div class="app-card overflow-hidden">
+        <UCard :ui="{ body: 'p-0' }" class="overflow-hidden">
             <div class="app-bg-brand-gradient px-8 py-7 text-center">
                 <div class="app-on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black backdrop-blur-sm">ME</div>
                 <h1 class="mt-3 text-xl font-black">{{ t('nav.register') }}</h1>
@@ -53,46 +53,48 @@ async function submit() {
                 <form class="space-y-4" @submit.prevent="submit">
                     <div>
                         <label for="register-name" class="app-text-soft mb-1.5 block text-xs font-bold">{{ t('auth.nickname') }}</label>
-                        <input
+                        <UInput
+                            size="sm"
                             id="register-name"
                             v-model="name"
                             type="text"
                             required
                             autocomplete="nickname"
-                            class="app-input"
                             :placeholder="t('auth.nicknamePlaceholder')"
                         />
                     </div>
                     <div>
                         <label for="register-email" class="app-text-soft mb-1.5 block text-xs font-bold">{{ t('profile.email') }}</label>
-                        <input id="register-email" v-model="email" type="email" required autocomplete="email" class="app-input" placeholder="you@example.com" />
+                        <UInput size="sm" id="register-email" v-model="email" type="email" required autocomplete="email" placeholder="you@example.com" />
                     </div>
                     <div>
                         <label for="register-password" class="app-text-soft mb-1.5 block text-xs font-bold">{{ t('auth.passwordMin8') }}</label>
-                        <input
+                        <UInput
+                            size="sm"
                             id="register-password"
                             v-model="password"
                             type="password"
                             required
                             minlength="8"
                             autocomplete="new-password"
-                            class="app-input"
                             placeholder="••••••••"
                         />
                     </div>
 
-                    <p v-if="error" class="app-alert app-alert-danger">{{ error }}</p>
+                    <UAlert color="error" variant="soft" v-if="error"
+                        ><template #description>{{ error }}</template></UAlert
+                    >
 
-                    <button type="submit" :disabled="loading" class="app-btn app-btn-primary w-full !py-3">
+                    <UButton color="primary" variant="solid" type="submit" :disabled="loading" class="py-3">
                         {{ loading ? t('common.loading') : t('nav.register') }}
-                    </button>
+                    </UButton>
                 </form>
 
                 <p class="app-text-muted mt-6 text-center text-xs">
                     {{ t('auth.haveAccount') }}
-                    <Link to="/login" class="app-link">{{ t('nav.login') }}</Link>
+                    <Link to="/login" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.login') }}</Link>
                 </p>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

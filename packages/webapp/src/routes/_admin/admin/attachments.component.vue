@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatBytes } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -70,7 +71,7 @@ onBeforeUnmount(() => {
 });
 
 async function removeAttachment(row: AdminAttachmentRow) {
-    if (!confirm(t('storage.attDeleteConfirm', { name: row.filename }))) return;
+    if (!(await confirmDialog(t('storage.attDeleteConfirm', { name: row.filename })))) return;
     error.value = '';
     try {
         const res = await $fetch<{ storageDeleted: boolean; storageError?: string }>(`/api/admin/attachments/${encodeURIComponent(row.id)}`, {
@@ -105,20 +106,23 @@ function goPage(next: number) {
 
 <template>
     <div class="space-y-6">
-        <div class="app-page-header !mb-0">
+        <div class="mb-0 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('storage.attTitle') }}</h1>
-                <p class="app-page-subtitle">{{ t('storage.attSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('storage.attTitle') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('storage.attSubtitle') }}</p>
             </div>
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger">
-            {{ error }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="loadAttachments">{{ t('common.retry') }}</button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="loadAttachments">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
 
-        <div class="app-card p-6">
+        <UCard :ui="{ body: 'p-0' }" class="p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="app-text-muted flex items-center gap-4 text-xs">
                     <span
@@ -128,20 +132,24 @@ function goPage(next: number) {
                         >{{ t('storage.attBytes') }}: <b class="app-text-strong font-medium tabular-nums">{{ formatBytes(attBytes) }}</b></span
                     >
                 </div>
-                <input
+                <UInput
+                    size="sm"
                     v-model="attKeyword"
                     :placeholder="t('attachments.searchPlaceholder')"
                     :aria-label="t('attachments.searchPlaceholder')"
-                    class="app-input !w-56 !py-1.5 !text-xs"
+                    class="w-56"
+                    :ui="{ base: 'text-xs' }"
                 />
             </div>
 
             <div v-if="loading" class="mt-4 space-y-2">
-                <div v-for="i in 3" :key="i" class="app-skeleton h-12 !rounded-xl" />
+                <USkeleton v-for="i in 3" :key="i" class="h-12 rounded-xl" />
             </div>
 
             <div v-else class="mt-4 overflow-x-auto">
-                <table class="app-table">
+                <table
+                    class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+                >
                     <thead>
                         <tr>
                             <th>{{ t('adminForm.colFile') }}</th>
@@ -153,7 +161,7 @@ function goPage(next: number) {
                     </thead>
                     <tbody>
                         <tr v-for="row in att" :key="row.id">
-                            <td class="app-table-cell-wrap">
+                            <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                                 <p class="app-text-strong font-medium" :title="row.filename">{{ row.filename }}</p>
                                 <p class="app-text-faint text-xs">{{ formatBytes(row.size) }} · {{ row.mimeType }}</p>
                             </td>
@@ -172,16 +180,16 @@ function goPage(next: number) {
                                 </button>
                             </td>
                             <td>
-                                <div class="app-table-actions">
-                                    <button class="app-btn app-btn-danger app-btn-sm" @click="removeAttachment(row)">{{ t('common.delete') }}</button>
+                                <div class="flex items-center justify-end gap-1">
+                                    <UButton color="error" variant="soft" size="sm" @click="removeAttachment(row)">{{ t('common.delete') }}</UButton>
                                 </div>
                             </td>
                         </tr>
                         <tr v-if="!att.length">
-                            <td colspan="5" class="!whitespace-normal">
-                                <div class="app-empty">
-                                    <span class="app-empty-icon">📎</span>
-                                    <p class="app-empty-title">{{ t('admin.tableEmpty') }}</p>
+                            <td colspan="5" class="whitespace-normal">
+                                <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                    <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">📎</span>
+                                    <p class="app-text-strong text-sm font-bold">{{ t('admin.tableEmpty') }}</p>
                                 </div>
                             </td>
                         </tr>
@@ -190,12 +198,12 @@ function goPage(next: number) {
             </div>
 
             <div v-if="attTotal > attPageSize" class="mt-3 flex items-center justify-end gap-2 text-xs">
-                <button class="app-btn app-btn-outline app-btn-sm" :disabled="attPage <= 1" @click="goPage(attPage - 1)">{{ t('admin.prevPage') }}</button>
+                <UButton color="neutral" variant="outline" size="sm" :disabled="attPage <= 1" @click="goPage(attPage - 1)">{{ t('admin.prevPage') }}</UButton>
                 <span class="app-text-muted tabular-nums">{{ attPage }} / {{ Math.ceil(attTotal / attPageSize) }}</span>
-                <button class="app-btn app-btn-outline app-btn-sm" :disabled="attPage >= Math.ceil(attTotal / attPageSize)" @click="goPage(attPage + 1)">
+                <UButton color="neutral" variant="outline" size="sm" :disabled="attPage >= Math.ceil(attTotal / attPageSize)" @click="goPage(attPage + 1)">
                     {{ t('admin.nextPage') }}
-                </button>
+                </UButton>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

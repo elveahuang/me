@@ -13,10 +13,10 @@ const presetText = (item: PresetItem) => localePresetText(item, locale.value);
 <template>
     <div class="space-y-3">
         <!-- 深浅色 -->
-        <div class="app-panel flex items-center justify-between p-3.5">
+        <div class="app-border-line app-bg-surface-2 flex items-center justify-between rounded-xl border p-3.5">
             <div>
                 <p class="text-xs font-bold">{{ t('profile.appearanceMode') }}</p>
-                <p class="app-text-faint mt-0.5 text-[11px]">{{ t('profile.appearanceModeHint') }}</p>
+                <p class="app-text-faint mt-0.5 text-xs">{{ t('profile.appearanceModeHint') }}</p>
             </div>
             <div class="flex items-center gap-1">
                 <button
@@ -35,17 +35,17 @@ const presetText = (item: PresetItem) => localePresetText(item, locale.value);
         </div>
 
         <!-- 四色主题 -->
-        <div class="app-panel flex items-center justify-between p-3.5">
+        <div class="app-border-line app-bg-surface-2 flex items-center justify-between rounded-xl border p-3.5">
             <div>
                 <p class="text-xs font-bold">{{ t('profile.brandColor') }}</p>
-                <p class="app-text-faint mt-0.5 text-[11px]">{{ t('profile.brandColorHint') }}</p>
+                <p class="app-text-faint mt-0.5 text-xs">{{ t('profile.brandColorHint') }}</p>
             </div>
             <div class="flex items-center gap-2">
                 <button
                     v-for="preset in BRAND_PRESETS"
                     :key="preset.value"
                     type="button"
-                    class="app-theme-dot"
+                    class="h-[1.15rem] w-[1.15rem] cursor-pointer rounded-full border-2 border-transparent transition-transform hover:scale-110 data-[active=true]:border-[var(--app-text-color)]"
                     :data-active="brand === preset.value"
                     :style="{ backgroundColor: preset.swatch }"
                     :title="presetText(preset)"

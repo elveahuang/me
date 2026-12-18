@@ -7,12 +7,14 @@ import {
     extractApiError,
     isBulletinActive,
     isoToDateInput,
+    presetText,
     type BulletinListResponse,
     type BulletinRecord,
 } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const items = ref<BulletinRecord[]>([]);
 const loading = ref(true); // 首帧即加载态：数据要等挂载后的请求，初值 false 会让「暂无…」空态先闪一帧，SSR 首屏更是直接把空态发给用户
@@ -127,7 +129,7 @@ async function toggleEnabled(row: BulletinRecord) {
 }
 
 async function remove(row: BulletinRecord) {
-    if (!confirm(t('adminForm.bulletinDeleteConfirm', { title: row.title }))) return;
+    if (!(await confirmDialog(t('adminForm.bulletinDeleteConfirm', { title: row.title })))) return;
     try {
         await $fetch(`/api/admin/bulletins/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'));
@@ -138,104 +140,126 @@ async function remove(row: BulletinRecord) {
 }
 
 function positionLabel(value: string) {
-    return BULLETIN_POSITIONS.find((item) => item.value === value)?.label ?? value;
+    const item = BULLETIN_POSITIONS.find((entry) => entry.value === value);
+    return item ? presetText(item, locale.value) : value;
 }
 
 function levelLabel(value: string) {
-    return BULLETIN_LEVELS.find((item) => item.value === value)?.label ?? value;
+    const item = BULLETIN_LEVELS.find((entry) => entry.value === value);
+    return item ? presetText(item, locale.value) : value;
 }
 </script>
 
 <template>
     <div class="space-y-6">
-        <div class="app-page-header !mb-0">
+        <div class="mb-0 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('nav.bulletins') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.bulletinSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('nav.bulletins') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.bulletinSubtitle') }}</p>
             </div>
-            <div class="app-page-actions">
-                <button class="app-btn app-btn-primary" @click="openCreate">{{ t('admin.addRecord') }}</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <UButton color="primary" variant="solid" @click="openCreate">{{ t('admin.addRecord') }}</UButton>
             </div>
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger">{{ error }}</div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description>{{ error }}</template></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
 
         <AdminDrawer :open="editing !== null" :title="editing?.id ? t('common.edit') : t('admin.addRecord')" width-class="sm:max-w-2xl" @close="editing = null">
             <div class="grid gap-3 sm:grid-cols-2">
-                <input
+                <UInput
+                    size="sm"
                     :aria-label="t('adminForm.bulletinTitlePlaceholder')"
                     v-model="form.title"
                     :placeholder="t('adminForm.bulletinTitlePlaceholder')"
-                    class="app-input sm:col-span-2"
+                    class="w-full sm:col-span-2"
                 />
-                <textarea
+                <UTextarea
+                    size="sm"
                     :aria-label="t('adminForm.bulletinContentPlaceholder')"
                     v-model="form.content"
-                    rows="2"
+                    :rows="2"
                     :placeholder="t('adminForm.bulletinContentPlaceholder')"
-                    class="app-input sm:col-span-2"
+                    class="w-full sm:col-span-2"
                 />
                 <!-- 配图：可从附件选择或直接上传，避免手填会过期的预签名地址 -->
                 <div class="sm:col-span-2">
                     <ImagePicker v-model="form.imageUrl" :placeholder="t('adminForm.bulletinImagePlaceholder')" />
                 </div>
-                <input
+                <UInput
+                    size="sm"
                     :aria-label="t('adminForm.bulletinLinkPlaceholder')"
                     v-model="form.linkUrl"
                     :placeholder="t('adminForm.bulletinLinkPlaceholder')"
-                    class="app-input"
                 />
-                <input
+                <UInput
+                    size="sm"
                     :aria-label="t('adminForm.bulletinLinkTextPlaceholder')"
                     v-model="form.linkText"
                     :placeholder="t('adminForm.bulletinLinkTextPlaceholder')"
-                    class="app-input"
                 />
-                <select v-model="form.position" :aria-label="t('adminForm.selectPosition')" class="app-input">
-                    <option v-for="p in BULLETIN_POSITIONS" :key="p.value" :value="p.value">{{ p.label }}</option>
+                <select
+                    v-model="form.position"
+                    :aria-label="t('adminForm.selectPosition')"
+                    class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                >
+                    <option v-for="p in BULLETIN_POSITIONS" :key="p.value" :value="p.value">{{ presetText(p, locale) }}</option>
                 </select>
-                <select v-model="form.level" :aria-label="t('adminForm.selectLevel')" class="app-input">
-                    <option v-for="l in BULLETIN_LEVELS" :key="l.value" :value="l.value">{{ l.label }}</option>
+                <select
+                    v-model="form.level"
+                    :aria-label="t('adminForm.selectLevel')"
+                    class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                >
+                    <option v-for="l in BULLETIN_LEVELS" :key="l.value" :value="l.value">{{ presetText(l, locale) }}</option>
                 </select>
                 <div class="flex items-center gap-2">
                     <span class="app-text-muted shrink-0 text-xs">{{ t('adminForm.bulletinSortLabel') }}</span>
-                    <input v-model.number="form.sortOrder" type="number" :aria-label="t('adminForm.bulletinSortLabel')" class="app-input !w-20" />
+                    <UInput size="sm" v-model.number="form.sortOrder" type="number" :aria-label="t('adminForm.bulletinSortLabel')" class="w-20" />
                 </div>
                 <label class="app-text-soft flex items-center gap-2 text-sm">
-                    <input v-model="form.enabled" type="checkbox" class="app-checkbox" />
+                    <input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                     <span>{{ t('common.enabled') }}</span>
                 </label>
                 <div class="flex items-center gap-2">
                     <span class="app-text-muted shrink-0 text-xs">{{ t('adminForm.bulletinStartLabel') }}</span>
-                    <input v-model="form.startsAt" type="date" :aria-label="t('adminForm.bulletinStartLabel')" class="app-input !w-auto" />
+                    <UInput size="sm" v-model="form.startsAt" type="date" :aria-label="t('adminForm.bulletinStartLabel')" class="w-auto" />
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="app-text-muted shrink-0 text-xs">{{ t('adminForm.bulletinEndLabel') }}</span>
-                    <input v-model="form.endsAt" type="date" :aria-label="t('adminForm.bulletinEndLabel')" class="app-input !w-auto" />
+                    <UInput size="sm" v-model="form.endsAt" type="date" :aria-label="t('adminForm.bulletinEndLabel')" class="w-auto" />
                 </div>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" @click="editing = null">{{ t('common.cancel') }}</button>
-                <button class="app-btn app-btn-primary" :disabled="saving" @click="save">{{ t('common.save') }}</button>
+                <UButton color="neutral" variant="ghost" @click="editing = null">{{ t('common.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" :disabled="saving" @click="save">{{ t('common.save') }}</UButton>
             </template>
         </AdminDrawer>
 
         <div v-if="loading" class="space-y-3">
-            <div v-for="i in 3" :key="i" class="app-skeleton h-20 !rounded-2xl" />
+            <USkeleton v-for="i in 3" :key="i" class="h-20 rounded-2xl" />
         </div>
 
         <div v-else-if="items.length" class="grid gap-3 sm:grid-cols-2">
-            <div v-for="row in items" :key="row.id" class="app-card p-5">
+            <UCard :ui="{ body: 'p-0' }" v-for="row in items" :key="row.id" class="p-5">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="app-text-strong truncate text-sm font-bold">{{ row.title }}</h3>
-                            <span class="app-badge app-badge-info">{{ positionLabel(row.position) }}</span>
-                            <span class="app-badge app-badge-neutral">{{ levelLabel(row.level) }}</span>
-                            <span :class="isBulletinActive(row) ? 'app-badge-success' : 'app-badge-neutral'" class="app-badge">
+                            <UBadge color="info" variant="soft" size="sm" class="rounded-full">{{ positionLabel(row.position) }}</UBadge>
+                            <UBadge color="neutral" variant="soft" size="sm" class="rounded-full">{{ levelLabel(row.level) }}</UBadge>
+                            <UBadge
+                                color="neutral"
+                                variant="soft"
+                                size="sm"
+                                :class="isBulletinActive(row) ? 'app-bg-success-soft app-text-success' : 'app-bg-surface-3 app-text-muted'"
+                                class="rounded-full"
+                            >
                                 {{ isBulletinActive(row) ? t('storage.activeRunning') : t('storage.activePending') }}
-                            </span>
+                            </UBadge>
                         </div>
                         <p class="app-text-muted mt-1.5 line-clamp-2 text-xs">{{ row.content || '—' }}</p>
                         <p class="app-text-faint mt-1.5 text-xs tabular-nums">
@@ -244,29 +268,30 @@ function levelLabel(value: string) {
                     </div>
                     <div class="flex shrink-0 flex-col items-end gap-2">
                         <button
-                            type="button"
                             role="switch"
-                            class="app-switch"
+                            type="button"
+                            :class="row.enabled ? 'app-bg-brand' : 'app-bg-surface-3'"
+                            class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-0 transition-colors"
                             :aria-checked="row.enabled"
                             :aria-label="t('adminForm.enable')"
                             :title="row.enabled ? t('common.enabled') : t('common.disabled')"
                             @click="toggleEnabled(row)"
                         />
                         <div class="flex items-center gap-1">
-                            <button class="app-btn app-btn-ghost app-btn-sm" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                            <button class="app-btn app-btn-danger app-btn-sm" @click="remove(row)">{{ t('common.delete') }}</button>
+                            <UButton color="neutral" variant="ghost" size="sm" @click="openEdit(row)">{{ t('common.edit') }}</UButton>
+                            <UButton color="error" variant="soft" size="sm" @click="remove(row)">{{ t('common.delete') }}</UButton>
                         </div>
                     </div>
                 </div>
-            </div>
+            </UCard>
         </div>
 
-        <div v-else class="app-card p-12">
-            <div class="app-empty">
-                <span class="app-empty-icon">📣</span>
-                <p class="app-empty-title">{{ t('admin.tableEmpty') }}</p>
-                <p class="app-empty-desc">{{ t('admin.addRecord') }}</p>
+        <UCard :ui="{ body: 'p-0' }" v-else class="p-12">
+            <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">📣</span>
+                <p class="app-text-strong text-sm font-bold">{{ t('admin.tableEmpty') }}</p>
+                <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('admin.addRecord') }}</p>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

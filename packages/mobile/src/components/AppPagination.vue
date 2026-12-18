@@ -20,18 +20,28 @@ const { t } = useI18n();
 
 <template>
     <div v-if="props.totalPages > 1" class="flex items-center justify-center gap-3 pt-2 text-xs">
-        <button type="button" class="app-btn app-btn-outline !px-3 !py-1" :disabled="props.page <= 1" :aria-label="t('common.prevPage')" @click="emit('prev')">
-            ‹
-        </button>
-        <span>{{ props.page }} / {{ props.totalPages }}</span>
-        <button
+        <ion-button
+            color="medium"
+            fill="outline"
             type="button"
-            class="app-btn app-btn-outline !px-3 !py-1"
+            class="px-3 py-1"
+            :disabled="props.page <= 1"
+            :aria-label="t('common.prevPage')"
+            @click="emit('prev')"
+        >
+            ‹
+        </ion-button>
+        <span>{{ props.page }} / {{ props.totalPages }}</span>
+        <ion-button
+            color="medium"
+            fill="outline"
+            type="button"
+            class="px-3 py-1"
             :disabled="props.page >= props.totalPages"
             :aria-label="t('common.nextPage')"
             @click="emit('next')"
         >
             ›
-        </button>
+        </ion-button>
     </div>
 </template>

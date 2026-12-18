@@ -1,7 +1,6 @@
 export default {
     common: {
         appName: 'ME Agent',
-        adminBadge: 'Admin',
         passwordMismatch: "Passwords don't match",
         passwordMinLength: 'Password must be at least 8 characters',
         loading: 'Loading…',
@@ -141,6 +140,11 @@ export default {
         exportRoleUser: 'User',
         exportReasoning: 'Reasoning process',
         exportOpen: 'Open',
+        renameConversation: 'Rename conversation',
+        renamePlaceholder: 'Enter a new title (max 100 chars)',
+        switchAgent: 'Switch agent',
+        selectAgent: 'Select agent',
+        searchAgent: 'Search agents…',
     },
     agents: {
         title: 'Agents Square',
@@ -197,6 +201,8 @@ export default {
         hotBadge: 'POPULAR',
         plansEmpty: 'No plans available',
         ordersEmpty: 'No orders yet',
+        allOrders: 'All Orders',
+        ordersSubtitle: 'View membership order history and status',
     },
     profile: {
         memberLevel: 'Membership',
@@ -218,5 +224,6 @@ export default {
         zhCN: '简体中文',
         enUS: 'English',
         logoutConfirm: 'Are you sure you want to sign out?',
+        saved: 'Saved',
     },
 };

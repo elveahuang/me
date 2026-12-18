@@ -48,49 +48,34 @@ async function submit() {
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-title class="!text-sm font-black">{{ t('nav.register') }}</ion-title>
-                <template v-slot:end>
-                    <button
-                        type="button"
-                        class="app-btn app-btn-ghost mr-1 !px-2.5"
-                        :title="t('chat.toggleTheme')"
-                        :aria-label="t('chat.toggleTheme')"
-                        @click="toggleMode"
-                    >
-                        🌓
-                    </button>
-                </template>
+                <ion-title class="text-sm font-black">{{ t('nav.register') }}</ion-title>
+                <ion-button
+                    slot="end"
+                    color="medium"
+                    fill="clear"
+                    type="button"
+                    class="mr-1 px-2.5"
+                    :title="t('chat.toggleTheme')"
+                    :aria-label="t('chat.toggleTheme')"
+                    @click="toggleMode"
+                >
+                    🌓
+                </ion-button>
             </ion-toolbar>
         </ion-header>
 
         <ion-content>
             <div class="flex min-h-full flex-col justify-center p-5">
-                <div class="app-card overflow-hidden">
+                <div class="app-border-line app-bg-surface overflow-hidden rounded-2xl border shadow-sm">
                     <div class="app-bg-brand-gradient px-6 py-6 text-center">
                         <div class="app-on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-black">ME</div>
                         <h1 class="mt-3 text-lg font-black">{{ t('nav.register') }}</h1>
-                        <p class="mt-1 text-[11px] opacity-85">{{ t('auth.registerHint') }}</p>
+                        <p class="mt-1 text-xs opacity-85">{{ t('auth.registerHint') }}</p>
                     </div>
 
                     <form class="space-y-3.5 p-6" @submit.prevent="submit">
-                        <ion-input
-                            v-model="name"
-                            :label="t('auth.name')"
-                            label-placement="floating"
-                            type="text"
-                            required
-                            autocomplete="nickname"
-                            class="app-input"
-                        />
-                        <ion-input
-                            v-model="email"
-                            :label="t('auth.email')"
-                            label-placement="floating"
-                            type="email"
-                            required
-                            autocomplete="email"
-                            class="app-input"
-                        />
+                        <ion-input v-model="name" :label="t('auth.name')" label-placement="floating" type="text" required autocomplete="nickname" />
+                        <ion-input v-model="email" :label="t('auth.email')" label-placement="floating" type="email" required autocomplete="email" />
                         <ion-input
                             v-model="password"
                             :label="t('auth.passwordMin')"
@@ -99,20 +84,24 @@ async function submit() {
                             required
                             :minlength="8"
                             autocomplete="new-password"
-                            class="app-input"
                         />
 
-                        <p v-if="error" class="app-alert app-alert-danger">{{ error }}</p>
+                        <p
+                            v-if="error"
+                            class="app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                        >
+                            {{ error }}
+                        </p>
 
-                        <button type="submit" :disabled="loading" class="app-btn app-btn-primary w-full !py-3">
+                        <ion-button color="primary" fill="solid" type="submit" :disabled="loading" class="py-3">
                             {{ loading ? t('common.loading') : t('nav.register') }}
-                        </button>
+                        </ion-button>
                     </form>
                 </div>
 
                 <p class="app-text-muted mt-5 text-center text-xs">
                     {{ t('auth.hasAccount') }}
-                    <router-link to="/login" class="app-link">{{ t('nav.login') }}</router-link>
+                    <router-link to="/login" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.login') }}</router-link>
                 </p>
             </div>
         </ion-content>

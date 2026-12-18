@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -140,7 +141,7 @@ async function toggle(s: McpItem) {
 }
 
 async function remove(id: string) {
-    if (!confirm(t('adminForm.mcpDeleteConfirm'))) return;
+    if (!(await confirmDialog(t('adminForm.mcpDeleteConfirm')))) return;
     listError.value = '';
     try {
         await $fetch(`/api/admin/mcp-servers/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -153,63 +154,70 @@ async function remove(id: string) {
 
 <template>
     <div>
-        <div v-if="listError" class="app-alert app-alert-danger mb-4">
-            {{ listError }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div class="app-page-header">
+        <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
+            ><template #description
+                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('adminForm.mcpTitle') }}</h1>
-                <p class="app-page-subtitle">{{ t('adminForm.mcpSubtitle') }}</p>
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('adminForm.mcpTitle') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">{{ t('adminForm.mcpSubtitle') }}</p>
             </div>
-            <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">{{ t('adminForm.mcpNew') }}</button>
+            <UButton color="primary" variant="solid" size="sm" @click="openCreate">{{ t('adminForm.mcpNew') }}</UButton>
         </div>
 
         <AdminDrawer :open="editing !== null" :title="editing?.id ? t('common.edit') : t('adminForm.mcpNew')" @close="editing = null">
             <div class="space-y-3">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
-                        :aria-label="t('adminForm.mcpNamePlaceholder')"
-                        v-model="form.name"
-                        :placeholder="t('adminForm.mcpNamePlaceholder')"
-                        class="app-input"
-                    />
-                    <select v-model="form.transport" :aria-label="t('adminForm.mcpTransport')" class="app-input">
+                    <UInput size="sm" :aria-label="t('adminForm.mcpNamePlaceholder')" v-model="form.name" :placeholder="t('adminForm.mcpNamePlaceholder')" />
+                    <select
+                        v-model="form.transport"
+                        :aria-label="t('adminForm.mcpTransport')"
+                        class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                    >
                         <option value="http">Streamable HTTP</option>
                         <option value="sse">SSE</option>
                     </select>
                 </div>
-                <input
+                <UInput
+                    size="sm"
+                    :ui="{ base: 'font-mono text-xs' }"
                     :aria-label="t('adminForm.mcpUrlPlaceholder')"
                     v-model="form.url"
                     :placeholder="t('adminForm.mcpUrlPlaceholder')"
-                    class="app-input !font-mono !text-xs"
+                    class="w-full"
                 />
-                <textarea
+                <UTextarea
+                    size="sm"
+                    :ui="{ base: 'font-mono text-xs' }"
                     :aria-label="t('adminForm.mcpHeadersLabel')"
                     v-model="form.headersText"
-                    rows="2"
-                    class="app-input !font-mono !text-xs"
+                    :rows="2"
+                    class="w-full"
                     :placeholder="t('adminForm.mcpHeadersPlaceholder')"
                 />
                 <label class="app-text-soft flex items-center gap-1.5 text-sm"
-                    ><input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}</label
+                    ><input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
+                    {{ t('adminForm.enable') }}</label
                 >
-                <p v-if="formError" class="app-help-error">{{ formError }}</p>
+                <p v-if="formError" class="app-text-danger">{{ formError }}</p>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</button>
-                <button class="app-btn app-btn-primary app-btn-sm" :disabled="saving" @click="save">
+                <UButton color="neutral" variant="ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" size="sm" :disabled="saving" @click="save">
                     {{ t('adminForm.save') }}
-                </button>
+                </UButton>
             </template>
         </AdminDrawer>
 
         <div v-if="loading" class="space-y-2">
-            <div v-for="i in 3" :key="i" class="app-skeleton h-16 !rounded-xl" />
+            <USkeleton v-for="i in 3" :key="i" class="h-16 rounded-xl" />
         </div>
-        <div v-else class="app-table-wrap">
-            <table class="app-table">
+        <div v-else class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+            <table
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>MCP Server</th>
@@ -221,7 +229,7 @@ async function remove(id: string) {
                 <tbody>
                     <template v-for="s in servers" :key="s.id">
                         <tr>
-                            <td class="app-table-cell-wrap">
+                            <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                                 <p class="app-text-strong font-medium">{{ s.name }}</p>
                                 <p class="app-text-faint font-mono text-xs">{{ s.url }}</p>
                                 <p v-if="toolInfo(s).message" class="mt-1 text-xs" :class="toolInfo(s).ok ? 'app-text-muted' : 'app-text-danger'">
@@ -229,13 +237,14 @@ async function remove(id: string) {
                                 </p>
                             </td>
                             <td>
-                                <span class="app-chip uppercase">{{ s.transport }}</span>
+                                <UBadge color="neutral" variant="soft" size="xs" class="rounded-full uppercase">{{ s.transport }}</UBadge>
                             </td>
                             <td>
                                 <button
-                                    type="button"
                                     role="switch"
-                                    class="app-switch"
+                                    type="button"
+                                    :class="s.enabled ? 'app-bg-brand' : 'app-bg-surface-3'"
+                                    class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-0 transition-colors"
                                     :aria-checked="s.enabled"
                                     :aria-label="t('adminForm.enable')"
                                     :title="s.enabled ? t('common.enabled') : t('common.disabled')"
@@ -243,31 +252,39 @@ async function remove(id: string) {
                                 />
                             </td>
                             <td>
-                                <div class="app-table-actions">
-                                    <button class="app-btn app-btn-ghost app-btn-sm" @click="listTools(s)">
+                                <div class="flex items-center justify-end gap-1">
+                                    <UButton color="neutral" variant="ghost" size="sm" @click="listTools(s)">
                                         {{ t('adminForm.mcpListTools') }}
-                                    </button>
-                                    <button class="app-btn app-btn-soft app-btn-sm" @click="openEdit(s)">{{ t('adminForm.edit') }}</button>
-                                    <button class="app-btn app-btn-danger app-btn-sm" @click="remove(s.id)">{{ t('adminForm.delete') }}</button>
+                                    </UButton>
+                                    <UButton color="primary" variant="soft" size="sm" @click="openEdit(s)">{{ t('adminForm.edit') }}</UButton>
+                                    <UButton color="error" variant="soft" size="sm" @click="remove(s.id)">{{ t('adminForm.delete') }}</UButton>
                                 </div>
                             </td>
                         </tr>
                         <tr v-if="toolInfo(s).tools?.length">
-                            <td colspan="4" class="app-bg-surface-2 !whitespace-normal">
+                            <td colspan="4" class="app-bg-surface-2 whitespace-normal">
                                 <div class="flex flex-wrap gap-2">
-                                    <span v-for="tool in toolInfo(s).tools" :key="tool.name" :title="tool.description" class="app-chip font-mono">
+                                    <UBadge
+                                        color="neutral"
+                                        variant="soft"
+                                        size="xs"
+                                        v-for="tool in toolInfo(s).tools"
+                                        :key="tool.name"
+                                        :title="tool.description"
+                                        class="rounded-full font-mono"
+                                    >
                                         {{ tool.name }}
-                                    </span>
+                                    </UBadge>
                                 </div>
                             </td>
                         </tr>
                     </template>
                     <tr v-if="!servers.length">
-                        <td colspan="4" class="!whitespace-normal">
-                            <div class="app-empty">
-                                <span class="app-empty-icon">🔌</span>
-                                <p class="app-empty-title">{{ t('adminForm.mcpEmpty') }}</p>
-                                <p class="app-empty-desc">{{ t('adminForm.mcpSubtitle') }}</p>
+                        <td colspan="4" class="whitespace-normal">
+                            <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🔌</span>
+                                <p class="app-text-strong text-sm font-bold">{{ t('adminForm.mcpEmpty') }}</p>
+                                <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.mcpSubtitle') }}</p>
                             </div>
                         </td>
                     </tr>

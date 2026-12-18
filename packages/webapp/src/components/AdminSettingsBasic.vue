@@ -92,29 +92,37 @@ async function save() {
     <div class="space-y-4">
         <p class="app-text-faint text-xs">{{ t('settings.basicHint') }}</p>
 
-        <div v-if="error" class="app-alert app-alert-danger">
-            {{ error }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
 
-        <div v-if="loading" class="app-skeleton h-64 !rounded-2xl" />
-        <div v-else-if="loaded" class="app-card space-y-6 p-6">
+        <USkeleton v-if="loading" class="h-64 rounded-2xl" />
+        <UCard :ui="{ body: 'p-0' }" v-else-if="loaded" class="space-y-6 p-6">
             <div class="space-y-1.5">
                 <label for="settings-site-title" class="app-text-strong text-sm font-bold">{{ t('adminForm.basicSiteTitle') }}</label>
-                <input
+                <UInput
+                    size="sm"
                     id="settings-site-title"
                     v-model="form.siteTitle"
                     maxlength="60"
                     :placeholder="t('adminForm.basicSiteTitlePlaceholder')"
-                    class="app-input max-w-md"
+                    class="w-full max-w-md"
                 />
                 <p class="app-text-faint text-xs">{{ t('adminForm.basicSiteTitleHint') }}</p>
             </div>
 
             <div class="space-y-1.5">
                 <label for="settings-default-locale" class="app-text-strong text-sm font-bold">{{ t('adminForm.basicDefaultLocale') }}</label>
-                <select id="settings-default-locale" v-model="form.defaultLocale" class="app-input max-w-md">
+                <select
+                    id="settings-default-locale"
+                    v-model="form.defaultLocale"
+                    class="app-border-line app-bg-surface app-text-strong w-full max-w-md rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                >
                     <option v-for="option in locales" :key="option.key" :value="option.key">{{ option.label }}</option>
                 </select>
                 <p class="app-text-faint text-xs">{{ t('adminForm.basicDefaultLocaleHint') }}</p>
@@ -122,14 +130,19 @@ async function save() {
 
             <div class="space-y-1.5">
                 <p id="settings-theme-mode-label" class="app-text-strong text-sm font-bold">{{ t('adminForm.basicThemeMode') }}</p>
-                <div role="group" aria-labelledby="settings-theme-mode-label" class="app-segmented">
+                <div
+                    role="group"
+                    aria-labelledby="settings-theme-mode-label"
+                    class="app-border-line app-bg-surface-2 inline-flex items-center gap-0.5 rounded-lg border p-0.5"
+                >
                     <button
                         v-for="item in modes"
                         :key="item.key"
                         type="button"
-                        class="app-segmented-item"
+                        class="text-xxs app-text-muted rounded-md px-2.5 py-1 font-bold transition-colors"
                         :aria-pressed="form.themeMode === item.key"
                         @click="form.themeMode = item.key"
+                        :class="form.themeMode === item.key ? 'app-bg-brand-soft app-text-brand-text font-bold' : ''"
                     >
                         <span>{{ t(item.label) }}</span>
                     </button>
@@ -155,10 +168,10 @@ async function save() {
             </div>
 
             <div class="app-border-line flex justify-end border-t pt-4">
-                <button class="app-btn app-btn-primary" type="button" :disabled="saving" @click="save">
+                <UButton color="primary" variant="solid" type="button" :disabled="saving" @click="save">
                     {{ saving ? t('common.loading') : t('common.save') }}
-                </button>
+                </UButton>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

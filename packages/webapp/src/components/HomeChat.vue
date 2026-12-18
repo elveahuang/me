@@ -80,10 +80,14 @@ function retry() {
     <div class="space-y-3">
         <BulletinBanner position="home" />
 
-        <div v-if="agentError" class="app-alert app-alert-danger flex items-center justify-between gap-3">
-            <span>{{ agentError }}</span>
-            <button type="button" class="app-btn app-btn-soft shrink-0 !py-1.5" @click="retry">{{ t('common.retry') }}</button>
-        </div>
+        <UAlert color="error" variant="soft" v-if="agentError"
+            ><template #description
+                ><div class="flex flex-wrap items-center justify-between gap-3">
+                    <span>{{ agentError }}</span>
+                    <UButton color="primary" variant="soft" type="button" class="shrink-0 py-1.5" @click="retry">{{ t('common.retry') }}</UButton>
+                </div></template
+            ></UAlert
+        >
 
         <ConversationWorkspace
             ref="workspace"

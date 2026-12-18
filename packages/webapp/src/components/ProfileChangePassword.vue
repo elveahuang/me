@@ -75,75 +75,48 @@ async function submit() {
 </script>
 
 <template>
-    <button type="button" class="app-btn app-btn-outline" @click="openModal">{{ t('profile.changePassword') }}</button>
+    <UButton color="neutral" variant="outline" type="button" @click="openModal">{{ t('profile.changePassword') }}</UButton>
 
-    <Teleport to="body">
-        <div v-if="open" class="app-modal-backdrop" role="dialog" aria-modal="true" :aria-label="t('profile.changePassword')" @click.self="closeModal">
-            <!-- 用 .app-modal 而不是裸 app-card：移动端媒体查询会把它转成底部抽屉 -->
-            <div class="app-modal">
-                <div class="app-modal-header">
-                    <h3 class="text-sm font-black">{{ t('profile.changePassword') }}</h3>
-                    <button type="button" class="app-text-faint app-hover-text-strong -m-1.5 p-1.5" :aria-label="t('common.close')" @click="closeModal">
-                        ✕
-                    </button>
-                </div>
-
-                <div v-if="done" class="app-modal-body">
-                    <div class="py-4 text-center">
-                        <div class="app-text-brand text-4xl">✓</div>
-                        <p class="mt-2 text-sm font-bold">{{ t('profile.passwordChanged') }}</p>
-                        <button type="button" class="app-btn app-btn-primary mt-5 w-full" @click="closeModal">{{ t('common.close') }}</button>
-                    </div>
-                </div>
-
-                <form v-else class="app-modal-body space-y-3" @submit.prevent="submit">
-                    <div>
-                        <label class="app-label" for="change-password-current">{{ t('profile.currentPassword') }}</label>
-                        <input
-                            id="change-password-current"
-                            v-model="currentPassword"
-                            type="password"
-                            required
-                            autocomplete="current-password"
-                            class="app-input"
-                        />
-                    </div>
-                    <div>
-                        <label class="app-label" for="change-password-new">{{ t('profile.newPassword') }}</label>
-                        <input
-                            id="change-password-new"
-                            v-model="newPassword"
-                            type="password"
-                            required
-                            minlength="8"
-                            autocomplete="new-password"
-                            class="app-input"
-                        />
-                    </div>
-                    <div>
-                        <label class="app-label" for="change-password-confirm">{{ t('profile.confirmNewPassword') }}</label>
-                        <input
-                            id="change-password-confirm"
-                            v-model="confirmPassword"
-                            type="password"
-                            required
-                            minlength="8"
-                            autocomplete="new-password"
-                            class="app-input"
-                        />
-                    </div>
-
-                    <p v-if="error" class="app-help app-help-error">{{ error }}</p>
-                    <p class="app-help">{{ t('profile.revokeOtherHint') }}</p>
-
-                    <div class="flex justify-end gap-2 pt-1">
-                        <button type="button" class="app-btn app-btn-ghost" @click="closeModal">{{ t('common.cancel') }}</button>
-                        <button type="submit" class="app-btn app-btn-primary" :disabled="submitting">
-                            {{ submitting ? t('common.loading') : t('common.save') }}
-                        </button>
-                    </div>
-                </form>
+    <UModal v-model:open="open" :title="t('profile.changePassword')">
+        <template #body>
+            <div v-if="done" class="py-4 text-center">
+                <div class="app-text-brand text-4xl">✓</div>
+                <p class="mt-2 text-sm font-bold">{{ t('profile.passwordChanged') }}</p>
+                <UButton color="primary" variant="solid" type="button" class="mt-5" @click="closeModal">{{ t('common.close') }}</UButton>
             </div>
-        </div>
-    </Teleport>
+
+            <form v-else class="space-y-3" @submit.prevent="submit">
+                <div>
+                    <label class="app-text-soft mb-1 block text-xs font-bold" for="change-password-current">{{ t('profile.currentPassword') }}</label>
+                    <UInput size="sm" id="change-password-current" v-model="currentPassword" type="password" required autocomplete="current-password" />
+                </div>
+                <div>
+                    <label class="app-text-soft mb-1 block text-xs font-bold" for="change-password-new">{{ t('profile.newPassword') }}</label>
+                    <UInput size="sm" id="change-password-new" v-model="newPassword" type="password" required minlength="8" autocomplete="new-password" />
+                </div>
+                <div>
+                    <label class="app-text-soft mb-1 block text-xs font-bold" for="change-password-confirm">{{ t('profile.confirmNewPassword') }}</label>
+                    <UInput
+                        size="sm"
+                        id="change-password-confirm"
+                        v-model="confirmPassword"
+                        type="password"
+                        required
+                        minlength="8"
+                        autocomplete="new-password"
+                    />
+                </div>
+
+                <p v-if="error" class="text-xxs app-text-danger mt-1 leading-normal">{{ error }}</p>
+                <p class="text-xxs app-text-faint mt-1 leading-normal">{{ t('profile.revokeOtherHint') }}</p>
+
+                <div class="flex justify-end gap-2 pt-1">
+                    <UButton color="neutral" variant="ghost" type="button" @click="closeModal">{{ t('common.cancel') }}</UButton>
+                    <UButton color="primary" variant="solid" type="submit" :disabled="submitting">
+                        {{ submitting ? t('common.loading') : t('common.save') }}
+                    </UButton>
+                </div>
+            </form>
+        </template>
+    </UModal>
 </template>

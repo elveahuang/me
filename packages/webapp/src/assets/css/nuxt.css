@@ -3,6 +3,8 @@
  *
  * 写在 body 上而不是 :root，是因为品牌色通过 body.app-theme-* 切换，
  * 定义在 :root 上会在 html 层提前求值，无法跟随 body 上的品牌类变化。
+ * 文字/前景统一使用 *-text 令牌，深浅色下都保持足够对比度；深色下 --ui-text-inverted
+ * 翻转为深色，Nuxt UI solid 组件（bg-primary + text-inverted）自动得到高对比组合。
  */
 
 @import '@nuxt/ui';
@@ -10,10 +12,10 @@
 body {
     --ui-primary: var(--app-primary-color);
     --ui-secondary: var(--app-primary-color-deep);
-    --ui-success: var(--app-success-color);
-    --ui-info: var(--app-info-color);
-    --ui-warning: var(--app-warning-color);
-    --ui-error: var(--app-error-color);
+    --ui-success: var(--app-success-color-text);
+    --ui-info: var(--app-info-color-text);
+    --ui-warning: var(--app-warning-color-text);
+    --ui-error: var(--app-error-color-text);
 
     /* 主色色阶：供 Nuxt UI 组件与模板中的 primary-* 工具类使用 */
     --ui-color-primary-50: color-mix(in srgb, var(--app-primary-color) 6%, var(--app-white));
@@ -21,12 +23,84 @@ body {
     --ui-color-primary-200: color-mix(in srgb, var(--app-primary-color) 24%, var(--app-white));
     --ui-color-primary-300: color-mix(in srgb, var(--app-primary-color) 38%, var(--app-white));
     --ui-color-primary-400: color-mix(in srgb, var(--app-primary-color) 54%, var(--app-white));
-    --ui-color-primary-500: color-mix(in srgb, var(--app-primary-color) 76%, var(--app-white));
-    --ui-color-primary-600: var(--app-primary-color);
-    --ui-color-primary-700: var(--app-primary-color-deep);
-    --ui-color-primary-800: color-mix(in srgb, var(--app-primary-color) 82%, var(--app-black));
-    --ui-color-primary-900: color-mix(in srgb, var(--app-primary-color) 68%, var(--app-black));
-    --ui-color-primary-950: color-mix(in srgb, var(--app-primary-color) 52%, var(--app-black));
+    --ui-color-primary-500: var(--app-primary-color);
+    --ui-color-primary-600: color-mix(in srgb, var(--app-primary-color) 88%, var(--app-black));
+    --ui-color-primary-700: color-mix(in srgb, var(--app-primary-color) 76%, var(--app-black));
+    --ui-color-primary-800: color-mix(in srgb, var(--app-primary-color) 64%, var(--app-black));
+    --ui-color-primary-900: color-mix(in srgb, var(--app-primary-color) 52%, var(--app-black));
+    --ui-color-primary-950: color-mix(in srgb, var(--app-primary-color) 40%, var(--app-black));
+
+    --ui-color-secondary-50: color-mix(in srgb, var(--app-primary-color-deep) 6%, var(--app-white));
+    --ui-color-secondary-100: color-mix(in srgb, var(--app-primary-color-deep) 12%, var(--app-white));
+    --ui-color-secondary-200: color-mix(in srgb, var(--app-primary-color-deep) 24%, var(--app-white));
+    --ui-color-secondary-300: color-mix(in srgb, var(--app-primary-color-deep) 38%, var(--app-white));
+    --ui-color-secondary-400: color-mix(in srgb, var(--app-primary-color-deep) 54%, var(--app-white));
+    --ui-color-secondary-500: var(--app-primary-color-deep);
+    --ui-color-secondary-600: color-mix(in srgb, var(--app-primary-color-deep) 88%, var(--app-black));
+    --ui-color-secondary-700: color-mix(in srgb, var(--app-primary-color-deep) 76%, var(--app-black));
+    --ui-color-secondary-800: color-mix(in srgb, var(--app-primary-color-deep) 64%, var(--app-black));
+    --ui-color-secondary-900: color-mix(in srgb, var(--app-primary-color-deep) 52%, var(--app-black));
+    --ui-color-secondary-950: color-mix(in srgb, var(--app-primary-color-deep) 40%, var(--app-black));
+
+    --ui-color-success-50: color-mix(in srgb, var(--app-success-color-text) 6%, var(--app-white));
+    --ui-color-success-100: color-mix(in srgb, var(--app-success-color-text) 12%, var(--app-white));
+    --ui-color-success-200: color-mix(in srgb, var(--app-success-color-text) 24%, var(--app-white));
+    --ui-color-success-300: color-mix(in srgb, var(--app-success-color-text) 38%, var(--app-white));
+    --ui-color-success-400: color-mix(in srgb, var(--app-success-color-text) 54%, var(--app-white));
+    --ui-color-success-500: var(--app-success-color-text);
+    --ui-color-success-600: color-mix(in srgb, var(--app-success-color-text) 88%, var(--app-black));
+    --ui-color-success-700: color-mix(in srgb, var(--app-success-color-text) 76%, var(--app-black));
+    --ui-color-success-800: color-mix(in srgb, var(--app-success-color-text) 64%, var(--app-black));
+    --ui-color-success-900: color-mix(in srgb, var(--app-success-color-text) 52%, var(--app-black));
+    --ui-color-success-950: color-mix(in srgb, var(--app-success-color-text) 40%, var(--app-black));
+
+    --ui-color-info-50: color-mix(in srgb, var(--app-info-color-text) 6%, var(--app-white));
+    --ui-color-info-100: color-mix(in srgb, var(--app-info-color-text) 12%, var(--app-white));
+    --ui-color-info-200: color-mix(in srgb, var(--app-info-color-text) 24%, var(--app-white));
+    --ui-color-info-300: color-mix(in srgb, var(--app-info-color-text) 38%, var(--app-white));
+    --ui-color-info-400: color-mix(in srgb, var(--app-info-color-text) 54%, var(--app-white));
+    --ui-color-info-500: var(--app-info-color-text);
+    --ui-color-info-600: color-mix(in srgb, var(--app-info-color-text) 88%, var(--app-black));
+    --ui-color-info-700: color-mix(in srgb, var(--app-info-color-text) 76%, var(--app-black));
+    --ui-color-info-800: color-mix(in srgb, var(--app-info-color-text) 64%, var(--app-black));
+    --ui-color-info-900: color-mix(in srgb, var(--app-info-color-text) 52%, var(--app-black));
+    --ui-color-info-950: color-mix(in srgb, var(--app-info-color-text) 40%, var(--app-black));
+
+    --ui-color-warning-50: color-mix(in srgb, var(--app-warning-color-text) 6%, var(--app-white));
+    --ui-color-warning-100: color-mix(in srgb, var(--app-warning-color-text) 12%, var(--app-white));
+    --ui-color-warning-200: color-mix(in srgb, var(--app-warning-color-text) 24%, var(--app-white));
+    --ui-color-warning-300: color-mix(in srgb, var(--app-warning-color-text) 38%, var(--app-white));
+    --ui-color-warning-400: color-mix(in srgb, var(--app-warning-color-text) 54%, var(--app-white));
+    --ui-color-warning-500: var(--app-warning-color-text);
+    --ui-color-warning-600: color-mix(in srgb, var(--app-warning-color-text) 88%, var(--app-black));
+    --ui-color-warning-700: color-mix(in srgb, var(--app-warning-color-text) 76%, var(--app-black));
+    --ui-color-warning-800: color-mix(in srgb, var(--app-warning-color-text) 64%, var(--app-black));
+    --ui-color-warning-900: color-mix(in srgb, var(--app-warning-color-text) 52%, var(--app-black));
+    --ui-color-warning-950: color-mix(in srgb, var(--app-warning-color-text) 40%, var(--app-black));
+
+    --ui-color-error-50: color-mix(in srgb, var(--app-error-color-text) 6%, var(--app-white));
+    --ui-color-error-100: color-mix(in srgb, var(--app-error-color-text) 12%, var(--app-white));
+    --ui-color-error-200: color-mix(in srgb, var(--app-error-color-text) 24%, var(--app-white));
+    --ui-color-error-300: color-mix(in srgb, var(--app-error-color-text) 38%, var(--app-white));
+    --ui-color-error-400: color-mix(in srgb, var(--app-error-color-text) 54%, var(--app-white));
+    --ui-color-error-500: var(--app-error-color-text);
+    --ui-color-error-600: color-mix(in srgb, var(--app-error-color-text) 88%, var(--app-black));
+    --ui-color-error-700: color-mix(in srgb, var(--app-error-color-text) 76%, var(--app-black));
+    --ui-color-error-800: color-mix(in srgb, var(--app-error-color-text) 64%, var(--app-black));
+    --ui-color-error-900: color-mix(in srgb, var(--app-error-color-text) 52%, var(--app-black));
+    --ui-color-error-950: color-mix(in srgb, var(--app-error-color-text) 40%, var(--app-black));
+
+    --ui-color-neutral-50: color-mix(in srgb, var(--app-text-color) 4%, var(--app-surface));
+    --ui-color-neutral-100: color-mix(in srgb, var(--app-text-color) 8%, var(--app-surface));
+    --ui-color-neutral-200: color-mix(in srgb, var(--app-text-color) 15%, var(--app-surface));
+    --ui-color-neutral-300: color-mix(in srgb, var(--app-text-color) 26%, var(--app-surface));
+    --ui-color-neutral-400: color-mix(in srgb, var(--app-text-color) 40%, var(--app-surface));
+    --ui-color-neutral-500: color-mix(in srgb, var(--app-text-color) 55%, var(--app-surface));
+    --ui-color-neutral-600: color-mix(in srgb, var(--app-text-color) 68%, var(--app-surface));
+    --ui-color-neutral-700: color-mix(in srgb, var(--app-text-color) 80%, var(--app-surface));
+    --ui-color-neutral-800: color-mix(in srgb, var(--app-text-color) 90%, var(--app-surface));
+    --ui-color-neutral-900: color-mix(in srgb, var(--app-text-color) 96%, var(--app-surface));
+    --ui-color-neutral-950: var(--app-text-color);
 
     --ui-text-dimmed: var(--app-text-color-placeholder);
     --ui-text-muted: var(--app-text-color-muted);
@@ -45,10 +119,13 @@ body {
     --ui-border-muted: var(--app-border-color-subtle);
     --ui-border-accented: var(--app-border-color-strong);
     --ui-border-inverted: var(--app-border-color-strong);
+
     --ui-radius: var(--app-radius-sm);
 }
 
 html.dark body {
+    /* 深色下原始品牌色作为文字对比不足（2.3~3.4:1），改用提亮后的品牌文字色 */
+    --ui-primary: var(--app-primary-color-text);
     --ui-text-inverted: var(--app-black);
     --ui-bg-inverted: var(--app-white);
 }

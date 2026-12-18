@@ -3,6 +3,7 @@ import { extractApiError, type ConversationSummary } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 import { useLocation } from '@tanstack/vue-router';
 import { Link } from '@tanstack/vue-router';
+const { confirmDialog } = useConfirm();
 
 /**
  * 会话历史侧栏：首页（全部会话）与智能体对话页（该智能体的会话）共用。
@@ -22,7 +23,7 @@ const props = withDefaults(
         showAgentName?: boolean;
         /**
          * 布局形态：sidebar 是桌面侧栏（< md 隐藏，父级需另配移动端抽屉入口）；
-         * drawer 填满父级给的移动端抽屉容器（app-drawer 是 flex column，靠 flex-1 撑满）。
+         * drawer 填满父级给的移动端抽屉容器（fixed top-0 bottom-0 z-61 flex w-[min(19rem,82vw)] flex-col app-bg-surface shadow-xl 是 flex column，靠 flex-1 撑满）。
          */
         variant?: 'sidebar' | 'drawer';
     }>(),
@@ -43,7 +44,9 @@ const location = useLocation();
 
 /** 两种形态的根样式在此收口，避免调用方用外部 class 去跟 hidden/flex/w-64 打 cascade 优先级仗 */
 const rootClass = computed(() =>
-    props.variant === 'drawer' ? 'flex min-h-0 w-full flex-1 flex-col overflow-hidden' : 'app-card hidden w-64 shrink-0 flex-col overflow-hidden md:flex',
+    props.variant === 'drawer'
+        ? 'flex min-h-0 w-full flex-1 flex-col overflow-hidden'
+        : 'rounded-2xl border app-border-line app-bg-surface shadow-sm hidden w-64 shrink-0 flex-col overflow-hidden md:flex',
 );
 
 /** 首页是根路径，去智能体广场不叫「返回」：只有对话页才显示回退箭头 */
@@ -107,7 +110,7 @@ async function saveRename(id: string) {
 }
 
 async function removeConversation(id: string) {
-    if (!confirm(t('chat.deleteConfirm'))) return;
+    if (!(await confirmDialog(t('chat.deleteConfirm')))) return;
     try {
         await $fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
         emit('deleted', id);
@@ -125,32 +128,45 @@ async function removeConversation(id: string) {
             </Link>
         </div>
         <div class="p-3">
-            <button class="app-btn app-btn-primary w-full" @click="emit('create')">+ {{ t('chat.newChat') }}</button>
+            <UButton color="primary" variant="solid" @click="emit('create')">+ {{ t('chat.newChat') }}</UButton>
         </div>
 
-        <p v-if="showAgentName" class="app-sidebar-group-title">{{ t('chat.recentConversations') }}</p>
+        <p v-if="showAgentName" class="text-xxs app-text-faint px-2 pb-1 font-bold tracking-wider uppercase">{{ t('chat.recentConversations') }}</p>
 
         <div class="px-2.5 pb-2">
-            <input v-model="searchQuery" :placeholder="t('chat.searchChat')" :aria-label="t('chat.searchChat')" class="app-input !px-2.5 !py-1 !text-xs" />
+            <UInput
+                size="sm"
+                v-model="searchQuery"
+                :placeholder="t('chat.searchChat')"
+                :aria-label="t('chat.searchChat')"
+                class="w-full"
+                :ui="{ base: 'text-xs' }"
+            />
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger mx-2.5 mb-2 !text-xs">{{ error }}</div>
-        <div v-if="actionError" class="app-alert app-alert-danger mx-2.5 mb-2 !text-xs">{{ actionError }}</div>
+        <UAlert color="error" variant="soft" v-if="error" class="mx-2.5 mb-2" :ui="{ description: 'text-xs' }"
+            ><template #description>{{ error }}</template></UAlert
+        >
+        <UAlert color="error" variant="soft" v-if="actionError" class="mx-2.5 mb-2" :ui="{ description: 'text-xs' }"
+            ><template #description>{{ actionError }}</template></UAlert
+        >
 
         <ul class="flex-1 space-y-1 overflow-y-auto px-2 pb-3">
             <li v-if="loading" class="space-y-1.5">
-                <div v-for="n in 4" :key="n" class="app-skeleton h-9 !rounded-xl" />
+                <USkeleton v-for="n in 4" :key="n" class="h-9 rounded-xl" />
             </li>
 
             <li v-for="c in filteredConversations" :key="c.id" class="group relative flex items-center">
                 <template v-if="editingTitleId === c.id">
-                    <input
+                    <UInput
+                        size="sm"
                         v-model="editTitleInput"
                         :aria-label="t('chat.renameChat')"
-                        class="app-input !px-2.5 !py-1.5 !text-xs"
+                        class="w-full"
                         @keyup.enter="saveRename(c.id)"
                         @blur="saveRename(c.id)"
                         @vue:mounted="focusRenameInput"
+                        :ui="{ base: 'text-xs' }"
                     />
                 </template>
                 <template v-else>

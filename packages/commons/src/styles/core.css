@@ -2,8 +2,55 @@
  * 共享核心样式（唯一共享样式来源）：
  * 1. --app-* 设计令牌：浅/深色 + 品牌色切换
  * 2. 基础元素排版、焦点环、选区、滚动条
- * 3. 所有自定义语义类统一 app- 前缀，不扩展 Tailwind 工具类
+ * 3. 通用 app- 语义类（颜色 / 描边 / 交互态 / 安全区），不封装组件外观
  * ========================================================================== */
+
+/* 把字体、字号与行高接入 Tailwind 工具类，保证 text-xs/text-xxs 等与 --app-* 令牌一致 */
+@theme inline {
+    --font-sans: var(--app-font-sans);
+    --font-mono: var(--app-font-mono);
+    --text-xxs: var(--app-font-size-xxs);
+    --text-xxs--line-height: var(--app-line-height-meta);
+    --text-xs: var(--app-font-size-xs);
+    --text-xs--line-height: var(--app-line-height-meta);
+    --text-sm: var(--app-font-size-sm);
+    --text-sm--line-height: var(--app-line-height-body);
+    --text-base: var(--app-font-size-base);
+    --text-base--line-height: var(--app-line-height-body);
+    --text-lg: var(--app-font-size-lg);
+    --text-lg--line-height: var(--app-line-height-title);
+    --text-xl: var(--app-font-size-xl);
+    --text-xl--line-height: var(--app-line-height-title);
+    --text-2xl: var(--app-font-size-xxl);
+    --text-2xl--line-height: var(--app-line-height-title);
+    --text-3xl: calc(var(--app-font-size-xxl) * 1.25);
+    --text-3xl--line-height: var(--app-line-height-base);
+    --text-4xl: calc(var(--app-font-size-xxl) * 1.5);
+    --text-4xl--line-height: var(--app-line-height-base);
+    --text-5xl: calc(var(--app-font-size-xxl) * 2);
+    --text-5xl--line-height: var(--app-line-height-base);
+    --text-6xl: calc(var(--app-font-size-xxl) * 2.5);
+    --text-6xl--line-height: var(--app-line-height-base);
+    --leading-tight: var(--app-line-height-base);
+    --leading-snug: var(--app-line-height-title);
+    --leading-normal: var(--app-line-height-body);
+    --leading-relaxed: var(--app-line-height-prose);
+    /* Tailwind 圆角档位与共享令牌对齐：md/lg/xl 保持控件 12px，2xl 保持卡片 16px */
+    --radius-xs: var(--app-radius-xs);
+    --radius-sm: var(--app-radius-sm);
+    --radius-md: var(--app-radius-md);
+    --radius-lg: var(--app-radius-md);
+    --radius-xl: var(--app-radius-md);
+    --radius-2xl: var(--app-radius-lg);
+    --radius-3xl: calc(var(--app-radius-lg) * 1.5);
+    --shadow-2xs: var(--app-shadow-sm);
+    --shadow-xs: var(--app-shadow-sm);
+    --shadow-sm: var(--app-shadow-sm);
+    --shadow-md: var(--app-shadow-md);
+    --shadow-lg: var(--app-shadow-md);
+    --shadow-xl: var(--app-shadow-md);
+    --shadow-2xl: var(--app-shadow-md);
+}
 
 :root {
     color: var(--app-text-color);
@@ -24,50 +71,52 @@
     --app-blue-color-rgb: 29, 78, 216;
     --app-purple-color: #6d28d9;
     --app-purple-color-rgb: 109, 40, 217;
+
+    /* 状态色原色（用于填充/描边/柔和底色），文字前景统一使用下方 *-text 令牌 */
     --app-success-color: #10b981;
     --app-warning-color: #f59e0b;
     --app-error-color: #ef4444;
     --app-info-color: #3b82f6;
 
+    /* 状态文字色：浅色模式取深色阶，深色模式取浅色阶，保证正文对比度 */
+    --app-success-color-text: #047857;
+    --app-warning-color-text: #b45309;
+    --app-error-color-text: #b91c1c;
+    --app-info-color-text: #1d4ed8;
+
     --app-primary-color: var(--app-purple-color);
     --app-primary-color-rgb: var(--app-purple-color-rgb);
     --app-primary-color-on: var(--app-white);
 
-    /* 表面阶梯 -- 内容底/卡片 -> 次级外壳，最浅 -> 抬升填充 -> 悬停/强抬升，最深 */
+    /* 表面阶梯：内容底 -> 次级外壳，最浅 -> 抬升填充 -> 悬停/强抬升 */
     --app-surface: #ffffff;
     --app-surface-fill-lighter: #f3efff;
     --app-surface-fill-light: #faf8ff;
     --app-surface-fill: #efe9ff;
 
-    /* 文本：标题 -> 正文 -> 浅一级 -> 次要 -> 占位 */
+    /* 文本：标题 -> 正文 -> 浅一级 -> 次要 -> 占位（浅色下均满足 AA 对比度） */
     --app-text-color: #2c2945;
     --app-text-color-body: #3b3752;
     --app-text-color-soft: #5d5876;
-    --app-text-color-muted: #77738e;
-    --app-text-color-secondary: #8b87a0;
-    --app-text-color-placeholder: #a5a1b5;
+    --app-text-color-muted: #706c87;
+    --app-text-color-secondary: #66627d;
+    --app-text-color-placeholder: #8b87a0;
 
     /* 描边 */
-    --app-border-color-faint: #efedf7;
     --app-border-color-subtle: #e8e4f5;
     --app-border-color-muted: #dedaf0;
     --app-border-color-strong: #d9d4ec;
 
     /* 布局背景色 */
-    --app-bg-color: var(--app-surface);
     --app-page-bg-color: #f4f3fa;
-    --app-content-bg-color: var(--app-surface);
-    --app-body-bg-color: var(--app-page-bg-color);
-    --app-card-bg-color: var(--app-surface-fill-light);
-    --app-highlight-bg-color: var(--app-surface-fill-lighter);
     --app-header-bg-color: var(--app-surface);
-    --app-aside-bg-color: var(--app-surface);
-    --app-border-color: var(--app-border-color-muted);
     --app-overlay-color: color-mix(in oklab, var(--app-black) 45%, transparent);
 
     /* 状态柔和底与阴影阶梯 */
-    --app-warning-color-soft: color-mix(in srgb, var(--app-warning-color) 10%, var(--app-white));
-    --app-error-color-soft: color-mix(in srgb, var(--app-error-color) 10%, var(--app-white));
+    --app-success-color-soft: color-mix(in srgb, var(--app-success-color) 12%, var(--app-white));
+    --app-warning-color-soft: color-mix(in srgb, var(--app-warning-color) 12%, var(--app-white));
+    --app-error-color-soft: color-mix(in srgb, var(--app-error-color) 12%, var(--app-white));
+    --app-info-color-soft: color-mix(in srgb, var(--app-info-color) 12%, var(--app-white));
     --app-shadow-sm: 0 2px 12px rgba(15, 23, 42, 0.035), 0 1px 3px rgba(15, 23, 42, 0.025);
     --app-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
 
@@ -85,16 +134,13 @@
     --app-font-size-lg: 1.125rem;
     --app-font-size-xl: 1.25rem;
     --app-font-size-xxl: 1.5rem;
-    --app-font-size: var(--app-font-size-sm);
 
     /* 行高 */
     --app-line-height-base: 1.25;
-    --app-line-height-display: 1.25;
     --app-line-height-title: 1.5;
     --app-line-height-meta: 1.5;
     --app-line-height-body: 1.5;
     --app-line-height-prose: 1.75;
-    --app-line-height: var(--app-line-height-base);
 
     /* 间隔 */
     --app-space-xxs: 4px;
@@ -102,9 +148,7 @@
     --app-space-sm: 12px;
     --app-space-md: 16px;
     --app-space-lg: 20px;
-    --app-space-xl: 24px;
     --app-space-xxl: 32px;
-    --app-space: var(--app-space-md);
 
     /* 圆角 */
     --app-radius-xs: 4px;
@@ -112,17 +156,6 @@
     --app-radius-md: 12px;
     --app-radius-lg: 16px;
     --app-radius-pill: 999px;
-    --app-radius: var(--app-radius-sm);
-
-    --app-padding: var(--app-space-md);
-    --app-margin: var(--app-space-md);
-    --app-header-height: 48px;
-    --app-footer-height: 48px;
-    --app-aside-width: 200px;
-    --app-aside-collapsed-width: 64px;
-    --app-container-width: 1200px;
-    --app-content-width: 960px;
-    --app-dialog-width: 960px;
 }
 
 /* 浅色主题 - 基准根字号，禁止修改 */
@@ -149,13 +182,19 @@ html.dark {
     --app-text-color-secondary: #b8b2cc;
     --app-text-color-placeholder: #8f88a8;
 
-    --app-border-color-faint: #2b263a;
     --app-border-color-subtle: #332c47;
     --app-border-color-muted: #433a58;
     --app-border-color-strong: #564b70;
 
-    --app-warning-color-soft: color-mix(in srgb, var(--app-warning-color) 12%, var(--app-black));
-    --app-error-color-soft: color-mix(in srgb, var(--app-error-color) 12%, var(--app-black));
+    --app-success-color-text: #34d399;
+    --app-warning-color-text: #fbbf24;
+    --app-error-color-text: #f87171;
+    --app-info-color-text: #60a5fa;
+
+    --app-success-color-soft: color-mix(in srgb, var(--app-success-color) 14%, var(--app-black));
+    --app-warning-color-soft: color-mix(in srgb, var(--app-warning-color) 14%, var(--app-black));
+    --app-error-color-soft: color-mix(in srgb, var(--app-error-color) 14%, var(--app-black));
+    --app-info-color-soft: color-mix(in srgb, var(--app-info-color) 14%, var(--app-black));
     --app-overlay-color: color-mix(in oklab, var(--app-black) 66%, transparent);
     --app-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.22);
     --app-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.32);
@@ -167,54 +206,52 @@ body {
     --app-primary-color-border: color-mix(in srgb, var(--app-primary-color) 22%, var(--app-surface));
     --app-primary-color-text: color-mix(in srgb, var(--app-primary-color) 84%, #000000);
     --app-primary-color-deep: color-mix(in srgb, var(--app-primary-color) 70%, #000000);
-    --app-warning-color-text: color-mix(in srgb, var(--app-warning-color) 62%, #000000);
-    --app-shadow-primary: 0 2px 10px rgba(var(--app-primary-color-rgb), 0.16);
     --app-primary-bg-color: color-mix(in oklch, var(--app-primary-color) 28%, #161a30);
     --app-primary-bg-mid-color: color-mix(in oklch, var(--app-primary-color) 58%, #26294b);
     --app-primary-bg-end-color: color-mix(in oklch, var(--app-primary-color) 72%, #6873b8);
-    --app-primary-ink-color: color-mix(in srgb, var(--app-primary-color) 6%, #ffffff);
-    --app-primary-dim-color: color-mix(in srgb, var(--app-primary-color) 28%, #ffffff);
-    --app-primary-hi-color: color-mix(in srgb, var(--app-primary-color) 10%, #ffffff);
-    --app-primary-border-color: rgba(255, 255, 255, 0.3);
 }
 
 html.dark body {
     --app-primary-color-text: color-mix(in srgb, var(--app-primary-color) 65%, #ffffff);
     --app-primary-color-deep: color-mix(in srgb, var(--app-primary-color) 58%, #ffffff);
-    --app-warning-color-text: color-mix(in srgb, var(--app-warning-color) 88%, #ffffff);
     --app-primary-bg-color: color-mix(in oklch, var(--app-primary-color) 22%, #101322);
     --app-primary-bg-mid-color: color-mix(in oklch, var(--app-primary-color) 48%, #1d2038);
     --app-primary-bg-end-color: color-mix(in oklch, var(--app-primary-color) 66%, #454d82);
-    --app-primary-ink-color: color-mix(in srgb, var(--app-primary-color) 6%, #ffffff);
-    --app-primary-dim-color: color-mix(in srgb, var(--app-primary-color) 26%, #ffffff);
 }
 
-body.app-theme-gray {
+/* 品牌切换：Web 通过 body.app-theme-*，Mobile 通过 html[data-brand]；两种入口共用同一组令牌 */
+body.app-theme-gray,
+html[data-brand='gray'] body {
     --app-primary-color: var(--app-gray-color);
     --app-primary-color-rgb: var(--app-gray-color-rgb);
 }
 
-body.app-theme-red {
+body.app-theme-red,
+html[data-brand='red'] body {
     --app-primary-color: var(--app-red-color);
     --app-primary-color-rgb: var(--app-red-color-rgb);
 }
 
-body.app-theme-yellow {
+body.app-theme-yellow,
+html[data-brand='yellow'] body {
     --app-primary-color: var(--app-yellow-color);
     --app-primary-color-rgb: var(--app-yellow-color-rgb);
 }
 
-body.app-theme-green {
+body.app-theme-green,
+html[data-brand='green'] body {
     --app-primary-color: var(--app-green-color);
     --app-primary-color-rgb: var(--app-green-color-rgb);
 }
 
-body.app-theme-blue {
+body.app-theme-blue,
+html[data-brand='blue'] body {
     --app-primary-color: var(--app-blue-color);
     --app-primary-color-rgb: var(--app-blue-color-rgb);
 }
 
-body.app-theme-purple {
+body.app-theme-purple,
+html[data-brand='purple'] body {
     --app-primary-color: var(--app-purple-color);
     --app-primary-color-rgb: var(--app-purple-color-rgb);
     --app-primary-bg-color: #1e1a5b;
@@ -222,7 +259,8 @@ body.app-theme-purple {
     --app-primary-bg-end-color: #5c3fd4;
 }
 
-html.dark body.app-theme-purple {
+html.dark body.app-theme-purple,
+html.dark[data-brand='purple'] body {
     --app-primary-color: #7c3aed;
     --app-primary-color-rgb: 124, 58, 237;
     --app-primary-color-on: #ffffff;
@@ -263,7 +301,7 @@ html.dark body.app-theme-purple {
     }
 
     :focus-visible {
-        outline: 2px solid var(--app-primary-color);
+        outline: 2px solid var(--app-primary-color-text);
         outline-offset: 2px;
     }
 
@@ -296,47 +334,10 @@ html.dark body.app-theme-purple {
 }
 
 /* --------------------------------------------------------------------------------------------------------------------- */
-/* 语义类（全部 app- 前缀，替代对 Tailwind 工具类的扩展） */
+/* 通用语义类（全部 app- 前缀，供组件与模板组合使用；不在此层封装具体组件外观） */
 /* --------------------------------------------------------------------------------------------------------------------- */
 
 @layer components {
-    /* 基础滚动条样式 */
-    .app-scrollbar {
-        scrollbar-color: rgba(0, 0, 0, 0.35) transparent;
-        scrollbar-width: thin;
-
-        &::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-
-        &::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        &::-webkit-scrollbar-thumb {
-            background-color: rgba(0, 0, 0, 0.35);
-            border-radius: var(--app-radius-pill);
-            transition: background-color 0.2s ease;
-        }
-
-        &::-webkit-scrollbar-thumb:hover {
-            background-color: rgba(0, 0, 0, 0.5);
-        }
-    }
-
-    html.dark .app-scrollbar {
-        scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
-    }
-
-    html.dark .app-scrollbar::-webkit-scrollbar-thumb {
-        background-color: rgba(255, 255, 255, 0.35);
-    }
-
-    html.dark .app-scrollbar::-webkit-scrollbar-thumb:hover {
-        background-color: rgba(255, 255, 255, 0.5);
-    }
-
     /* 强制隐藏滚动条 */
     .app-no-scrollbar {
         -ms-overflow-style: none;
@@ -347,11 +348,7 @@ html.dark body.app-theme-purple {
         }
     }
 
-    /* 背景与前景配对类 */
-    .app-bg-page {
-        background-color: var(--app-page-bg-color);
-    }
-
+    /* 背景 */
     .app-bg-surface {
         background-color: var(--app-surface);
     }
@@ -362,10 +359,6 @@ html.dark body.app-theme-purple {
 
     .app-bg-surface-3 {
         background-color: var(--app-surface-fill);
-    }
-
-    .app-bg-card {
-        background-color: var(--app-card-bg-color);
     }
 
     .app-bg-overlay {
@@ -399,25 +392,41 @@ html.dark body.app-theme-purple {
         );
     }
 
+    .app-bg-success {
+        background-color: var(--app-success-color-text);
+    }
+
     .app-bg-warning {
-        background-color: var(--app-warning-color);
+        background-color: var(--app-warning-color-text);
     }
 
     .app-bg-danger {
-        background-color: var(--app-error-color);
+        background-color: var(--app-error-color-text);
     }
 
-    .app-bg-success {
-        background-color: var(--app-success-color);
+    .app-bg-info {
+        background-color: var(--app-info-color-text);
+    }
+
+    .app-bg-success-soft {
+        background-color: var(--app-success-color-soft);
+    }
+
+    .app-bg-warning-soft {
+        background-color: var(--app-warning-color-soft);
+    }
+
+    .app-bg-danger-soft {
+        background-color: var(--app-error-color-soft);
+    }
+
+    .app-bg-info-soft {
+        background-color: var(--app-info-color-soft);
     }
 
     /* 文字颜色 */
     .app-text-strong {
         color: var(--app-text-color);
-    }
-
-    .app-text-body {
-        color: var(--app-text-color-body);
     }
 
     .app-text-soft {
@@ -432,14 +441,7 @@ html.dark body.app-theme-purple {
         color: var(--app-text-color-secondary);
     }
 
-    .app-text-placeholder {
-        color: var(--app-text-color-placeholder);
-    }
-
-    .app-text-brand {
-        color: var(--app-primary-color);
-    }
-
+    .app-text-brand,
     .app-text-brand-text {
         color: var(--app-primary-color-text);
     }
@@ -448,24 +450,20 @@ html.dark body.app-theme-purple {
         color: var(--app-primary-color-on);
     }
 
-    .app-text-primary {
-        color: var(--app-primary-color);
-    }
-
     .app-text-success {
-        color: var(--app-success-color);
+        color: var(--app-success-color-text);
     }
 
     .app-text-warning {
-        color: var(--app-warning-color);
+        color: var(--app-warning-color-text);
     }
 
     .app-text-danger {
-        color: var(--app-error-color);
+        color: var(--app-error-color-text);
     }
 
     .app-text-info {
-        color: var(--app-info-color);
+        color: var(--app-info-color-text);
     }
 
     .app-text-xxs {
@@ -478,16 +476,32 @@ html.dark body.app-theme-purple {
         border-color: var(--app-border-color-subtle);
     }
 
-    .app-border-line-strong {
-        border-color: var(--app-border-color-strong);
-    }
-
     .app-border-brand {
         border-color: var(--app-primary-color);
     }
 
     .app-border-brand-soft {
         border-color: var(--app-primary-color-border);
+    }
+
+    .app-border-line-strong {
+        border-color: var(--app-border-color-strong);
+    }
+
+    .app-border-success-soft {
+        border-color: color-mix(in srgb, var(--app-success-color-text) 32%, transparent);
+    }
+
+    .app-border-warning-soft {
+        border-color: color-mix(in srgb, var(--app-warning-color-text) 32%, transparent);
+    }
+
+    .app-border-danger-soft {
+        border-color: color-mix(in srgb, var(--app-error-color-text) 32%, transparent);
+    }
+
+    .app-border-info-soft {
+        border-color: color-mix(in srgb, var(--app-info-color-text) 32%, transparent);
     }
 
     .app-divide-line > * + * {
@@ -524,6 +538,18 @@ html.dark body.app-theme-purple {
         background-color: var(--app-primary-color-deep);
     }
 
+    .app-hover-bg-brand:hover {
+        background-color: var(--app-primary-color);
+    }
+
+    .app-hover-bg-danger-soft:hover {
+        background-color: var(--app-error-color-soft);
+    }
+
+    .app-hover-border-line-strong:hover {
+        border-color: var(--app-border-color-strong);
+    }
+
     .app-hover-border-brand:hover {
         border-color: var(--app-primary-color);
     }
@@ -543,18 +569,18 @@ html.dark body.app-theme-purple {
 
     .app-hover-text-brand:hover,
     .group:hover .app-group-hover-brand {
-        color: var(--app-primary-color);
+        color: var(--app-primary-color-text);
     }
 
     .app-hover-text-danger:hover {
-        color: var(--app-error-color);
+        color: var(--app-error-color-text);
     }
 
     .app-active-bg-surface-3:active {
         background-color: var(--app-surface-fill);
     }
 
-    /* 安全区与滚动条 */
+    /* 安全区 */
     .app-safe-top {
         padding-top: env(safe-area-inset-top, 0px);
     }
@@ -563,15 +589,7 @@ html.dark body.app-theme-purple {
         padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    .app-no-scrollbar {
-        -ms-overflow-style: none;
-        scrollbar-width: none;
-
-        &::-webkit-scrollbar {
-            display: none;
-        }
-    }
-
+    /* 悬停显现（触摸设备始终可见） */
     .app-hover-reveal {
         pointer-events: none;
         opacity: 0;
@@ -585,6 +603,15 @@ html.dark body.app-theme-purple {
     .group:focus-within .app-hover-reveal {
         pointer-events: auto;
         opacity: 1;
+    }
+
+    @media (hover: none) {
+        .app-hover-reveal,
+        .group:hover .app-hover-reveal,
+        .group:focus-within .app-hover-reveal {
+            pointer-events: auto;
+            opacity: 1;
+        }
     }
 
     /* 聊天气泡 */

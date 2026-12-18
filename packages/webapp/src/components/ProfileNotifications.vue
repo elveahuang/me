@@ -10,12 +10,14 @@ import {
     presetText,
 } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+import { useNavigate } from '@tanstack/vue-router';
 
 /**
  * 个人中心「消息通知」分区的内容（原独立 /notifications 页面迁入）。
  * 未读数直接读写 shell-unread 共享状态，头部铃铛角标随已读操作实时更新。
  */
 const { t, locale } = useI18n();
+const navigate = useNavigate();
 
 const items = ref<NotificationRecord[]>([]);
 const total = ref(0);
@@ -117,6 +119,21 @@ async function markAllRead() {
 }
 
 const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, locale.value);
+
+/**
+ * 「查看详情」：站内路径在 SPA 内跳转并补记已读；外链才新开窗口，
+ * 与移动端通知页处理一致，避免把站内链接当成普通新标签页打开。
+ */
+function openLink(item: NotificationRecord) {
+    const url = item.linkUrl;
+    if (!url) return;
+    void markRead(item);
+    if (url.startsWith('/')) {
+        void navigate({ href: url });
+        return;
+    }
+    window.open(url, '_blank', 'noopener');
+}
 </script>
 
 <template>
@@ -125,27 +142,35 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
             <div>
                 <h2 class="flex items-center gap-2 text-base font-black">
                     <span>{{ t('notifications.title') }}</span>
-                    <span v-if="unread" class="app-badge app-badge-danger">{{ unread }}</span>
+                    <UBadge color="error" variant="soft" size="sm" v-if="unread" class="rounded-full">{{ unread }}</UBadge>
                 </h2>
                 <p class="app-text-faint mt-0.5 text-xs">{{ t('notifications.subtitle') }}</p>
             </div>
-            <button type="button" class="app-btn app-btn-outline" :disabled="!unread || markingAll" @click="markAllRead">
+            <UButton color="neutral" variant="outline" type="button" :disabled="!unread || markingAll" @click="markAllRead">
                 <AppIcon name="check-all" :size="16" />
                 <span>{{ t('notifications.markAllRead') }}</span>
-            </button>
+            </UButton>
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-3">
-            <span>{{ error }}</span>
-            <button type="button" class="app-btn app-btn-soft app-text-xxs shrink-0 !px-3 !py-1" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div v-if="success" class="app-alert app-alert-success">{{ success }}</div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                ><div class="flex flex-wrap items-center justify-between gap-3">
+                    <span>{{ error }}</span>
+                    <UButton color="primary" variant="soft" type="button" class="app-text-xxs shrink-0 px-3 py-1" @click="load">{{
+                        t('common.retry')
+                    }}</UButton>
+                </div></template
+            ></UAlert
+        >
+        <UAlert color="success" variant="soft" v-if="success"
+            ><template #description>{{ success }}</template></UAlert
+        >
 
         <div class="flex flex-wrap items-center gap-2">
             <button
                 type="button"
-                class="app-chip transition-colors"
-                :class="filter === 'all' ? 'app-chip-brand' : ''"
+                class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold transition-colors"
+                :class="filter === 'all' ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                 :aria-pressed="filter === 'all'"
                 @click="filter = 'all'"
             >
@@ -153,8 +178,8 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
             </button>
             <button
                 type="button"
-                class="app-chip transition-colors"
-                :class="filter === 'unread' ? 'app-chip-brand' : ''"
+                class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold transition-colors"
+                :class="filter === 'unread' ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                 :aria-pressed="filter === 'unread'"
                 @click="filter = 'unread'"
             >
@@ -163,8 +188,8 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
             <span class="app-bg-line mx-1 h-4 w-px" />
             <button
                 type="button"
-                class="app-chip transition-colors"
-                :class="type === 'all' ? 'app-chip-brand' : ''"
+                class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold transition-colors"
+                :class="type === 'all' ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                 :aria-pressed="type === 'all'"
                 @click="type = 'all'"
             >
@@ -174,8 +199,8 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
                 v-for="tp in NOTIFICATION_TYPES"
                 :key="tp.value"
                 type="button"
-                class="app-chip transition-colors"
-                :class="type === tp.value ? 'app-chip-brand' : ''"
+                class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold transition-colors"
+                :class="type === tp.value ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                 :aria-pressed="type === tp.value"
                 @click="type = tp.value"
             >
@@ -184,14 +209,15 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
         </div>
 
         <div v-if="loading" class="space-y-3">
-            <div v-for="i in 5" :key="i" class="app-skeleton h-20" />
+            <USkeleton v-for="i in 5" :key="i" class="h-20" />
         </div>
 
         <div v-else-if="items.length" class="space-y-2">
-            <div
+            <UCard
+                :ui="{ body: 'p-0' }"
                 v-for="item in items"
                 :key="item.id"
-                class="app-card app-card-hover relative p-4 transition-opacity"
+                class="relative p-4 transition-all transition-opacity hover:-translate-y-0.5 hover:shadow-md"
                 :class="item.read ? 'opacity-70' : ''"
                 role="button"
                 tabindex="0"
@@ -209,42 +235,67 @@ const typeLabel = (value: string) => presetLabelOf(NOTIFICATION_TYPES, value, lo
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="text-xs font-bold" :class="item.read ? '' : 'app-text-strong'">{{ item.title }}</p>
-                            <span :class="['app-badge app-text-xxs', badgeTone(item.level)]">{{ typeLabel(item.type) }}</span>
-                            <span v-if="!item.read" class="app-badge app-badge-danger app-text-xxs">{{ t('notifications.unread') }}</span>
+                            <span
+                                :class="[
+                                    'text-xxs app-text-xxs inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold',
+                                    badgeTone(item.level),
+                                ]"
+                                >{{ typeLabel(item.type) }}</span
+                            >
+                            <UBadge color="error" variant="soft" size="sm" v-if="!item.read" class="app-text-xxs rounded-full">{{
+                                t('notifications.unread')
+                            }}</UBadge>
                         </div>
                         <p v-if="item.content" class="app-text-muted mt-1.5 text-xs leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
                         <div class="app-text-xxs mt-2 flex items-center gap-3">
                             <span class="app-text-faint">{{ formatRelativeTime(item.createdAt, locale) }}</span>
-                            <a v-if="item.linkUrl" :href="item.linkUrl" class="app-link" target="_blank" rel="noopener" @click.stop>
+                            <a
+                                v-if="item.linkUrl"
+                                :href="item.linkUrl"
+                                class="app-text-brand cursor-pointer font-semibold hover:underline"
+                                :target="item.linkUrl.startsWith('/') ? undefined : '_blank'"
+                                :rel="item.linkUrl.startsWith('/') ? undefined : 'noopener'"
+                                @click.prevent.stop="openLink(item)"
+                            >
                                 {{ t('common.viewDetail') }}
                             </a>
                         </div>
                     </div>
                 </div>
-            </div>
+            </UCard>
         </div>
 
         <!-- 失败时不渲染空态：「暂无消息」会把接口故障读成「确实没有通知」 -->
-        <div v-else-if="!error" class="app-card flex flex-col items-center gap-2 p-12 text-center">
+        <div v-else-if="!error" class="app-border-line app-bg-surface flex flex-col items-center gap-2 rounded-2xl border p-12 text-center shadow-sm">
             <AppIcon name="bell-outline" :size="34" class="app-text-faint" />
             <p class="text-sm font-bold">{{ t('notifications.empty') }}</p>
             <p class="app-text-faint text-xs">{{ t('notifications.emptyHint') }}</p>
         </div>
 
         <div v-if="totalPages > 1" class="flex items-center justify-center gap-2">
-            <button type="button" class="app-btn app-btn-outline !px-3" :disabled="page <= 1" :aria-label="t('common.prevPage')" @click="goPage(page - 1)">
-                <AppIcon name="chevron-left" :size="16" />
-            </button>
-            <span class="text-xs">{{ page }} / {{ totalPages }}</span>
-            <button
+            <UButton
+                color="neutral"
+                variant="outline"
                 type="button"
-                class="app-btn app-btn-outline !px-3"
+                class="px-3"
+                :disabled="page <= 1"
+                :aria-label="t('common.prevPage')"
+                @click="goPage(page - 1)"
+            >
+                <AppIcon name="chevron-left" :size="16" />
+            </UButton>
+            <span class="text-xs">{{ page }} / {{ totalPages }}</span>
+            <UButton
+                color="neutral"
+                variant="outline"
+                type="button"
+                class="px-3"
                 :disabled="page >= totalPages"
                 :aria-label="t('common.nextPage')"
                 @click="goPage(page + 1)"
             >
                 <AppIcon name="chevron-right" :size="16" />
-            </button>
+            </UButton>
         </div>
     </div>
 </template>

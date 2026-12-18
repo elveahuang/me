@@ -91,20 +91,33 @@ function goPage(next: number) {
             <p class="app-text-faint mt-1 text-xs">{{ t('news.subtitle') }}</p>
         </div>
 
-        <div v-if="error" class="app-alert app-alert-danger flex items-center justify-between gap-3">
-            <span>{{ error }}</span>
-            <button type="button" class="app-btn app-btn-soft app-text-xxs shrink-0 !px-3 !py-1" @click="load">{{ t('common.retry') }}</button>
-        </div>
+        <UAlert color="error" variant="soft" v-if="error"
+            ><template #description
+                ><div class="flex flex-wrap items-center justify-between gap-3">
+                    <span>{{ error }}</span>
+                    <UButton color="primary" variant="soft" type="button" class="app-text-xxs shrink-0 px-3 py-1" @click="load">{{
+                        t('common.retry')
+                    }}</UButton>
+                </div></template
+            ></UAlert
+        >
 
         <div class="flex flex-wrap items-center gap-2">
             <div class="relative flex-1 sm:max-w-xs">
                 <AppIcon name="magnify" :size="15" class="app-text-faint pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" />
-                <input v-model="keyword" class="app-input !pl-8 !text-xs" :placeholder="t('common.search')" :aria-label="t('common.search')" />
+                <UInput
+                    size="sm"
+                    v-model="keyword"
+                    class="w-full"
+                    :placeholder="t('common.search')"
+                    :aria-label="t('common.search')"
+                    :ui="{ base: 'pl-8 text-xs' }"
+                />
             </div>
             <button
                 type="button"
-                class="app-chip transition-colors"
-                :class="category === 'all' ? 'app-chip-brand' : ''"
+                class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold transition-colors"
+                :class="category === 'all' ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                 :aria-pressed="category === 'all'"
                 @click="category = 'all'"
             >
@@ -114,8 +127,8 @@ function goPage(next: number) {
                 v-for="c in categories"
                 :key="c.value"
                 type="button"
-                class="app-chip transition-colors"
-                :class="category === c.value ? 'app-chip-brand' : ''"
+                class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 leading-normal font-semibold transition-colors"
+                :class="category === c.value ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft' : ''"
                 :aria-pressed="category === c.value"
                 @click="category = c.value"
             >
@@ -124,11 +137,16 @@ function goPage(next: number) {
         </div>
 
         <div v-if="loading" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="i in 6" :key="i" class="app-skeleton h-56" />
+            <USkeleton v-for="i in 6" :key="i" class="h-56" />
         </div>
 
         <div v-else-if="items.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Link v-for="item in items" :key="item.id" :to="`/news/${item.id}`" class="app-card app-card-hover group flex flex-col overflow-hidden">
+            <Link
+                v-for="item in items"
+                :key="item.id"
+                :to="`/news/${item.id}`"
+                class="app-border-line app-bg-surface group flex flex-col overflow-hidden rounded-2xl border shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+            >
                 <div class="app-bg-surface-3 relative h-40 overflow-hidden">
                     <img
                         v-if="item.coverImage"
@@ -139,10 +157,10 @@ function goPage(next: number) {
                     <div v-else class="app-text-faint flex h-full items-center justify-center">
                         <AppIcon name="newspaper-variant-outline" :size="38" />
                     </div>
-                    <span v-if="item.pinned" class="app-chip app-chip-brand app-text-xxs absolute top-2 left-2">
+                    <UBadge color="primary" variant="soft" size="xs" v-if="item.pinned" class="app-text-xxs absolute top-2 left-2 rounded-full">
                         <AppIcon name="pin-outline" :size="11" />
                         <span>{{ t('agents.topPin') }}</span>
-                    </span>
+                    </UBadge>
                 </div>
                 <div class="flex flex-1 flex-col p-4">
                     <h2 class="app-group-hover-brand line-clamp-2 text-sm font-black transition-colors">{{ item.title }}</h2>
@@ -159,26 +177,36 @@ function goPage(next: number) {
         </div>
 
         <!-- 失败时不渲染空态：否则「暂无资讯」会把「接口挂了」读成「真的没有内容」 -->
-        <div v-else-if="!error" class="app-card flex flex-col items-center gap-2 p-12 text-center">
+        <div v-else-if="!error" class="app-border-line app-bg-surface flex flex-col items-center gap-2 rounded-2xl border p-12 text-center shadow-sm">
             <AppIcon name="newspaper-variant-outline" :size="34" class="app-text-faint" />
             <p class="text-sm font-bold">{{ t('news.empty') }}</p>
             <p class="app-text-faint text-xs">{{ t('news.emptyHint') }}</p>
         </div>
 
         <div v-if="totalPages > 1" class="flex items-center justify-center gap-2">
-            <button type="button" class="app-btn app-btn-outline !px-3" :disabled="page <= 1" :aria-label="t('common.prevPage')" @click="goPage(page - 1)">
-                <AppIcon name="chevron-left" :size="16" />
-            </button>
-            <span class="text-xs">{{ page }} / {{ totalPages }}</span>
-            <button
+            <UButton
+                color="neutral"
+                variant="outline"
                 type="button"
-                class="app-btn app-btn-outline !px-3"
+                class="px-3"
+                :disabled="page <= 1"
+                :aria-label="t('common.prevPage')"
+                @click="goPage(page - 1)"
+            >
+                <AppIcon name="chevron-left" :size="16" />
+            </UButton>
+            <span class="text-xs">{{ page }} / {{ totalPages }}</span>
+            <UButton
+                color="neutral"
+                variant="outline"
+                type="button"
+                class="px-3"
                 :disabled="page >= totalPages"
                 :aria-label="t('common.nextPage')"
                 @click="goPage(page + 1)"
             >
                 <AppIcon name="chevron-right" :size="16" />
-            </button>
+            </UButton>
         </div>
     </div>
 </template>

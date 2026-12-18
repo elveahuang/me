@@ -49,6 +49,8 @@ export default {
         more: 'More',
         viewDetail: 'View details',
         endsAt: 'Until {date}',
+        notFound: 'Page not found',
+        backHome: 'Back to home',
     },
     home: {
         seoDescription: 'ME Agent Platform: multi-model streaming chat, knowledge-base Q&A and tool-augmented agents, with tiered plans across web and mobile.',
@@ -196,6 +198,11 @@ export default {
         startChat: 'Start chatting',
         createAgent: 'New Agent',
         resetFilter: 'Reset Filter',
+        categoryAll: 'All',
+        categoryFavorites: 'Favorites',
+        categoryWriting: 'Writing',
+        categoryCoding: 'Coding',
+        categoryProductivity: 'Productivity',
     },
     // Shared labels for admin forms and tables
     adminForm: {
@@ -574,6 +581,7 @@ export default {
         tabOverview: 'Overview',
         tabPreferences: 'Preferences',
         tabOrders: 'Order History',
+        noOrders: 'No orders yet',
     },
     attachments: {
         title: 'Attachments',

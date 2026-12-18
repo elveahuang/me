@@ -104,10 +104,18 @@ function onConversationDeleted(id: string) {
 
 <template>
     <div class="space-y-3">
-        <div v-if="agentError" class="app-alert app-alert-danger flex items-center justify-between gap-3">
-            <span>{{ t('agents.notFound') }}</span>
-            <Link to="/chat" class="app-btn app-btn-soft shrink-0 !py-1.5">{{ t('nav.agents') }} →</Link>
-        </div>
+        <UAlert color="error" variant="soft" v-if="agentError"
+            ><template #description
+                ><div class="flex flex-wrap items-center justify-between gap-3">
+                    <span>{{ t('agents.notFound') }}</span>
+                    <Link
+                        to="/chat"
+                        class="app-bg-brand-soft app-text-brand-text app-border-brand-soft inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                        >{{ t('nav.agents') }} →</Link
+                    >
+                </div></template
+            ></UAlert
+        >
 
         <ConversationWorkspace
             ref="workspace"

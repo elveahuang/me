@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -161,7 +162,7 @@ async function toggle(tool: ToolItem) {
 }
 
 async function remove(id: string) {
-    if (!confirm(t('adminForm.toolDeleteConfirm'))) return;
+    if (!(await confirmDialog(t('adminForm.toolDeleteConfirm')))) return;
     listError.value = '';
     try {
         await $fetch(`/api/admin/tools/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -174,20 +175,21 @@ async function remove(id: string) {
 
 <template>
     <div>
-        <div v-if="listError" class="app-alert app-alert-danger mb-4">
-            {{ listError }}
-            <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button>
-        </div>
-        <div class="app-page-header">
+        <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
+            ><template #description
+                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+            ></UAlert
+        >
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="app-page-title app-text-strong">{{ t('adminForm.toolTitle') }}</h1>
-                <p class="app-page-subtitle">
+                <h1 class="app-text-strong text-xl font-extrabold tracking-tight">{{ t('adminForm.toolTitle') }}</h1>
+                <p class="app-text-faint mt-0.5 text-xs leading-normal">
                     {{ t('adminForm.toolSubtitle') }}
                 </p>
             </div>
-            <button class="app-btn app-btn-primary app-btn-sm" @click="openCreate">
+            <UButton color="primary" variant="solid" size="sm" @click="openCreate">
                 {{ t('adminForm.toolNew') }}
-            </button>
+            </UButton>
         </div>
 
         <AdminDrawer
@@ -198,81 +200,94 @@ async function remove(id: string) {
         >
             <div class="space-y-3">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
-                        :aria-label="t('adminForm.toolNamePlaceholder')"
-                        v-model="form.name"
-                        :placeholder="t('adminForm.toolNamePlaceholder')"
-                        class="app-input"
-                    />
-                    <select v-model="form.type" :aria-label="t('adminForm.colType')" class="app-input">
+                    <UInput size="sm" :aria-label="t('adminForm.toolNamePlaceholder')" v-model="form.name" :placeholder="t('adminForm.toolNamePlaceholder')" />
+                    <select
+                        v-model="form.type"
+                        :aria-label="t('adminForm.colType')"
+                        class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                    >
                         <option value="builtin_time">{{ t('adminForm.toolTypeBuiltin') }}</option>
                         <option value="http">{{ t('adminForm.toolTypeHttp') }}</option>
                     </select>
                 </div>
-                <input
+                <UInput
+                    size="sm"
                     :aria-label="t('adminForm.toolDescPlaceholder')"
                     v-model="form.description"
                     :placeholder="t('adminForm.toolDescPlaceholder')"
-                    class="app-input"
                 />
 
                 <template v-if="form.type === 'http'">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-[6rem_1fr]">
-                        <select v-model="form.method" :aria-label="t('adminForm.selectMethod')" class="app-input">
+                        <select
+                            v-model="form.method"
+                            :aria-label="t('adminForm.selectMethod')"
+                            class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
+                        >
                             <option>GET</option>
                             <option>POST</option>
                             <option>PUT</option>
                             <option>DELETE</option>
                         </select>
-                        <input
+                        <UInput
+                            size="sm"
+                            :ui="{ base: 'font-mono text-xs' }"
                             :aria-label="t('adminForm.toolUrlPlaceholder')"
                             v-model="form.url"
                             :placeholder="t('adminForm.toolUrlPlaceholder')"
-                            class="app-input !font-mono !text-xs"
+                            class="w-full"
                         />
                     </div>
-                    <textarea
+                    <UTextarea
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('adminForm.toolParamsLabel')"
                         v-model="form.parametersText"
-                        rows="4"
-                        class="app-input !font-mono !text-xs"
+                        :rows="4"
+                        class="w-full"
                         :placeholder="`${t('adminForm.toolParamsLabel')}${PARAMS_SAMPLE}`"
                     />
-                    <textarea
+                    <UTextarea
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('adminForm.toolHeadersLabel')"
                         v-model="form.headersText"
-                        rows="2"
-                        class="app-input !font-mono !text-xs"
+                        :rows="2"
+                        class="w-full"
                         :placeholder="`${t('adminForm.toolHeadersLabel')}${HEADERS_SAMPLE}`"
                     />
-                    <textarea
+                    <UTextarea
+                        size="sm"
+                        :ui="{ base: 'font-mono text-xs' }"
                         :aria-label="t('adminForm.toolBodyPlaceholder')"
                         v-if="form.method !== 'GET'"
                         v-model="form.bodyTemplate"
-                        rows="2"
-                        class="app-input !font-mono !text-xs"
+                        :rows="2"
+                        class="w-full"
                         :placeholder="t('adminForm.toolBodyPlaceholder')"
                     />
                 </template>
 
                 <label class="app-text-soft flex items-center gap-1.5 text-sm">
-                    <input v-model="form.enabled" type="checkbox" class="app-checkbox" /> {{ t('adminForm.enable') }}
+                    <input v-model="form.enabled" type="checkbox" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" /> {{ t('adminForm.enable') }}
                 </label>
-                <p v-if="formError" class="app-help-error">{{ formError }}</p>
+                <p v-if="formError" class="app-text-danger">{{ formError }}</p>
             </div>
             <template #footer>
-                <button class="app-btn app-btn-ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</button>
-                <button class="app-btn app-btn-primary app-btn-sm" :disabled="saving" @click="save">
+                <UButton color="neutral" variant="ghost" :disabled="saving" @click="editing = null">{{ t('adminForm.cancel') }}</UButton>
+                <UButton color="primary" variant="solid" size="sm" :disabled="saving" @click="save">
                     {{ t('adminForm.save') }}
-                </button>
+                </UButton>
             </template>
         </AdminDrawer>
 
         <div v-if="loading" class="space-y-2">
-            <div v-for="i in 3" :key="i" class="app-skeleton h-16 !rounded-xl" />
+            <USkeleton v-for="i in 3" :key="i" class="h-16 rounded-xl" />
         </div>
-        <div v-else class="app-table-wrap">
-            <table class="app-table">
+        <div v-else class="app-border-line app-bg-surface w-full overflow-x-auto rounded-xl border">
+            <table
+                class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+            >
                 <thead>
                     <tr>
                         <th>Tool</th>
@@ -284,20 +299,27 @@ async function remove(id: string) {
                 <tbody>
                     <!-- 循环变量命名为 tool 而非 t：避免遮蔽 i18n 的 t() 函数 -->
                     <tr v-for="tool in tools" :key="tool.id">
-                        <td class="app-table-cell-wrap">
+                        <td class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap">
                             <p class="app-text-strong font-medium">{{ tool.name }}</p>
                             <p class="app-text-faint text-xs">{{ tool.description }}</p>
                         </td>
                         <td>
-                            <span :class="tool.type === 'http' ? 'app-badge-info' : 'app-badge-neutral'" class="app-badge">
+                            <UBadge
+                                color="neutral"
+                                variant="soft"
+                                size="sm"
+                                :class="tool.type === 'http' ? 'app-bg-info-soft app-text-info' : 'app-bg-surface-3 app-text-muted'"
+                                class="rounded-full"
+                            >
                                 {{ tool.type === 'http' ? 'HTTP' : t('adminForm.builtinTag') }}
-                            </span>
+                            </UBadge>
                         </td>
                         <td>
                             <button
-                                type="button"
                                 role="switch"
-                                class="app-switch"
+                                type="button"
+                                :class="tool.enabled ? 'app-bg-brand' : 'app-bg-surface-3'"
+                                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-0 transition-colors"
                                 :aria-checked="tool.enabled"
                                 :aria-label="t('adminForm.enable')"
                                 :title="tool.enabled ? t('common.enabled') : t('common.disabled')"
@@ -305,18 +327,18 @@ async function remove(id: string) {
                             />
                         </td>
                         <td>
-                            <div class="app-table-actions">
-                                <button class="app-btn app-btn-soft app-btn-sm" @click="openEdit(tool)">{{ t('adminForm.edit') }}</button>
-                                <button class="app-btn app-btn-danger app-btn-sm" @click="remove(tool.id)">{{ t('adminForm.delete') }}</button>
+                            <div class="flex items-center justify-end gap-1">
+                                <UButton color="primary" variant="soft" size="sm" @click="openEdit(tool)">{{ t('adminForm.edit') }}</UButton>
+                                <UButton color="error" variant="soft" size="sm" @click="remove(tool.id)">{{ t('adminForm.delete') }}</UButton>
                             </div>
                         </td>
                     </tr>
                     <tr v-if="!tools.length">
-                        <td colspan="4" class="!whitespace-normal">
-                            <div class="app-empty">
-                                <span class="app-empty-icon">🛠️</span>
-                                <p class="app-empty-title">{{ t('adminForm.toolEmpty') }}</p>
-                                <p class="app-empty-desc">{{ t('adminForm.toolSubtitle') }}</p>
+                        <td colspan="4" class="whitespace-normal">
+                            <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                                <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🛠️</span>
+                                <p class="app-text-strong text-sm font-bold">{{ t('adminForm.toolEmpty') }}</p>
+                                <p class="app-text-faint max-w-xs text-xs leading-normal">{{ t('adminForm.toolSubtitle') }}</p>
                             </div>
                         </td>
                     </tr>

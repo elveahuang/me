@@ -9,6 +9,7 @@ import {
     formatDateTime,
     isQuotaError,
     type AgentDetail,
+    type AgentSummary,
     type AttachmentRecord,
     type AttachmentsResponse,
     type ChatMessage,
@@ -16,7 +17,7 @@ import {
 } from '@commons/contract';
 import { formatConversationMarkdown, type ExportMessage } from '@commons/markdown-export';
 import { DefaultChatTransport, type UIMessage } from 'ai';
-import { IonBackButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/vue';
+import { IonBackButton, IonButtons, IonContent, IonHeader, IonModal, IonSearchbar, IonTitle, IonToolbar } from '@ionic/vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -30,7 +31,7 @@ import PageShell from './PageShell.vue';
 
 const { t, locale } = useI18n();
 const { toggleMode } = useTheme();
-const { confirmDialog, toast } = useDialog();
+const { confirmDialog, promptDialog, toast } = useDialog();
 const route = useRoute();
 const router = useRouter();
 // /chat/A → /chat/B 的 SPA 跳转复用本组件（setup 不重跑），agentId 必须是响应式的
@@ -44,6 +45,45 @@ const conversations = ref<ConversationSummary[]>([]);
 const convModalOpen = ref(false);
 const sending = ref(false);
 const loadError = ref('');
+
+/** 可切换智能体列表：切换走路由参数变化由 watch(route.params.agentId) 触发 initForAgent() */
+const agents = ref<AgentSummary[]>([]);
+const agentModalOpen = ref(false);
+const agentSearch = ref('');
+const agentsLoading = ref(false);
+const agentsError = ref('');
+const switchable = computed(() => agents.value.length > 1);
+const filteredAgents = computed(() => {
+    const q = agentSearch.value.trim().toLowerCase();
+    if (!q) return agents.value;
+    return agents.value.filter((item) => item.name.toLowerCase().includes(q) || item.description?.toLowerCase().includes(q));
+});
+
+async function loadAgentOptions() {
+    agentsLoading.value = true;
+    agentsError.value = '';
+    try {
+        agents.value = await api<AgentSummary[]>('/api/agents');
+    } catch (e) {
+        agents.value = [];
+        agentsError.value = extractApiError(e, t('common.error'));
+    } finally {
+        agentsLoading.value = false;
+    }
+}
+
+function openAgentPicker() {
+    agentModalOpen.value = true;
+    agentSearch.value = '';
+    if (!agents.value.length && !agentsLoading.value) void loadAgentOptions();
+}
+
+function selectAgent(id: string) {
+    agentModalOpen.value = false;
+    agentSearch.value = '';
+    if (id === agentId.value) return;
+    void router.replace({ name: 'Chat', params: { agentId: id } });
+}
 
 /** 待发送附件：发送一经提交就和输入框一起清空（用户消息已乐观追加进会话，保留反而会让重发变成重复投递）；提交前的解析/上传失败则保留，避免用户重选 */
 const pendingAttachments = ref<AttachmentRecord[]>([]);
@@ -304,6 +344,25 @@ async function deleteConv(id: string, event: Event) {
     }
 }
 
+async function renameConv(conv: ConversationSummary, event: Event) {
+    event.stopPropagation();
+    const title = await promptDialog(t('chat.renameConversation'), conv.title ?? '', t('chat.renamePlaceholder'));
+    if (!title || title === conv.title) return;
+    try {
+        const updated = await api<{ title?: string }>(`/api/conversations/${encodeURIComponent(conv.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ title }),
+        });
+        const nextTitle = typeof updated?.title === 'string' && updated.title ? updated.title : title;
+        conversations.value = conversations.value.map((item) =>
+            item.id === conv.id ? { ...item, title: nextTitle, updatedAt: new Date().toISOString() } : item,
+        );
+        toast(t('profile.saved'));
+    } catch (e) {
+        toast(extractApiError(e, t('common.error')));
+    }
+}
+
 /** IonContent 实例（scrollToBottom 方法由 Ionic 组件提供） */
 interface IonContentHandle {
     $el?: { scrollToBottom?: (duration?: number) => void };
@@ -399,7 +458,10 @@ async function initForAgent() {
     }
 }
 
-onMounted(() => void initForAgent());
+onMounted(() => {
+    void initForAgent();
+    void loadAgentOptions();
+});
 
 // /chat/A → /chat/B 的 SPA 跳转复用本组件（router-outlet 无 :key，setup 不会重跑）：参数变化时整体重载
 watch(
@@ -619,40 +681,59 @@ async function copyConversationMarkdown() {
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <template v-slot:start>
-                    <ion-buttons>
-                        <ion-back-button default-href="/tabs/home" text="" />
-                    </ion-buttons>
-                </template>
-                <ion-title class="!text-sm font-black">
-                    <span class="mr-1">{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</span>
-                    {{ agentInfo?.name || t('nav.chat') }}
+                <ion-buttons slot="start">
+                    <ion-back-button default-href="/tabs/home" text="" />
+                </ion-buttons>
+                <ion-title class="text-sm font-black">
+                    <button
+                        v-if="switchable"
+                        type="button"
+                        class="inline-flex max-w-full items-center gap-1 align-middle"
+                        :title="t('chat.switchAgent')"
+                        :aria-label="t('chat.switchAgent')"
+                        @click="openAgentPicker"
+                    >
+                        <span>{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</span>
+                        <span class="truncate">{{ agentInfo?.name || t('nav.chat') }}</span>
+                        <span class="app-text-faint text-xs">▾</span>
+                    </button>
+                    <template v-else>
+                        <span class="mr-1">{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</span>
+                        {{ agentInfo?.name || t('nav.chat') }}
+                    </template>
                 </ion-title>
                 <div v-if="agentInfo" class="flex flex-wrap items-center gap-1 px-3 pb-1">
-                    <span class="app-chip !text-[9px]">🧩 {{ agentInfo.skills?.length ?? 0 }}</span>
-                    <span class="app-chip !text-[9px]">🛠️ {{ agentInfo.tools?.length ?? 0 }}</span>
-                    <span v-if="agentInfo.knowledgeBases?.length" class="app-chip !text-[9px]">📚 {{ agentInfo.knowledgeBases.length }}</span>
-                    <span v-if="agentInfo.mcpServers?.length" class="app-chip !text-[9px]">🔌 {{ agentInfo.mcpServers.length }}</span>
+                    <ion-chip class="text-xxs">🧩 {{ agentInfo.skills?.length ?? 0 }}</ion-chip>
+                    <ion-chip class="text-xxs">🛠️ {{ agentInfo.tools?.length ?? 0 }}</ion-chip>
+                    <ion-chip v-if="agentInfo.knowledgeBases?.length" class="text-xxs">📚 {{ agentInfo.knowledgeBases.length }}</ion-chip>
+                    <ion-chip v-if="agentInfo.mcpServers?.length" class="text-xxs">🔌 {{ agentInfo.mcpServers.length }}</ion-chip>
                 </div>
-                <template v-slot:end>
-                    <ion-buttons>
-                        <button
-                            type="button"
-                            class="app-btn app-btn-ghost !px-2"
-                            :title="t('chat.toggleTheme')"
-                            :aria-label="t('chat.toggleTheme')"
-                            @click="toggleMode"
-                        >
-                            🌓
-                        </button>
-                        <button type="button" class="app-btn app-btn-ghost !px-2" :title="t('chat.exportMarkdown')" @click="copyConversationMarkdown">
-                            📋
-                        </button>
-                        <button type="button" class="app-btn app-btn-soft mr-1 !px-2.5" :aria-label="t('nav.conversations')" @click="convModalOpen = true">
-                            <span>{{ conversations.length }}</span>
-                        </button>
-                    </ion-buttons>
-                </template>
+                <ion-buttons slot="end">
+                    <ion-button
+                        color="medium"
+                        fill="clear"
+                        type="button"
+                        class="px-2"
+                        :title="t('chat.toggleTheme')"
+                        :aria-label="t('chat.toggleTheme')"
+                        @click="toggleMode"
+                    >
+                        🌓
+                    </ion-button>
+                    <ion-button color="medium" fill="clear" type="button" class="px-2" :title="t('chat.exportMarkdown')" @click="copyConversationMarkdown">
+                        📋
+                    </ion-button>
+                    <ion-button
+                        color="primary"
+                        fill="clear"
+                        type="button"
+                        class="mr-1 px-2.5 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
+                        :aria-label="t('nav.conversations')"
+                        @click="convModalOpen = true"
+                    >
+                        <span>{{ conversations.length }}</span>
+                    </ion-button>
+                </ion-buttons>
             </ion-toolbar>
         </ion-header>
 
@@ -662,19 +743,24 @@ async function copyConversationMarkdown() {
                 <BulletinBanner position="chat" />
                 <!-- 消息区 -->
                 <div class="flex-1 space-y-3.5 p-3.5">
-                    <div v-if="loadError" class="app-alert app-alert-danger">{{ loadError }}</div>
+                    <div
+                        v-if="loadError"
+                        class="app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                    >
+                        {{ loadError }}
+                    </div>
 
                     <template v-if="chat && chat.messages.length > 0">
                         <div v-for="{ m, segs, tools, isUser } in segments" :key="m.id" :class="['flex', isUser ? 'justify-end' : 'justify-start']">
                             <div :class="['group relative max-w-[88%] px-3.5 py-2.5 text-sm', isUser ? 'app-bubble-user' : 'app-bubble-assistant']">
                                 <div v-if="!isUser && tools.length" class="mb-2 flex flex-wrap gap-1.5">
-                                    <span v-for="name in tools" :key="name" class="app-chip !text-[10px]">🔧 {{ name }}</span>
+                                    <ion-chip v-for="name in tools" :key="name" class="text-xxs">🔧 {{ name }}</ion-chip>
                                 </div>
 
                                 <template v-for="(seg, i) in segs" :key="i">
                                     <div
                                         v-if="seg.kind === 'reasoning'"
-                                        class="app-alert app-alert-info my-1 mb-2 rounded-xl px-3 py-2 text-[11px] leading-relaxed whitespace-pre-wrap"
+                                        class="app-bg-info-soft app-border-info-soft app-text-info my-1 mb-2 flex gap-2 rounded-xl border px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap"
                                     >
                                         💭 {{ seg.value }}
                                     </div>
@@ -694,11 +780,11 @@ async function copyConversationMarkdown() {
                                             :href="mediaUrl(seg)"
                                             target="_blank"
                                             rel="noopener"
-                                            class="app-chip max-w-[14rem] !py-1.5"
+                                            class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex max-w-[14rem] items-center gap-1 rounded-full border px-2 py-1.5 leading-normal font-semibold"
                                             :title="seg.value"
                                         >
                                             <span class="truncate">{{ seg.value }}</span>
-                                            <span class="app-text-faint text-[9px]">{{ t('chat.downloadFile') }}</span>
+                                            <span class="app-text-faint text-xxs">{{ t('chat.downloadFile') }}</span>
                                         </a>
                                     </div>
                                     <Suspense v-else>
@@ -713,7 +799,7 @@ async function copyConversationMarkdown() {
                                 <button
                                     type="button"
                                     :class="[
-                                        'mt-1.5 inline-flex items-center gap-1 text-[10px] opacity-70 transition-opacity hover:opacity-100 active:opacity-100',
+                                        'text-xxs mt-1.5 inline-flex items-center gap-1 opacity-70 transition-opacity hover:opacity-100 active:opacity-100',
                                         copyFailedId === m.id ? 'app-text-danger' : '',
                                     ]"
                                     @click="copyMessage(m)"
@@ -739,12 +825,19 @@ async function copyConversationMarkdown() {
                         <!-- 配额 / 错误 -->
                         <div
                             v-if="chat.error"
-                            :class="['rounded-2xl p-3.5 text-xs', isQuotaExceeded ? 'app-alert app-alert-warning' : 'app-alert app-alert-danger']"
+                            :class="[
+                                'rounded-2xl p-3.5 text-xs',
+                                isQuotaExceeded
+                                    ? 'app-bg-warning-soft app-border-warning-soft app-text-warning flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed'
+                                    : 'app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed',
+                            ]"
                         >
                             <template v-if="isQuotaExceeded">
                                 <p class="text-sm font-bold">👑 {{ t('chat.quotaExceeded') }}</p>
-                                <p class="mt-1 text-[11px] opacity-90">{{ t('billing.subtitle') }}</p>
-                                <button class="app-btn app-btn-primary mt-3 w-full" @click="router.push('/membership')">{{ t('chat.upgradeNow') }}</button>
+                                <p class="mt-1 text-xs opacity-90">{{ t('billing.subtitle') }}</p>
+                                <ion-button color="primary" fill="solid" class="mt-3" @click="router.push('/membership')">{{
+                                    t('chat.upgradeNow')
+                                }}</ion-button>
                             </template>
                             <template v-else>
                                 <p>{{ errorText }}</p>
@@ -755,7 +848,9 @@ async function copyConversationMarkdown() {
 
                     <!-- 冷启动引导 -->
                     <div v-else class="flex h-full flex-col items-center justify-center py-10 text-center">
-                        <div class="app-avatar-icon h-16 w-16 !rounded-3xl text-3xl">{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</div>
+                        <div class="app-border-brand-soft app-bg-brand-soft inline-flex h-16 w-16 items-center justify-center rounded-3xl border text-3xl">
+                            {{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}
+                        </div>
                         <h3 class="mt-3 text-base font-bold">{{ t('chat.welcomeTitle') }} · {{ agentInfo?.name || '' }}</h3>
                         <p class="app-text-faint mt-1 max-w-xs text-xs">{{ agentInfo?.description || t('chat.welcomeDesc') }}</p>
 
@@ -763,7 +858,7 @@ async function copyConversationMarkdown() {
                             <div
                                 v-for="prompt in starterPrompts"
                                 :key="prompt"
-                                class="app-card app-card-hover flex items-center justify-between px-3.5 py-2.5 text-left text-xs"
+                                class="app-border-line app-bg-surface flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left text-xs shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                             >
                                 <button type="button" class="app-text-soft flex-1 text-left" @click="handleSubmit(prompt)">
                                     {{ prompt }}
@@ -797,31 +892,38 @@ async function copyConversationMarkdown() {
                 <div class="app-bg-surface app-border-line sticky bottom-0 border-t p-3">
                     <!-- 待发送附件 -->
                     <div v-if="pendingAttachments.length" class="mb-2 flex flex-wrap gap-2">
-                        <span v-for="a in pendingAttachments" :key="a.id" class="app-chip max-w-[13rem] !py-1">
+                        <ion-chip v-for="a in pendingAttachments" :key="a.id" class="max-w-[13rem] py-1">
                             <span class="truncate">{{ a.filename }}</span>
-                            <span class="app-text-faint text-[9px]">{{ formatBytes(a.size) }}</span>
+                            <span class="app-text-faint text-xxs">{{ formatBytes(a.size) }}</span>
                             <button type="button" class="app-text-faint" :aria-label="t('common.delete')" @click="removePendingAttachment(a.id)">✕</button>
-                        </span>
+                        </ion-chip>
                     </div>
-                    <div v-if="attachError" class="app-alert app-alert-danger mb-2 !text-[10px]">{{ attachError }}</div>
+                    <div
+                        v-if="attachError"
+                        class="app-bg-danger-soft app-border-danger-soft app-text-danger text-xxs mb-2 flex gap-2 rounded-lg border px-3 py-2 leading-relaxed"
+                    >
+                        {{ attachError }}
+                    </div>
 
                     <div class="flex items-center gap-2">
                         <!-- 附件入口 -->
-                        <button
+                        <ion-button
+                            color="medium"
+                            fill="clear"
                             type="button"
-                            class="app-btn app-btn-ghost app-btn-icon shrink-0"
+                            class="h-9 w-9 shrink-0 [--padding-end:0] [--padding-start:0]"
                             :title="t('chat.attach')"
                             :disabled="attachUploading"
                             @click="openAttachPicker"
                         >
                             {{ attachUploading ? '⏳' : '📎' }}
-                        </button>
+                        </ion-button>
                         <div class="relative flex-1">
                             <input
                                 v-model="input"
                                 :placeholder="t('chat.inputPlaceholder')"
                                 :aria-label="t('chat.inputPlaceholder')"
-                                class="app-input w-full !pr-7"
+                                class="app-border-line app-bg-surface app-text-strong w-full rounded-md border px-3 py-2 pr-7 text-sm transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
                                 enterkeyhint="send"
                                 @keyup.enter="onInputEnter"
                             />
@@ -836,17 +938,18 @@ async function copyConversationMarkdown() {
                                 ✕
                             </button>
                         </div>
-                        <button
+                        <ion-button
+                            color="medium"
+                            fill="outline"
                             v-if="chat?.status === 'streaming' || chat?.status === 'submitted'"
                             type="button"
-                            class="app-btn app-btn-outline"
                             @click="chat?.stop()"
                         >
                             {{ t('chat.stop') }}
-                        </button>
-                        <button v-else type="button" class="app-btn app-btn-primary !px-5" :disabled="sending" @click="handleSubmit()">
+                        </ion-button>
+                        <ion-button color="primary" fill="solid" v-else type="button" class="px-5" :disabled="sending" @click="handleSubmit()">
                             {{ t('chat.send') }}
-                        </button>
+                        </ion-button>
                     </div>
                 </div>
             </div>
@@ -856,41 +959,41 @@ async function copyConversationMarkdown() {
         <ion-modal :is-open="attachPickerOpen" @did-dismiss="attachPickerOpen = false">
             <ion-header class="ion-no-border">
                 <ion-toolbar>
-                    <ion-title class="!text-sm font-black">{{ t('chat.attach') }}</ion-title>
-                    <template v-slot:end>
-                        <ion-buttons>
-                            <button type="button" class="app-btn app-btn-ghost !px-2" :aria-label="t('common.close')" @click="attachPickerOpen = false">
-                                ✕
-                            </button>
-                        </ion-buttons>
-                    </template>
+                    <ion-title class="text-sm font-black">{{ t('chat.attach') }}</ion-title>
+                    <ion-buttons slot="end">
+                        <ion-button color="medium" fill="clear" type="button" class="px-2" :aria-label="t('common.close')" @click="attachPickerOpen = false">
+                            ✕
+                        </ion-button>
+                    </ion-buttons>
                 </ion-toolbar>
             </ion-header>
             <ion-content class="ion-padding">
                 <div class="flex gap-2">
-                    <button
+                    <ion-button
+                        color="medium"
+                        fill="outline"
                         v-if="nativeShell"
                         type="button"
-                        class="app-btn app-btn-outline flex-1 !py-2"
+                        class="flex-1 py-2"
                         :disabled="attachUploading"
                         @click="attachFromDevice('photo')"
                     >
                         📷 {{ t('attachments.takePhoto') }}
-                    </button>
-                    <button type="button" class="app-btn app-btn-outline flex-1 !py-2" :disabled="attachUploading" @click="attachFromDevice('file')">
+                    </ion-button>
+                    <ion-button color="medium" fill="outline" type="button" class="flex-1 py-2" :disabled="attachUploading" @click="attachFromDevice('file')">
                         {{ attachUploading ? t('attachments.uploading') : t('chat.uploadAndAttach') }}
-                    </button>
+                    </ion-button>
                 </div>
 
                 <div v-if="attachLoading" class="mt-3 space-y-2">
-                    <div v-for="i in 3" :key="i" class="app-skeleton h-12" />
+                    <div v-for="i in 3" :key="i" class="app-bg-surface-3 h-12 animate-pulse rounded-md" />
                 </div>
                 <div v-else-if="attachOptions.length" class="mt-3 space-y-2">
                     <button
                         v-for="item in attachOptions"
                         :key="item.id"
                         type="button"
-                        class="app-card flex w-full items-center gap-3 p-2.5 text-left"
+                        class="app-border-line app-bg-surface flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm"
                         @click="pickAttachment(item)"
                     >
                         <span class="app-bg-surface-3 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg">
@@ -898,53 +1001,117 @@ async function copyConversationMarkdown() {
                             <span v-else class="text-sm">📄</span>
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="block truncate text-[11px] font-bold">{{ item.filename }}</span>
-                            <span class="app-text-faint text-[9px]">{{ formatBytes(item.size) }}</span>
+                            <span class="block truncate text-xs font-bold">{{ item.filename }}</span>
+                            <span class="app-text-faint text-xxs">{{ formatBytes(item.size) }}</span>
                         </span>
-                        <span v-if="pendingAttachments.some((a) => a.id === item.id)" class="app-badge app-badge-success shrink-0 !text-[9px]">✓</span>
+                        <ion-badge color="success" v-if="pendingAttachments.some((a) => a.id === item.id)" class="text-xxs shrink-0">✓</ion-badge>
                     </button>
                 </div>
                 <p v-else class="app-text-faint mt-6 text-center text-xs">{{ t('attachments.empty') }}</p>
             </ion-content>
         </ion-modal>
 
-        <!-- 附件图片预览：带 aria-modal 就要自带出口，@click.self 在图片铺满时根本没有可点的地方 -->
-        <div
-            v-if="previewImage"
-            class="app-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            :aria-label="t('attachments.preview')"
-            @click.self="previewImage = ''"
-        >
-            <img :src="previewImage" :alt="t('attachments.preview')" class="max-h-full max-w-full rounded-xl object-contain" />
-            <button type="button" class="app-btn app-btn-soft absolute top-4 right-4" :aria-label="t('common.close')" @click="previewImage = ''">✕</button>
-        </div>
+        <!-- 附件图片预览：交给 ion-modal 统一处理 Esc / 遮罩关闭、焦点圈闭与滚动锁 -->
+        <ion-modal :is-open="!!previewImage" class="preview-modal" @did-dismiss="previewImage = ''">
+            <ion-content :scroll-y="false" class="preview-modal-content">
+                <div class="relative flex h-full w-full items-center justify-center p-4" @click="previewImage = ''">
+                    <button
+                        type="button"
+                        class="app-bg-surface-3 app-text-strong absolute top-4 right-4 z-10 flex h-11 w-11 items-center justify-center rounded-full text-lg"
+                        :aria-label="t('common.close')"
+                        @click.stop="previewImage = ''"
+                    >
+                        ✕
+                    </button>
+                    <img :src="previewImage" :alt="t('attachments.preview')" class="max-h-full max-w-full rounded-xl object-contain" @click.stop />
+                </div>
+            </ion-content>
+        </ion-modal>
 
         <!-- 会话切换弹层 -->
         <ion-modal :is-open="convModalOpen" @did-dismiss="convModalOpen = false">
             <ion-header class="ion-no-border">
                 <ion-toolbar>
-                    <ion-title class="!text-sm font-black">{{ t('nav.conversations') }}</ion-title>
-                    <template v-slot:end>
-                        <ion-buttons>
-                            <button type="button" class="app-btn app-btn-ghost" :aria-label="t('common.close')" @click="convModalOpen = false">✕</button>
-                        </ion-buttons>
-                    </template>
+                    <ion-title class="text-sm font-black">{{ t('nav.conversations') }}</ion-title>
+                    <ion-buttons slot="end">
+                        <ion-button color="medium" fill="clear" type="button" :aria-label="t('common.close')" @click="convModalOpen = false">✕</ion-button>
+                    </ion-buttons>
                 </ion-toolbar>
             </ion-header>
             <ion-content class="ion-padding">
-                <button class="app-btn app-btn-primary mb-3 w-full" @click="resetToDraft()">＋ {{ t('chat.newChat') }}</button>
+                <ion-button color="primary" fill="solid" class="mb-3" @click="resetToDraft()">＋ {{ t('chat.newChat') }}</ion-button>
                 <ul class="space-y-2">
-                    <li v-for="c in conversations" :key="c.id" class="app-card flex items-center justify-between p-3">
+                    <li
+                        v-for="c in conversations"
+                        :key="c.id"
+                        class="app-border-line app-bg-surface flex items-center justify-between rounded-2xl border p-3 shadow-sm"
+                    >
                         <button type="button" class="min-w-0 flex-1 text-left" @click="switchConversation(c)">
                             <p class="truncate text-xs font-semibold">{{ c.title }}</p>
-                            <p class="app-text-faint mt-0.5 text-[10px]">{{ formatDate(c.updatedAt) }}</p>
+                            <p class="app-text-faint text-xxs mt-0.5">{{ formatDate(c.updatedAt) }}</p>
                         </button>
-                        <button type="button" class="app-text-faint ml-2 p-1" :aria-label="t('common.delete')" @click="deleteConv(c.id, $event)">🗑</button>
+                        <button
+                            type="button"
+                            class="app-text-faint ml-2 p-1"
+                            :aria-label="t('chat.renameConversation')"
+                            :title="t('chat.renameConversation')"
+                            @click="renameConv(c, $event)"
+                        >
+                            ✏️
+                        </button>
+                        <button type="button" class="app-text-faint ml-1 p-1" :aria-label="t('common.delete')" @click="deleteConv(c.id, $event)">🗑</button>
                     </li>
                     <li v-if="!conversations.length" class="app-text-faint py-8 text-center text-xs">{{ t('chat.noMessages') }}</li>
                 </ul>
+            </ion-content>
+        </ion-modal>
+
+        <!-- 智能体切换弹层 -->
+        <ion-modal :is-open="agentModalOpen" @did-dismiss="agentModalOpen = false">
+            <ion-header class="ion-no-border">
+                <ion-toolbar>
+                    <ion-title class="text-sm font-black">{{ t('chat.selectAgent') }}</ion-title>
+                    <ion-buttons slot="end">
+                        <ion-button color="medium" fill="clear" type="button" :aria-label="t('common.close')" @click="agentModalOpen = false">✕</ion-button>
+                    </ion-buttons>
+                </ion-toolbar>
+                <ion-toolbar class="px-2">
+                    <ion-searchbar v-model="agentSearch" :placeholder="t('chat.searchAgent')" :debounce="150" class="p-0 text-xs" />
+                </ion-toolbar>
+            </ion-header>
+            <ion-content class="ion-padding">
+                <div v-if="agentsLoading" class="space-y-2">
+                    <div v-for="i in 4" :key="i" class="app-bg-surface-3 h-14 animate-pulse rounded-xl" />
+                </div>
+                <div
+                    v-else-if="agentsError"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                >
+                    <span>{{ agentsError }}</span>
+                    <ion-button color="primary" fill="clear" type="button" class="text-xxs shrink-0 px-3 py-1" @click="loadAgentOptions">{{
+                        t('common.retry')
+                    }}</ion-button>
+                </div>
+                <div v-else-if="filteredAgents.length" class="space-y-2">
+                    <button
+                        v-for="item in filteredAgents"
+                        :key="item.id"
+                        type="button"
+                        class="app-border-line flex w-full items-center gap-3 rounded-2xl border p-3 text-left shadow-sm transition-colors"
+                        :class="item.id === agentId ? 'app-bg-brand-soft app-border-brand-soft app-text-brand-text' : 'app-bg-surface app-active-bg-surface-3'"
+                        @click="selectAgent(item.id)"
+                    >
+                        <span class="app-bg-surface-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg">
+                            {{ item.emoji || item.avatar || '🤖' }}
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-xs font-bold">{{ item.name }}</span>
+                            <span class="app-text-faint text-xxs mt-0.5 block truncate">{{ item.description || t('common.none') }}</span>
+                        </span>
+                        <span v-if="item.id === agentId" class="text-xs">✓</span>
+                    </button>
+                </div>
+                <p v-else class="app-text-faint py-8 text-center text-xs">{{ t('agents.noAgents') }}</p>
             </ion-content>
         </ion-modal>
     </PageShell>

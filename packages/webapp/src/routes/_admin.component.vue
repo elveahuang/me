@@ -17,17 +17,7 @@ const mobileMenuOpen = ref(false);
 const COLLAPSE_KEY = 'admin_sidebar_collapsed';
 const OPEN_GROUPS_KEY = 'admin_sidebar_groups';
 
-const mobileMenuRef = ref<HTMLElement | null>(null);
-/** 移动端抽屉：Esc 关闭、焦点圈闭、滚动锁与焦点归还与 AdminDrawer 共用 useDrawerFocus */
-useDrawerFocus(
-    () => mobileMenuOpen.value,
-    mobileMenuRef,
-    () => {
-        mobileMenuOpen.value = false;
-    },
-);
-
-// 窄屏打开抽屉后视口变宽过 lg：抽屉被 lg:hidden 藏起但滚动锁仍在，自动关闭以释放
+// 窄屏打开抽屉后视口变宽过 lg：抽屉被 lg:hidden 藏起但焦点圈闭仍会残留，自动关闭以释放
 useCloseDrawerOnWide(mobileMenuOpen);
 
 /** 展开的分组：默认只展开当前路由所属分组，其余收起以缩短首屏导航 */
@@ -202,7 +192,7 @@ const currentRouteName = computed(() => {
 
                 <!-- 面包屑分隔符与当前定位 -->
                 <div class="app-border-line app-text-faint hidden items-center gap-2 border-l pl-3 text-xs md:flex">
-                    <Link to="/admin" class="app-link">{{ t('nav.admin') }}</Link>
+                    <Link to="/admin" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.admin') }}</Link>
                     <span>/</span>
                     <span class="app-text-strong font-semibold">{{ currentRouteName }}</span>
                 </div>
@@ -211,13 +201,16 @@ const currentRouteName = computed(() => {
             <!-- 右侧：全局语言切换 + 返回用户端 + 用户身份 -->
             <div class="flex items-center gap-2.5 sm:gap-3">
                 <!-- 多语言切换胶囊按钮 -->
-                <button type="button" class="app-btn app-btn-outline app-btn-sm" :title="t('profile.languageSelect')" @click="toggleLanguage">
+                <UButton color="neutral" variant="outline" size="sm" type="button" :title="t('profile.languageSelect')" @click="toggleLanguage">
                     <span>🌐</span>
                     <span>{{ locale === 'zh-CN' ? 'EN' : '中文' }}</span>
-                </button>
+                </UButton>
 
                 <!-- 返回前台快捷入口 -->
-                <Link to="/" class="app-btn app-btn-soft app-btn-sm">
+                <Link
+                    to="/"
+                    class="app-bg-brand-soft app-text-brand-text app-border-brand-soft inline-flex items-center justify-center gap-1 rounded-xl border px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                >
                     <span>←</span>
                     <span class="hidden sm:inline">{{ t('nav.backToApp') }}</span>
                     <span class="sm:hidden">{{ t('nav.chat') }}</span>
@@ -272,10 +265,10 @@ const currentRouteName = computed(() => {
                             v-for="item in sidebarCollapsed || isGroupOpen(group.key) ? group.items : []"
                             :key="item.path"
                             :to="item.path"
-                            class="app-sidebar-link"
-                            :active-props="{ class: 'app-sidebar-link-active' }"
+                            class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                            :active-props="{ class: 'app-bg-brand-soft app-text-brand-text font-extrabold' }"
                             :active-options="{ exact: true }"
-                            :class="[sidebarCollapsed ? 'justify-center !px-0' : '']"
+                            :class="[sidebarCollapsed ? 'justify-center px-0' : '']"
                             :title="sidebarCollapsed ? item.label : undefined"
                         >
                             <span class="text-base leading-none">{{ item.icon }}</span>
@@ -291,39 +284,38 @@ const currentRouteName = computed(() => {
             </aside>
 
             <!-- 移动端侧边抽屉菜单 -->
-            <template v-if="mobileMenuOpen">
-                <div class="app-drawer-backdrop lg:hidden" @click="mobileMenuOpen = false"></div>
-                <div ref="mobileMenuRef" class="app-drawer app-drawer-left lg:hidden" role="dialog" aria-modal="true" :aria-label="t('common.adminAppName')">
-                    <div class="app-border-line flex items-center justify-between border-t px-4 py-3.5">
-                        <span class="app-text-strong text-sm font-bold">{{ t('common.adminAppName') }}</span>
-                        <button type="button" class="app-text-faint app-hover-text-strong p-2" :aria-label="t('common.close')" @click="mobileMenuOpen = false">
-                            ✕
-                        </button>
+            <USlideover
+                :open="mobileMenuOpen"
+                side="left"
+                :title="t('common.adminAppName')"
+                :ui="{ content: 'w-[min(19rem,82vw)] sm:max-w-none lg:hidden', body: 'space-y-3 p-4 sm:p-4' }"
+                @update:open="(value: boolean) => (mobileMenuOpen = value)"
+            >
+                <template #body>
+                    <div v-for="group in navGroups" :key="group.key" class="space-y-0.5">
+                        <p class="text-xxs app-text-faint px-3 pb-1 font-bold tracking-wider uppercase">{{ group.title }}</p>
+                        <Link
+                            v-for="item in group.items"
+                            :key="item.path"
+                            :to="item.path"
+                            class="app-text-soft app-hover-bg-surface-2 app-hover-text-strong flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                            :active-props="{ class: 'app-bg-brand-soft app-text-brand-text font-extrabold' }"
+                            :active-options="{ exact: true }"
+                            @click="mobileMenuOpen = false"
+                        >
+                            <span>{{ item.icon }}</span>
+                            <span>{{ item.label }}</span>
+                        </Link>
                     </div>
-                    <div class="app-drawer-body !px-2 !py-2">
-                        <div v-for="group in navGroups" :key="group.key" class="mb-3 space-y-0.5">
-                            <p class="app-sidebar-group-title !px-3 !pb-1">{{ group.title }}</p>
-                            <Link
-                                v-for="item in group.items"
-                                :key="item.path"
-                                :to="item.path"
-                                class="app-sidebar-link"
-                                :active-props="{ class: 'app-sidebar-link-active' }"
-                                :active-options="{ exact: true }"
-                                @click="mobileMenuOpen = false"
-                            >
-                                <span>{{ item.icon }}</span>
-                                <span>{{ item.label }}</span>
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-            </template>
+                </template>
+            </USlideover>
 
             <!-- 3. 右边主题内容 (Right Main Content) -->
             <main class="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
                 <div class="mx-auto max-w-7xl">
-                    <div v-if="shellError" class="app-alert app-alert-danger mb-4">{{ shellError }}</div>
+                    <UAlert v-if="shellError" color="error" variant="soft" class="mb-4">
+                        <template #description>{{ shellError }}</template>
+                    </UAlert>
                     <Outlet />
                 </div>
             </main>

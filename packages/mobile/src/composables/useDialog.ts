@@ -13,6 +13,7 @@ export function useDialog() {
 
     /** 同一时刻只保留一个确认框：连点删除会叠出两层，用户确认第一层后第二层仍悬在页面上等答复 */
     let confirming = false;
+    let prompting = false;
 
     /** 返回用户是否点击了确认 */
     function confirmDialog(message: string): Promise<boolean> {
@@ -46,10 +47,58 @@ export function useDialog() {
         });
     }
 
+    /**
+     * 带单行输入的确认弹窗，替代原生 window.prompt。
+     * 确认返回去掉首尾空白后的字符串，取消或直接关闭返回 null。
+     */
+    function promptDialog(message: string, defaultValue = '', placeholder = ''): Promise<string | null> {
+        if (prompting) return Promise.resolve(null);
+        prompting = true;
+        return new Promise((resolve) => {
+            const settle = (value: string | null) => {
+                prompting = false;
+                resolve(value);
+            };
+            let confirmed = false;
+            let typed = defaultValue;
+            void alertController
+                .create({
+                    header: message,
+                    inputs: [
+                        {
+                            name: 'value',
+                            type: 'text',
+                            value: defaultValue,
+                            placeholder,
+                            attributes: { maxlength: 100 },
+                        },
+                    ],
+                    buttons: [
+                        { text: t('common.cancel'), role: 'cancel' },
+                        {
+                            text: t('common.confirm'),
+                            handler: (data: { value?: string }) => {
+                                typed = String(data?.value ?? '');
+                                confirmed = true;
+                            },
+                        },
+                    ],
+                })
+                .then(async (alert) => {
+                    await alert.present();
+                    const result = await alert.onDidDismiss();
+                    // handler 未触发（遮罩/返回键关闭）时按取消处理，绝不把默认值当成用户确认
+                    const value = confirmed ? String((result.data as { values?: { value?: string } } | undefined)?.values?.value ?? typed) : null;
+                    settle(value === null ? null : value.trim());
+                })
+                .catch(() => settle(null));
+        });
+    }
+
     /** 轻量提示，自动消失 */
     function toast(message: string, duration = 2000): void {
         void toastController.create({ message, duration, position: 'bottom' }).then((toastEl) => toastEl.present());
     }
 
-    return { confirmDialog, toast };
+    return { confirmDialog, promptDialog, toast };
 }

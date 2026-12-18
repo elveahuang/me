@@ -22,10 +22,12 @@ const featureDefs = [
         <BulletinBanner position="home" />
 
         <!-- Hero 主视觉 -->
-        <section class="app-card relative overflow-hidden p-8 text-center sm:p-14">
+        <section class="app-border-line app-bg-surface relative overflow-hidden rounded-2xl border p-8 text-center shadow-sm sm:p-14">
             <div class="app-bg-brand-soft-gradient pointer-events-none absolute inset-0 opacity-70" />
             <div class="relative">
-                <div class="app-chip app-chip-brand mx-auto !px-4 !py-1.5 !text-xs !font-bold">
+                <div
+                    class="app-bg-surface-3 app-border-line app-text-soft app-bg-brand-soft app-text-brand-text app-border-brand-soft mx-auto inline-flex items-center gap-1 rounded-full border px-4 py-1.5 text-xs leading-normal font-bold"
+                >
                     <span>🚀</span>
                     <span>{{ t('welcome.heroChip') }}</span>
                 </div>
@@ -40,11 +42,24 @@ const featureDefs = [
                 </p>
 
                 <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-                    <Link to="/login" class="app-btn app-btn-primary !px-6 !py-3 sm:!text-sm"> {{ t('nav.login') }} → </Link>
-                    <Link to="/register" class="app-btn app-btn-outline !px-5 !py-3 sm:!text-sm">
+                    <Link
+                        to="/login"
+                        class="app-bg-brand app-text-on-brand inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-6 py-3 text-xs leading-tight font-bold whitespace-nowrap shadow-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm"
+                    >
+                        {{ t('nav.login') }} →
+                    </Link>
+                    <Link
+                        to="/register"
+                        class="app-bg-surface app-text-strong app-border-line-strong app-hover-text-brand inline-flex items-center justify-center gap-1 rounded-xl border px-5 py-3 text-xs leading-tight font-bold whitespace-nowrap shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm"
+                    >
                         {{ t('nav.register') }}
                     </Link>
-                    <Link to="/pricing" class="app-btn app-btn-soft !px-4 !py-3 sm:!text-sm"> 💎 {{ t('nav.pricing') }} </Link>
+                    <Link
+                        to="/pricing"
+                        class="app-bg-brand-soft app-text-brand-text app-border-brand-soft inline-flex items-center justify-center gap-1 rounded-xl border px-4 py-3 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55 sm:text-sm"
+                    >
+                        💎 {{ t('nav.pricing') }}
+                    </Link>
                 </div>
 
                 <!-- 平台关键指标 -->
@@ -77,14 +92,14 @@ const featureDefs = [
             </div>
 
             <div class="grid gap-5 sm:grid-cols-2">
-                <div v-for="f in featureDefs" :key="f.tag" class="app-card app-card-hover p-6 sm:p-7">
+                <UCard :ui="{ body: 'p-0' }" v-for="f in featureDefs" :key="f.tag" class="p-6 transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-7">
                     <div class="flex items-center justify-between">
                         <span class="text-3xl">{{ f.icon }}</span>
-                        <span class="app-chip font-mono">{{ f.tag }}</span>
+                        <UBadge color="neutral" variant="soft" size="xs" class="rounded-full font-mono">{{ f.tag }}</UBadge>
                     </div>
                     <h3 class="mt-4 text-base font-black">{{ t(f.titleKey) }}</h3>
                     <p class="app-text-muted mt-2 text-xs leading-relaxed">{{ t(f.descKey) }}</p>
-                </div>
+                </UCard>
             </div>
         </section>
     </div>

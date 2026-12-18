@@ -82,45 +82,49 @@ async function logout() {
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-title class="!text-lg font-black">{{ t('nav.me') }}</ion-title>
+                <ion-title class="text-lg font-black">{{ t('nav.me') }}</ion-title>
             </ion-toolbar>
         </ion-header>
 
         <ion-content>
-            <template v-slot:fixed>
-                <ion-refresher @ion-refresh="handleRefresh">
-                    <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
-                </ion-refresher>
-            </template>
+            <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
+                <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
+            </ion-refresher>
 
             <div v-if="session" class="space-y-4 p-4">
-                <div v-if="error" class="app-alert app-alert-danger">{{ error }}</div>
+                <div
+                    v-if="error"
+                    class="app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed"
+                >
+                    {{ error }}
+                </div>
 
                 <!-- 用户信息 -->
-                <div class="app-card flex items-center gap-4 p-5">
-                    <div class="app-avatar-brand h-14 w-14 !rounded-2xl text-xl">
+                <div class="app-border-line app-bg-surface flex items-center gap-4 rounded-2xl border p-5 shadow-sm">
+                    <div class="app-text-on-brand app-bg-brand-gradient inline-flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-bold">
                         {{ session.user.name?.[0]?.toUpperCase() || 'U' }}
                     </div>
                     <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="truncate text-base font-black">{{ session.user.name }}</h2>
-                            <span v-if="session.user.role === 'admin'" class="app-badge app-badge-danger uppercase">{{ t('common.adminBadge') }}</span>
-                        </div>
-                        <p class="app-text-faint mt-1 truncate text-[11px]">{{ session.user.email }}</p>
+                        <h2 class="truncate text-base font-black">{{ session.user.name }}</h2>
+                        <p class="app-text-faint mt-1 truncate text-xs">{{ session.user.email }}</p>
                     </div>
                 </div>
 
                 <!-- 会员卡片 -->
-                <div class="app-card p-5">
+                <div class="app-border-line app-bg-surface rounded-2xl border p-5 shadow-sm">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="app-text-faint text-[11px]">{{ t('profile.memberLevel') }}</p>
+                            <p class="app-text-faint text-xs">{{ t('profile.memberLevel') }}</p>
                             <h3 class="mt-0.5 text-base font-black">{{ membership?.plan?.name || t('billing.freePlan') }}</h3>
                         </div>
-                        <router-link to="/membership" class="app-btn app-btn-soft">{{ t('billing.upgrade') }}</router-link>
+                        <router-link
+                            to="/membership"
+                            class="app-bg-brand-soft app-text-brand-text app-border-brand-soft inline-flex items-center justify-center gap-1 rounded-xl border px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                            >{{ t('billing.upgrade') }}</router-link
+                        >
                     </div>
 
-                    <div class="app-border-line mt-4 space-y-2 border-t pt-3 text-[11px]">
+                    <div class="app-border-line mt-4 space-y-2 border-t pt-3 text-xs">
                         <div class="flex justify-between">
                             <span class="app-text-muted">{{ t('billing.usedToday') }}</span>
                             <span class="font-bold">
@@ -143,7 +147,12 @@ async function logout() {
                 </div>
 
                 <!-- 功能入口 -->
-                <div class="app-card app-divide-line divide-y p-0">
+                <div class="app-border-line app-bg-surface app-divide-line divide-y rounded-2xl border p-0 shadow-sm">
+                    <router-link to="/orders" class="app-active-bg-surface-3 flex items-center gap-3 p-3.5 transition-colors">
+                        <span class="app-bg-surface-3 flex h-9 w-9 items-center justify-center rounded-xl text-base">🧾</span>
+                        <span class="flex-1 text-xs font-bold">{{ t('nav.orders') }}</span>
+                        <span class="app-text-faint text-xs">›</span>
+                    </router-link>
                     <router-link to="/news" class="app-active-bg-surface-3 flex items-center gap-3 p-3.5 transition-colors">
                         <span class="app-bg-surface-3 flex h-9 w-9 items-center justify-center rounded-xl text-base">📰</span>
                         <span class="flex-1 text-xs font-bold">{{ t('nav.news') }}</span>
@@ -152,7 +161,7 @@ async function logout() {
                     <router-link to="/notifications" class="app-active-bg-surface-3 flex items-center gap-3 p-3.5 transition-colors">
                         <span class="app-bg-surface-3 flex h-9 w-9 items-center justify-center rounded-xl text-base">🔔</span>
                         <span class="flex-1 text-xs font-bold">{{ t('nav.notifications') }}</span>
-                        <span v-if="unreadCount" class="app-badge app-badge-danger !text-[10px]">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+                        <ion-badge color="danger" v-if="unreadCount" class="text-xxs">{{ unreadCount > 99 ? '99+' : unreadCount }}</ion-badge>
                         <span class="app-text-faint text-xs">›</span>
                     </router-link>
                     <router-link to="/attachments" class="app-active-bg-surface-3 flex items-center gap-3 p-3.5 transition-colors">
@@ -173,52 +182,64 @@ async function logout() {
 
                 <!-- 主题设置 -->
                 <div>
-                    <p class="app-text-faint mb-2 px-1 text-[11px] font-bold">{{ t('profile.preferences') }}</p>
+                    <p class="app-text-faint mb-2 px-1 text-xs font-bold">{{ t('profile.preferences') }}</p>
                     <ThemeSettings />
                 </div>
 
                 <!-- 语言 -->
-                <div class="app-panel flex items-center justify-between p-3.5">
+                <div class="app-border-line app-bg-surface-2 flex items-center justify-between rounded-xl border p-3.5">
                     <div>
                         <p class="text-xs font-bold">{{ t('profile.languageSelect') }}</p>
-                        <p class="app-text-faint mt-0.5 text-[11px]">{{ locale === 'zh-CN' ? t('profile.zhCN') : t('profile.enUS') }}</p>
+                        <p class="app-text-faint mt-0.5 text-xs">{{ locale === 'zh-CN' ? t('profile.zhCN') : t('profile.enUS') }}</p>
                     </div>
-                    <button type="button" class="app-btn app-btn-outline" @click="showLanguageSheet = true">🌐 {{ t('common.change') }}</button>
+                    <ion-button color="medium" fill="outline" type="button" @click="showLanguageSheet = true">🌐 {{ t('common.change') }}</ion-button>
                 </div>
 
-                <!-- 最近订单 -->
-                <div v-if="recentOrders.length" class="app-card p-4">
-                    <h3 class="text-sm font-black">{{ t('nav.orders') }}</h3>
-                    <ul class="mt-3 space-y-3">
+                <!-- 最近订单（完整列表见 /orders 独立页） -->
+                <div class="app-border-line app-bg-surface rounded-2xl border p-4 shadow-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-black">{{ t('nav.orders') }}</h3>
+                        <router-link to="/orders" class="app-text-brand text-xs font-semibold hover:underline">{{ t('billing.allOrders') }}</router-link>
+                    </div>
+                    <ul v-if="recentOrders.length" class="mt-3 space-y-3">
                         <li v-for="o in recentOrders" :key="o.id" class="flex items-center justify-between text-xs">
                             <div class="min-w-0">
                                 <p class="truncate font-semibold">{{ o.planCode }}</p>
-                                <p class="app-text-faint mt-0.5 font-mono text-[10px]">{{ o.orderNo }}</p>
+                                <p class="app-text-faint text-xxs mt-0.5 font-mono">{{ o.orderNo }}</p>
                             </div>
                             <div class="text-right">
                                 <p class="font-black">¥{{ formatYuan(o.amountCents) }}</p>
-                                <span :class="['app-badge mt-1', orderStatusTone(o.status)]">{{ t(orderStatusLabelKey(o.status)) }}</span>
+                                <span
+                                    :class="[
+                                        'text-xxs mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold',
+                                        orderStatusTone(o.status),
+                                    ]"
+                                    >{{ t(orderStatusLabelKey(o.status)) }}</span
+                                >
                             </div>
                         </li>
                     </ul>
+                    <p v-else class="app-text-faint mt-3 text-center text-xs">{{ t('billing.ordersEmpty') }}</p>
                 </div>
 
-                <button class="app-btn app-btn-danger w-full !py-3" @click="logout">{{ t('nav.logout') }}</button>
+                <ion-button color="danger" fill="clear" class="py-3 [--background:var(--app-error-color-soft)]" @click="logout">{{
+                    t('nav.logout')
+                }}</ion-button>
                 <!-- 版本号从 package.json 读取，避免与包版本双重维护漂移 -->
-                <p class="app-text-faint pb-4 text-center text-[10px]">ME Agent Platform · v{{ appVersion }}</p>
+                <p class="app-text-faint text-xxs pb-4 text-center">ME Agent Platform · v{{ appVersion }}</p>
             </div>
 
             <div v-else class="flex h-full flex-col items-center justify-center p-8 text-center">
                 <template v-if="loading">
-                    <div class="app-skeleton h-14 w-14 !rounded-2xl" />
-                    <div class="app-skeleton mt-3 h-4 w-32" />
+                    <div class="app-bg-surface-3 h-14 w-14 animate-pulse rounded-2xl" />
+                    <div class="app-bg-surface-3 mt-3 h-4 w-32 animate-pulse rounded-md" />
                     <p class="app-text-faint mt-4 text-xs">{{ t('common.loading') }}</p>
                 </template>
                 <!-- 会话拉取失败时空白骨架会被读成「还在加载」，这里显式报错并给重试入口 -->
                 <template v-else>
                     <p class="text-3xl">⚠️</p>
                     <p class="app-text-faint mt-3 text-xs">{{ error || t('common.error') }}</p>
-                    <button type="button" class="app-btn app-btn-outline mt-4 !px-4 !py-1.5" @click="loadData">{{ t('common.retry') }}</button>
+                    <ion-button color="medium" fill="outline" type="button" class="mt-4 px-4 py-1.5" @click="loadData">{{ t('common.retry') }}</ion-button>
                 </template>
             </div>
         </ion-content>

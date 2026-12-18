@@ -1,8 +1,8 @@
 # ME 智能体平台
 
-基于 TanStack Start (Vue 3) 的智能体对话平台：Web（Nuxt UI）与移动端（Ionic + Capacitor）共用一套后端，支持自定义模型供应商、可配置
+基于 TanStack Start (Vue 3) 的智能体对话平台：Web（Nuxt UI，管理端 + 用户端）与移动端（Ionic + Capacitor，仅用户端）共用一套后端，支持自定义模型供应商、可配置
 Skill 工具、MCP 服务器接入、RAG
-知识库与智能体自治配置，构成完整的 ReAct Agent。
+知识库与智能体自治配置，构成完整的 ReAct Agent；可作为后续智能体应用的基礎开发平台。
 
 ## 架构
 
@@ -20,24 +20,24 @@ packages/
       routes/           TanStack 文件路由：页面（/login /register /chat /profile /admin/*）与 api/** Server Routes
       lib/              路由/主题/i18n/状态/$fetch 兼容层
       components/       ChatPane / ChatMessage（Comark markdown + json-render 生成式 UI）等
-  mobile/    Ionic 9 + Capacitor 9，vite dev proxy 指向 webapp
+  mobile/    Ionic 9 + Capacitor 9，仅用户端（/tabs/{home,membership,me}、对话、资讯、通知、附件、订单），vite dev proxy 指向 webapp
   commons/   共享契约（src/contract）、Markdown 导出（src/markdown-export.ts）与基础样式（src/styles/）
   config/    eslint/prettier/stylelint/tsconfig 共享配置
 ```
 
 ## 主题与多端一致性
 
-- **共享核心样式**：`packages/commons/src/styles/` 只保留两个文件：
-  `core.css`（`--app-*` 设计令牌、浅/深色与品牌色切换、基础元素样式、以及全部 `app-` 前缀语义类）与
-  `daisyui.css`（DaisyUI 插件加载 + `--color-*` 变量桥接）。不再向外扩展 Tailwind 工具类，
-  所有自定义语义类统一使用 `app-` 前缀（如 `app-bg-surface-2` / `app-text-faint` / `app-border-line`）。
+- **共享核心样式**：`packages/commons/src/styles/` 保存三个文件：
+  `core.css`（`--app-*` 设计令牌、浅/深色与品牌色切换、基础元素样式、全部 `app-` 前缀语义类，并通过 `@theme inline` 接入 Tailwind 字号/圆角/阴影）、
+  `daisyui.css`（DaisyUI 插件加载 + `--color-*` 变量桥接）与 `markdown.css`（基于 `--app-*` 的 Markdown 正文样式）。
+  两端均不再维护独立 `components.css`，业务模板只组合共享语义类与组件库提供的组件。
 - **主题切换**：浅色 / 深色 / 跟随系统 + 灰 / 红 / 黄 / 绿 / 蓝 / 紫六套品牌色，Web 与移动端共用
-  `--app-*` 令牌（表面 / 文本 / 描边 / 主色 / 圆角 / 阴影 / 字号）。共享主题通过 `body.app-theme-*`
-  切换主色，Web 端由 `src/lib/theme.ts`（cookie + localStorage 模式偏好，SSR 输出 `<body class="app-theme-*">`）驱动。
-- **组件库适配层**：Webapp `src/assets/css/main.css` = Tailwind + `core.css` + `daisyui.css` + `nuxt.css`
-  （`@import '@nuxt/ui'` 并桥接 `--ui-*` / `--ui-color-*` 变量）+ `components.css`（仅保留 Web 端自建 `app-*` 组件类）；
-  Mobile `src/theme/main.css` = Tailwind + `core.css` + `daisyui.css` + `ionic.css`（Ionic 基础样式与组件变量桥接到 `--app-*`）
-    - `components.css`（移动端自建 `app-*` 组件类）。Web 优先使用 Nuxt UI 组件，Mobile 优先使用 Ionic 组件。
+  `--app-*` 令牌（表面 / 文本 / 描边 / 主色 / 圆角 / 阴影 / 字号）。Web 端通过 `body.app-theme-*`
+  切换主色（`src/lib/theme.ts` 驱动，SSR 输出 `<body class="app-theme-*">`），Mobile 端通过 `html[data-brand]` 切换，`core.css` 同时匹配两种入口。
+- **组件库适配层**：Webapp `src/assets/css/main.css` = Tailwind + `core.css` + `daisyui.css` + `markdown.css` + `nuxt.css`
+  （`@import '@nuxt/ui'` 并桥接 `--ui-*` / `--ui-color-*` 变量，图标映射到 `@iconify-json/mdi`）；
+  Mobile `src/theme/main.css` = `@layer theme, base, ionic, components, utilities;` + Tailwind + `core.css` + `daisyui.css` + `markdown.css` + `ionic.css`
+  （Ionic 基础样式包在 `@layer ionic`，组件变量桥接到 `--app-*`）。Web 优先使用 Nuxt UI 组件，Mobile 优先使用 Ionic 组件。
 - **接口契约**：两端接口类型、错误文案归一化（`extractApiError`）、金额/日期/额度格式化都来自
   `packages/commons/src/contract/index.ts`（两端通过 `@commons/contract` 引用），避免 Web 与移动端解析同一接口时字段不一致。
 - **移动端样式**：`packages/mobile` 通过 `@tailwindcss/vite` 接入 Tailwind v4，并与 Web 共用 `core.css` 与 `daisyui.css`；
@@ -45,6 +45,9 @@ packages/
 - **移动端鉴权**：浏览器与开发环境走同源 cookie；原生壳使用 better-auth bearer 插件，
   微信回跳地址为 `<MOBILE_APP_URL>wechat-callback#token=...`，token 存 localStorage 后由
   `src/api/client.ts` 统一附加 `Authorization`。打包原生 App 时用 `VITE_API_BASE` 指向远端后端。
+- **端职责与交互边界**：Web 保留 `/admin/*` 管理端与用户端；Mobile 仅用户端，不暴露管理端入口。两端均不使用原生
+  `window.confirm` / `window.prompt`：Web 统一走 `useConfirm()`（Nuxt UI `UModal`），Mobile 统一走 `useDialog()`（Ionic `alertController`）；
+  站内通知/公告链接在 Web 走 SPA 导航，在 Mobile 经 `src/utils/nav-link.ts` 映射到移动端路由；智能体分类筛选两端共用 `@commons/contract` 的 `matchesAgentCategory`。
 
 ## 快速开始
 

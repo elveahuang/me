@@ -33,9 +33,6 @@ const loadError = ref('');
 
 // 支付弹窗状态
 const showPayModal = ref(false);
-/** 支付弹窗的键盘可达性：原先只有 ✕ 能关（没有 Esc、Tab 还能跑到页面背后、body 照旧滚） */
-const payModalPanel = ref<HTMLElement | null>(null);
-useDrawerFocus(() => showPayModal.value, payModalPanel, closePayModal);
 const activeOrder = ref<CreateOrderResponse | null>(null);
 const qrDataUrl = ref<string>('');
 const pollingTimer = ref<ReturnType<typeof setTimeout> | null>(null);
@@ -271,22 +268,31 @@ function planActionLabel(plan: Plan): string {
         </div>
 
         <!-- 加载失败提示：否则页面无套餐卡片，用户会以为平台不提供会员 -->
-        <div v-if="loadError" class="app-alert app-alert-danger mx-auto flex max-w-2xl items-center justify-between gap-3">
-            <span class="text-xs">{{ loadError }}</span>
-            <button type="button" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-xs" @click="loadData">
-                {{ t('common.retry') }}
-            </button>
-        </div>
+        <UAlert color="error" variant="soft" v-if="loadError" class="mx-auto max-w-2xl"
+            ><template #description
+                ><div class="flex flex-wrap items-center justify-between gap-3">
+                    <span class="text-xs">{{ loadError }}</span>
+                    <UButton color="primary" variant="soft" type="button" class="shrink-0 px-3 py-1 text-xs" @click="loadData">
+                        {{ t('common.retry') }}
+                    </UButton>
+                </div></template
+            ></UAlert
+        >
 
         <!-- 当前会员状态卡片 -->
-        <div v-if="statusData" class="app-card p-6 sm:p-8">
+        <UCard :ui="{ body: 'p-0' }" v-if="statusData" class="p-6 sm:p-8">
             <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <div class="flex flex-wrap items-center gap-3">
                         <span class="text-xl font-bold">
                             {{ t('billing.myPlan') }}{{ t('common.colon') }}{{ statusData.plan?.name || t('billing.freePlan') }}
                         </span>
-                        <span :class="['app-badge', statusData.expiresAt ? 'app-badge-success' : 'app-badge-neutral']">
+                        <span
+                            :class="[
+                                'text-xxs inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold',
+                                statusData.expiresAt ? 'app-bg-success-soft app-text-success' : 'app-bg-surface-3 app-text-muted',
+                            ]"
+                        >
                             {{ statusData.expiresAt ? t('common.enabled') : t('billing.currentPlan') }}
                         </span>
                     </div>
@@ -300,37 +306,61 @@ function planActionLabel(plan: Plan): string {
                         <span>{{ t('billing.usedToday') }}</span>
                         <span class="font-bold"> {{ statusData.usedToday }} / {{ statusData.chatQuotaPerDay ?? '∞' }} </span>
                     </div>
-                    <div class="app-progress">
-                        <div class="app-progress-bar" :style="{ width: `${statusData.chatQuotaPerDay === null ? 100 : usedPercent}%` }" />
+                    <div class="app-bg-surface-3 h-2 w-full overflow-hidden rounded-full">
+                        <div
+                            class="app-bg-brand h-full rounded-full transition-all"
+                            :style="{ width: `${statusData.chatQuotaPerDay === null ? 100 : usedPercent}%` }"
+                        />
                     </div>
                 </div>
             </div>
-        </div>
+        </UCard>
 
         <!-- 月付 / 年付 切换 -->
         <div class="flex justify-center">
-            <div class="app-panel inline-flex gap-1 p-1.5">
-                <button :class="['app-btn', period === 'monthly' ? 'app-btn-soft' : 'app-btn-ghost']" @click="switchPeriod('monthly')">
+            <div class="app-border-line app-bg-surface-2 inline-flex gap-1 rounded-xl border p-1.5">
+                <button
+                    :class="[
+                        'inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+                        period === 'monthly'
+                            ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft border'
+                            : 'app-text-soft app-hover-bg-surface-3 app-hover-text-strong',
+                    ]"
+                    @click="switchPeriod('monthly')"
+                >
                     {{ t('billing.monthly') }}
                 </button>
-                <button :class="['app-btn', period === 'yearly' ? 'app-btn-soft' : 'app-btn-ghost']" @click="switchPeriod('yearly')">
+                <button
+                    :class="[
+                        'inline-flex items-center justify-center gap-1 rounded-xl border border-transparent px-4 py-2 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+                        period === 'yearly'
+                            ? 'app-bg-brand-soft app-text-brand-text app-border-brand-soft border'
+                            : 'app-text-soft app-hover-bg-surface-3 app-hover-text-strong',
+                    ]"
+                    @click="switchPeriod('yearly')"
+                >
                     <span>{{ t('billing.yearly') }}</span>
-                    <span v-if="yearlyDiscount !== null" class="app-chip app-chip-brand">-{{ yearlyDiscount }}%</span>
+                    <UBadge color="primary" variant="soft" size="xs" v-if="yearlyDiscount !== null" class="rounded-full">-{{ yearlyDiscount }}%</UBadge>
                 </button>
             </div>
         </div>
 
         <!-- 未打开支付弹窗时的购买提示：payError 平时只在弹窗内渲染，弹窗没开就没人看到，点了按钮等于静默失败 -->
-        <div v-if="payError && !showPayModal" class="app-alert app-alert-warning mx-auto max-w-2xl">
-            <span class="text-xs">{{ payError }}</span>
-        </div>
+        <UAlert color="warning" variant="soft" v-if="payError && !showPayModal" class="mx-auto max-w-2xl"
+            ><template #description
+                ><span class="text-xs">{{ payError }}</span></template
+            ></UAlert
+        >
 
         <!-- 套餐卡片网格 -->
         <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
             <div
                 v-for="p in plans"
                 :key="p.id"
-                :class="['app-card relative flex flex-col justify-between p-6 sm:p-8', p.code === statusData?.plan?.code ? 'app-card-brand' : '']"
+                :class="[
+                    'app-border-line app-bg-surface relative flex flex-col justify-between rounded-2xl border p-6 shadow-sm sm:p-8',
+                    p.code === statusData?.plan?.code ? 'app-ring-brand' : '',
+                ]"
             >
                 <div
                     v-if="p.code === 'pro'"
@@ -342,7 +372,9 @@ function planActionLabel(plan: Plan): string {
                 <div>
                     <div class="flex items-center justify-between">
                         <h3 class="text-xl font-black">{{ p.name }}</h3>
-                        <span v-if="p.code === statusData?.plan?.code" class="app-badge app-badge-success">{{ t('billing.currentPlan') }}</span>
+                        <UBadge color="success" variant="soft" size="sm" v-if="p.code === statusData?.plan?.code" class="rounded-full">{{
+                            t('billing.currentPlan')
+                        }}</UBadge>
                     </div>
                     <p class="app-text-muted mt-2 min-h-[36px] text-xs leading-relaxed">{{ p.description }}</p>
 
@@ -371,25 +403,20 @@ function planActionLabel(plan: Plan): string {
 
                 <div class="mt-8">
                     <!-- 当前付费套餐仍可续费（服务端顺延到期时间），只有免费档保持禁用展示态 -->
-                    <button v-if="isDisabledPlan(p)" disabled class="app-btn app-btn-outline w-full">
+                    <UButton color="neutral" variant="outline" v-if="isDisabledPlan(p)" disabled>
                         {{ t('billing.currentPlan') }}
-                    </button>
-                    <button v-else :disabled="paying" class="app-btn app-btn-primary w-full !py-3" @click="handleBuy(p)">
+                    </UButton>
+                    <UButton color="primary" variant="solid" v-else :disabled="paying" class="py-3" @click="handleBuy(p)">
                         {{ planActionLabel(p) }}
-                    </button>
+                    </UButton>
                 </div>
             </div>
         </div>
 
         <!-- 支付弹窗 Modal -->
-        <div v-if="showPayModal" ref="payModalPanel" class="app-modal-backdrop" role="dialog" aria-modal="true" :aria-label="t('billing.payMethod')">
-            <div class="app-modal">
-                <div class="app-modal-header">
-                    <h3 class="text-sm font-bold">{{ t('billing.payMethod') }}</h3>
-                    <button class="app-btn app-btn-ghost app-btn-icon" :aria-label="t('common.close')" @click="closePayModal">✕</button>
-                </div>
-
-                <div class="app-modal-body text-center">
+        <UModal v-model:open="showPayModal" :title="t('billing.payMethod')" @update:open="(value: boolean) => !value && closePayModal()">
+            <template #body>
+                <div class="text-center">
                     <template v-if="paySuccess">
                         <div class="app-text-brand mb-2 text-5xl">✓</div>
                         <h4 class="text-lg font-bold">{{ t('billing.paySuccess') }}</h4>
@@ -406,13 +433,17 @@ function planActionLabel(plan: Plan): string {
                             <p class="app-text-faint mt-2 text-xs">{{ t('billing.scanToPay') }}</p>
                         </div>
 
-                        <div v-if="activeOrder?.mode === 'mock'" class="app-alert app-alert-warning my-4 text-left">
-                            <p class="text-xs font-bold">🛠️ {{ t('billing.mockPay') }}</p>
-                            <p class="mt-1 text-xs opacity-90">{{ t('billing.mockPayHint') }}</p>
-                            <button class="app-btn app-btn-soft mt-3 w-full" @click="handleMockPay">{{ t('billing.mockPayConfirm') }}</button>
-                        </div>
+                        <UAlert v-if="activeOrder?.mode === 'mock'" color="warning" variant="soft" class="my-4 text-left">
+                            <template #description>
+                                <p class="text-xs font-bold">🛠️ {{ t('billing.mockPay') }}</p>
+                                <p class="mt-1 text-xs opacity-90">{{ t('billing.mockPayHint') }}</p>
+                                <UButton color="primary" variant="soft" class="mt-3" @click="handleMockPay">{{ t('billing.mockPayConfirm') }}</UButton>
+                            </template>
+                        </UAlert>
 
-                        <p v-if="payError" class="app-alert app-alert-danger mt-3">{{ payError }}</p>
+                        <UAlert v-if="payError" color="error" variant="soft" class="mt-3">
+                            <template #description>{{ payError }}</template>
+                        </UAlert>
 
                         <div class="app-text-faint mt-4 flex items-center justify-center gap-2 text-xs">
                             <span class="app-bg-brand inline-block h-2 w-2 animate-ping rounded-full" />
@@ -420,15 +451,14 @@ function planActionLabel(plan: Plan): string {
                         </div>
                     </template>
                 </div>
-
-                <div class="app-modal-footer">
-                    <button class="app-btn app-btn-outline" @click="closePayModal">{{ t('common.close') }}</button>
-                </div>
-            </div>
-        </div>
+            </template>
+            <template #footer>
+                <UButton color="neutral" variant="outline" @click="closePayModal">{{ t('common.close') }}</UButton>
+            </template>
+        </UModal>
 
         <!-- 常见问题解答 FAQ -->
-        <div class="app-card space-y-4 p-6 sm:p-8">
+        <UCard :ui="{ body: 'p-0' }" class="space-y-4 p-6 sm:p-8">
             <div class="text-center sm:text-left">
                 <h3 class="flex items-center gap-2 text-lg font-black">
                     <span>❓</span>
@@ -437,24 +467,26 @@ function planActionLabel(plan: Plan): string {
                 <p class="app-text-faint mt-1 text-xs">{{ t('billing.faqSubtitle') }}</p>
             </div>
             <div class="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
-                <div class="app-panel p-4">
+                <div class="app-border-line app-bg-surface-2 rounded-xl border p-4">
                     <p class="text-default text-sm font-bold">💡 {{ t('billing.faq1Q') }}</p>
                     <p class="app-text-muted mt-2 text-xs leading-relaxed">{{ t('billing.faq1A') }}</p>
                 </div>
-                <div class="app-panel p-4">
+                <div class="app-border-line app-bg-surface-2 rounded-xl border p-4">
                     <p class="text-default text-sm font-bold">💳 {{ t('billing.faq2Q') }}</p>
                     <p class="app-text-muted mt-2 text-xs leading-relaxed">{{ t('billing.faq2A') }}</p>
                 </div>
             </div>
-        </div>
+        </UCard>
 
         <!-- 历史订单记录 -->
-        <div class="app-card p-6 sm:p-8">
+        <UCard :ui="{ body: 'p-0' }" class="p-6 sm:p-8">
             <h3 class="text-lg font-black">{{ t('nav.orders') }}</h3>
             <p class="app-text-faint mt-0.5 text-xs">{{ t('billing.recentOrdersHint') }}</p>
 
             <div class="mt-4 overflow-x-auto">
-                <table class="app-table">
+                <table
+                    class="[&_thead]:app-bg-surface-2 [&_thead]:text-xxs [&_thead]:app-text-muted [&_tbody_tr+tr]:app-border-line [&_tbody_tr:hover]:app-bg-surface-2 w-full border-collapse text-xs [&_tbody_tr+tr]:border-t [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_td]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:whitespace-nowrap [&_thead]:font-bold"
+                >
                     <thead>
                         <tr>
                             <th>{{ t('billing.orderNo') }}</th>
@@ -474,7 +506,13 @@ function planActionLabel(plan: Plan): string {
                             <td class="font-bold">¥{{ formatYuan(o.amountCents) }}</td>
                             <td class="app-text-soft">{{ o.provider === 'wechat' ? t('billing.wechatPay') : t('billing.mockPay') }}</td>
                             <td>
-                                <span :class="['app-badge', orderStatusTone(o.status)]">{{ t(orderStatusLabelKey(o.status)) }}</span>
+                                <span
+                                    :class="[
+                                        'text-xxs inline-flex items-center gap-1 rounded-full px-2 py-0.5 leading-normal font-bold',
+                                        orderStatusTone(o.status),
+                                    ]"
+                                    >{{ t(orderStatusLabelKey(o.status)) }}</span
+                                >
                             </td>
                             <td class="app-text-faint">{{ formatDate(o.createdAt) }}</td>
                         </tr>
@@ -484,6 +522,6 @@ function planActionLabel(plan: Plan): string {
                     </tbody>
                 </table>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

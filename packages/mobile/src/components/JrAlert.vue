@@ -10,15 +10,15 @@ const props = withDefaults(
 );
 
 const levelClasses: Record<string, string> = {
-    info: 'app-alert-info',
-    success: 'app-alert-success',
-    warning: 'app-alert-warning',
-    danger: 'app-alert-danger',
+    info: 'app-bg-info-soft app-border-info-soft app-text-info',
+    success: 'app-bg-success-soft app-border-success-soft app-text-success',
+    warning: 'app-bg-warning-soft app-border-warning-soft app-text-warning',
+    danger: 'app-bg-danger-soft app-border-danger-soft app-text-danger',
 };
 
 const cls = computed(() => levelClasses[props.level ?? 'info'] ?? levelClasses.info);
 </script>
 
 <template>
-    <div :class="['app-alert my-2.5', cls]" role="alert">{{ message }}</div>
+    <div :class="['my-2.5 flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed', cls]" role="alert">{{ message }}</div>
 </template>

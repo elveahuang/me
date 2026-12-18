@@ -13,36 +13,36 @@ const quotaPercent = computed(() => quotaUsedPercent(membership.value?.usedToday
 <template>
     <div class="space-y-6">
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <div class="app-card p-5">
+            <UCard :ui="{ body: 'p-0' }" class="p-5">
                 <div class="app-text-faint flex items-center justify-between text-xs font-medium">
                     <span>{{ t('nav.conversations') }}</span>
                     <AppIcon name="chat-outline" :size="16" />
                 </div>
                 <div class="mt-2 text-2xl font-black">{{ stats?.totalConversations ?? 0 }}</div>
-            </div>
-            <div class="app-card p-5">
+            </UCard>
+            <UCard :ui="{ body: 'p-0' }" class="p-5">
                 <div class="app-text-faint flex items-center justify-between text-xs font-medium">
                     <span>{{ t('billing.usedToday') }}</span>
                     <AppIcon name="lightning-bolt-outline" :size="16" />
                 </div>
                 <div class="mt-2 text-2xl font-black">{{ membership?.usedToday ?? 0 }}</div>
-            </div>
-            <div class="app-card p-5">
+            </UCard>
+            <UCard :ui="{ body: 'p-0' }" class="p-5">
                 <div class="app-text-faint flex items-center justify-between text-xs font-medium">
                     <span>{{ t('profile.memberLevel') }}</span>
                     <AppIcon name="crown-outline" :size="16" />
                 </div>
                 <div class="mt-2 truncate text-base font-black">{{ membership?.plan?.name || t('billing.freePlan') }}</div>
-            </div>
+            </UCard>
         </div>
 
         <!-- 额度卡片 -->
-        <div class="app-card p-6">
+        <UCard :ui="{ body: 'p-0' }" class="p-6">
             <div>
                 <h2 class="text-base font-black">{{ t('profile.quotaUsage') }}</h2>
                 <p class="app-text-faint mt-0.5 text-xs">{{ t('billing.subtitle') }}</p>
 
-                <div class="app-panel mt-5 p-4">
+                <div class="app-border-line app-bg-surface-2 mt-5 rounded-xl border p-4">
                     <div class="app-text-soft flex items-center justify-between text-xs font-semibold">
                         <span>{{ t('billing.usedToday') }}</span>
                         <span>
@@ -50,7 +50,7 @@ const quotaPercent = computed(() => quotaUsedPercent(membership.value?.usedToday
                             {{ membership?.chatQuotaPerDay === null ? t('billing.unlimited') : `${membership?.chatQuotaPerDay ?? 0}` }}
                         </span>
                     </div>
-                    <div class="app-progress mt-2.5">
+                    <div class="app-bg-surface-3 mt-2.5 h-2 w-full overflow-hidden rounded-full">
                         <div
                             class="h-full rounded-full transition-all duration-500"
                             :style="{
@@ -73,6 +73,6 @@ const quotaPercent = computed(() => quotaUsedPercent(membership.value?.usedToday
                     {{ membership?.expiresAt ? formatDate(membership.expiresAt) : t('billing.unlimited') }}
                 </span>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

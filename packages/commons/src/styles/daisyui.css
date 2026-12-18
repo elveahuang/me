@@ -23,13 +23,14 @@ body {
     --color-accent-content: var(--app-white);
     --color-neutral: var(--app-text-color);
     --color-neutral-content: var(--app-surface);
-    --color-info: var(--app-info-color);
+    /* 状态色取 *-text 深/浅色阶：浅色下深字配白，深色下浅字配黑，满足正文对比度 */
+    --color-info: var(--app-info-color-text);
     --color-info-content: var(--app-white);
-    --color-success: var(--app-success-color);
+    --color-success: var(--app-success-color-text);
     --color-success-content: var(--app-white);
-    --color-warning: var(--app-warning-color);
-    --color-warning-content: var(--app-black);
-    --color-error: var(--app-error-color);
+    --color-warning: var(--app-warning-color-text);
+    --color-warning-content: var(--app-white);
+    --color-error: var(--app-error-color-text);
     --color-error-content: var(--app-white);
 
     --radius-selector: var(--app-radius-sm);
@@ -40,4 +41,12 @@ body {
     --border: 1px;
     --depth: 1;
     --noise: 0;
+}
+
+html.dark body {
+    --color-secondary-content: var(--app-black);
+    --color-info-content: var(--app-black);
+    --color-success-content: var(--app-black);
+    --color-warning-content: var(--app-black);
+    --color-error-content: var(--app-black);
 }

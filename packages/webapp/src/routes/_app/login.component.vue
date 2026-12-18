@@ -67,7 +67,7 @@ function loginWithWechat() {
 
 <template>
     <div class="mx-auto mt-10 w-full max-w-md">
-        <div class="app-card overflow-hidden">
+        <UCard :ui="{ body: 'p-0' }" class="overflow-hidden">
             <!-- 顶部品牌区 -->
             <div class="app-bg-brand-gradient px-8 py-7 text-center">
                 <div class="app-on-brand-tile mx-auto flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-black backdrop-blur-sm">ME</div>
@@ -79,26 +79,28 @@ function loginWithWechat() {
                 <form class="space-y-4" @submit.prevent="submit">
                     <div>
                         <label for="login-email" class="app-text-soft mb-1.5 block text-xs font-bold">{{ t('profile.email') }}</label>
-                        <input id="login-email" v-model="email" type="email" required autocomplete="email" class="app-input" placeholder="you@example.com" />
+                        <UInput size="sm" id="login-email" v-model="email" type="email" required autocomplete="email" placeholder="you@example.com" />
                     </div>
                     <div>
                         <label for="login-password" class="app-text-soft mb-1.5 block text-xs font-bold">{{ t('auth.password') }}</label>
-                        <input
+                        <UInput
+                            size="sm"
                             id="login-password"
                             v-model="password"
                             type="password"
                             required
                             autocomplete="current-password"
-                            class="app-input"
                             placeholder="••••••••"
                         />
                     </div>
 
-                    <p v-if="error" class="app-alert app-alert-danger">{{ error }}</p>
+                    <UAlert color="error" variant="soft" v-if="error"
+                        ><template #description>{{ error }}</template></UAlert
+                    >
 
-                    <button type="submit" :disabled="loading" class="app-btn app-btn-primary w-full !py-3">
+                    <UButton color="primary" variant="solid" type="submit" :disabled="loading" class="py-3">
                         {{ loading ? t('common.loading') : t('nav.login') }}
-                    </button>
+                    </UButton>
                 </form>
 
                 <div v-if="wechatEnabled" class="mt-6">
@@ -108,17 +110,17 @@ function loginWithWechat() {
                             <span class="app-text-faint px-2" style="background-color: var(--app-surface)">OR</span>
                         </div>
                     </div>
-                    <button type="button" class="app-btn app-btn-outline w-full !py-3" @click="loginWithWechat">
+                    <UButton color="neutral" variant="outline" type="button" class="py-3" @click="loginWithWechat">
                         <span>💬</span>
                         <span>{{ t('auth.wechatLogin') }}</span>
-                    </button>
+                    </UButton>
                 </div>
 
                 <p class="app-text-muted mt-6 text-center text-xs">
                     {{ t('auth.noAccount') }}
-                    <Link to="/register" class="app-link">{{ t('nav.register') }}</Link>
+                    <Link to="/register" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.register') }}</Link>
                 </p>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

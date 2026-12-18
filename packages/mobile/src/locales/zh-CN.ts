@@ -1,7 +1,6 @@
 export default {
     common: {
         appName: 'ME 智能体',
-        adminBadge: '管理员',
         passwordMismatch: '两次输入的新密码不一致',
         passwordMinLength: '密码长度至少 8 位',
         loading: '加载中…',
@@ -143,6 +142,11 @@ export default {
         exportRoleUser: '用户',
         exportReasoning: '深度思考过程',
         exportOpen: '打开',
+        renameConversation: '重命名会话',
+        renamePlaceholder: '输入新的会话标题（最多 100 字）',
+        switchAgent: '切换智能体',
+        selectAgent: '选择智能体',
+        searchAgent: '搜索智能体…',
     },
     agents: {
         title: '智能体广场',
@@ -199,6 +203,8 @@ export default {
         hotBadge: '热门',
         plansEmpty: '暂无可购买的套餐',
         ordersEmpty: '暂无订单记录',
+        allOrders: '全部订单',
+        ordersSubtitle: '查看历史会员订单与当前状态',
     },
     profile: {
         memberLevel: '会员特权',
@@ -219,5 +225,6 @@ export default {
         zhCN: '简体中文',
         enUS: 'English',
         logoutConfirm: '确认退出登录？',
+        saved: '已保存',
     },
 };

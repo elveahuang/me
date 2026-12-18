@@ -14,10 +14,10 @@ const bulletins = ref<BulletinRecord[]>([]);
 const dismissed = ref<string[]>([]);
 
 const levelClass: Record<string, string> = {
-    info: 'app-alert-info',
-    success: 'app-alert-success',
-    warning: 'app-alert-warning',
-    danger: 'app-alert-danger',
+    info: 'app-bg-info-soft app-border-info-soft app-text-info',
+    success: 'app-bg-success-soft app-border-success-soft app-text-success',
+    warning: 'app-bg-warning-soft app-border-warning-soft app-text-warning',
+    danger: 'app-bg-danger-soft app-border-danger-soft app-text-danger',
 };
 
 async function load() {
@@ -55,14 +55,27 @@ function dismiss(id: string) {
 
 <template>
     <div v-if="visible.length" class="space-y-2">
-        <div v-for="item in visible" :key="item.id" :class="['app-alert', levelClass[item.level] ?? 'app-alert-info']">
+        <div
+            v-for="item in visible"
+            :key="item.id"
+            :class="[
+                'flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed',
+                levelClass[item.level] ?? 'app-bg-info-soft app-border-info-soft app-text-info',
+            ]"
+        >
             <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.title" class="h-10 w-10 shrink-0 rounded-lg object-cover" />
             <div class="min-w-0 flex-1">
                 <p class="text-xs font-bold">{{ item.title }}</p>
                 <p v-if="item.content" class="mt-0.5 text-xs leading-relaxed opacity-90">{{ item.content }}</p>
                 <p v-if="item.endsAt" class="app-text-xxs mt-1 opacity-70">{{ t('common.endsAt', { date: formatDate(item.endsAt) }) }}</p>
             </div>
-            <a v-if="item.linkUrl" :href="item.linkUrl" class="app-btn app-btn-soft shrink-0 !px-3 !py-1 !text-xs" target="_blank" rel="noopener">
+            <a
+                v-if="item.linkUrl"
+                :href="item.linkUrl"
+                class="app-bg-brand-soft app-text-brand-text app-border-brand-soft inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border px-3 py-1 text-xs leading-tight font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55"
+                target="_blank"
+                rel="noopener"
+            >
                 {{ item.linkText || t('common.more') }}
             </a>
             <!-- -m 抵消 padding 的占位，只扩大触摸热区（icon 14px 裸放小于任何触控标准） -->
