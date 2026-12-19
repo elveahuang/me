@@ -19,6 +19,7 @@ export function useChatAttachments() {
         fileEmpty: t('attachments.uploadFileEmpty'),
         fileTooLarge: (maxMb) => t('attachments.uploadFileTooLarge', { maxMb }),
         mimeTypeNotAllowed: (mimeType) => t('attachments.uploadFileMimeNotAllowed', { mimeType }),
+        uploadTimeout: t('attachments.uploadTimeout'),
     };
 
     /** 待发送的附件（发送成功后清空；失败时保留，避免用户重选） */

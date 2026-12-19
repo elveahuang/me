@@ -243,17 +243,22 @@ export const knowledgeBases = pgTable('knowledge_bases', {
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
-export const kbDocuments = pgTable('kb_documents', {
-    id: text('id').primaryKey(),
-    kbId: text('kb_id')
-        .notNull()
-        .references(() => knowledgeBases.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    content: text('content').notNull(),
-    chunkCount: integer('chunk_count').notNull().default(0),
-    status: text('status').notNull().default('ready'), // processing | ready | failed
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-});
+export const kbDocuments = pgTable(
+    'kb_documents',
+    {
+        id: text('id').primaryKey(),
+        kbId: text('kb_id')
+            .notNull()
+            .references(() => knowledgeBases.id, { onDelete: 'cascade' }),
+        title: text('title').notNull(),
+        content: text('content').notNull(),
+        chunkCount: integer('chunk_count').notNull().default(0),
+        status: text('status').notNull().default('ready'), // processing | ready | failed
+        createdAt: timestamp('created_at').notNull().defaultNow(),
+        // 文档列表按知识库过滤并按创建时间倒序；外键级联删除（删知识库）同样走这个索引
+    },
+    (t) => [index('kb_documents_kb_created_idx').on(t.kbId, t.createdAt)],
+);
 
 export const kbChunks = pgTable(
     'kb_chunks',
@@ -269,7 +274,8 @@ export const kbChunks = pgTable(
         embedding: pgVector('embedding'),
         createdAt: timestamp('created_at').notNull().defaultNow(),
     },
-    (table) => [index('kb_chunks_kb_id_idx').on(table.kbId), index('kb_chunks_document_id_idx').on(table.documentId)],
+    // (kb_id, id) 支撑重建索引的键集分页：WHERE kb_id = ? AND id > ? ORDER BY id
+    (table) => [index('kb_chunks_kb_id_idx').on(table.kbId, table.id), index('kb_chunks_document_id_idx').on(table.documentId)],
 );
 
 export const agentKnowledgeBases = pgTable(
@@ -303,6 +309,8 @@ export const conversations = pgTable(
         index('conversations_user_id_idx').on(table.userId),
         index('conversations_agent_id_idx').on(table.agentId),
         index('conversations_user_updated_idx').on(table.userId, table.updatedAt),
+        // 管理端会话列表按最近活动全局排序
+        index('conversations_updated_at_idx').on(table.updatedAt),
     ],
 );
 
@@ -488,6 +496,41 @@ export const attachments = pgTable(
         index('attachments_created_at_idx').on(t.createdAt),
         index('attachments_user_created_idx').on(t.userId, t.createdAt),
         uniqueIndex('attachments_user_object_key_idx').on(t.userId, t.objectKey),
+        // 删除/切换存储配置时按配置归属批量定位对象
+        index('attachments_storage_config_id_idx').on(t.storageConfigId),
+    ],
+);
+
+// ==========================================
+// 预签名上传台账
+// ==========================================
+// 每次签发预签名地址前先登记一行：配额在签发时就按声明大小预留，complete 只认台账里属于当前用户的对象，
+// 超过有效期仍未完成的记录由后台清理回收并释放预留配额。
+export const attachmentUploads = pgTable(
+    'attachment_uploads',
+    {
+        id: text('id').primaryKey(),
+        userId: text('user_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        storageConfigId: text('storage_config_id').references(() => storageConfigs.id, { onDelete: 'set null' }),
+        objectKey: text('object_key').notNull(),
+        filename: text('filename').notNull(),
+        mimeType: text('mime_type').notNull().default('application/octet-stream'),
+        // 登记附件时的业务分类（chat / avatar / document / image / other），签发时写入
+        category: text('category').notNull().default('other'),
+        // 客户端声明的大小：签发时据此预留配额，登记附件时以对象存储回报的实际大小为准
+        declaredSize: integer('declared_size').notNull().default(0),
+        status: text('status').notNull().default('pending'), // pending | completed | abandoned
+        expiresAt: timestamp('expires_at').notNull(),
+        completedAt: timestamp('completed_at'),
+        createdAt: timestamp('created_at').notNull().defaultNow(),
+        updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    },
+    (t) => [
+        uniqueIndex('attachment_uploads_user_object_key_idx').on(t.userId, t.objectKey),
+        index('attachment_uploads_status_expires_idx').on(t.status, t.expiresAt),
+        index('attachment_uploads_user_created_idx').on(t.userId, t.createdAt),
     ],
 );
 
@@ -594,6 +637,8 @@ export const backgroundJobs = pgTable(
         leaseUntil: timestamp('lease_until'),
         leaseToken: text('lease_token'),
         lastError: text('last_error'),
+        // 失败重试的最早执行时刻：领取条件之一，按尝试次数指数退避，避免坏任务被立即反复领取
+        nextRunAt: timestamp('next_run_at'),
         result: jsonb('result').$type<Record<string, unknown> | null>(),
         createdAt: timestamp('created_at').notNull().defaultNow(),
         updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -635,6 +680,7 @@ export type UserMembership = typeof userMemberships.$inferSelect;
 export type UsageCounter = typeof usageCounters.$inferSelect;
 export type StorageConfig = typeof storageConfigs.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;
+export type AttachmentUpload = typeof attachmentUploads.$inferSelect;
 export type News = typeof news.$inferSelect;
 export type Bulletin = typeof bulletins.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;

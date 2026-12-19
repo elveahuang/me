@@ -4,6 +4,7 @@ import { apiHandlers, type ApiStartHandlers } from '../utils/api-route';
 import { auth } from '../utils/auth';
 import { getClientIp } from '../utils/client-ip';
 import { isAuthOriginAllowed } from '../utils/cors';
+import { readEnv } from '../utils/env';
 import { createApiError } from '../utils/errors';
 import { errorLogFields, logger } from '../utils/logger';
 import {
@@ -19,6 +20,12 @@ import {
 } from '../utils/wechat';
 
 const CLEAR_STATE_COOKIE = 'wechat_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0';
+
+/**
+ * 移动端自带的 OAuth nonce：回调时原样带回（`#state=`），App 据此确认这次回跳是自己发起的。
+ * 没有它，任何人都能用自己的 token 拼出回跳地址发给受害者（登录 CSRF）。
+ */
+const CLIENT_STATE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 function htmlPage(message: string) {
     return `<meta charset="utf-8"><body style="font-family:sans-serif;padding:40px;text-align:center;color:#333">${message}</body>`;
@@ -56,12 +63,19 @@ export function handleGetAuthWechat(c: ApiContext) {
     }
     const redirect = target.kind === 'mobile' ? target.url : target.path;
 
+    // 移动端 nonce 只对 client=mobile 开放，并限定字符集与长度后存进 state cookie，回调时带回
+    const clientState = c.req.query('state') ?? '';
+    if (clientState && (client !== 'mobile' || !CLIENT_STATE_PATTERN.test(clientState))) {
+        throw createApiError({ statusCode: 400, statusMessage: '非法的 state' });
+    }
+
     const state = crypto.randomBytes(16).toString('hex');
-    const redirectUri = process.env.WECHAT_OAUTH_REDIRECT_URL ?? `${process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'}/api/auth/wechat/callback`;
+    const redirectUri = readEnv('WECHAT_OAUTH_REDIRECT_URL') ?? `${readEnv('BETTER_AUTH_URL') ?? 'http://localhost:3000'}/api/auth/wechat/callback`;
     const authorizeUrl = buildWechatAuthorizeUrl({ redirectUri, state });
 
     const secure = process.env.NODE_ENV === 'production' ? ' Secure;' : '';
-    const stateCookie = `wechat_oauth_state=${state}|${encodeURIComponent(redirect)}; Path=/; HttpOnly; SameSite=Lax;${secure} Max-Age=300`;
+    const bound = [state, encodeURIComponent(redirect), clientState].filter(Boolean).join('|');
+    const stateCookie = `wechat_oauth_state=${bound}; Path=/; HttpOnly; SameSite=Lax;${secure} Max-Age=300`;
 
     c.header('set-cookie', stateCookie);
     return c.redirect(authorizeUrl, 302);
@@ -84,7 +98,7 @@ export async function handleGetAuthWechatCallback(c: ApiContext) {
         }
 
         const stateValue = cookieState.split('=').slice(1).join('=');
-        const [expectedState, rawRedirect] = stateValue.split('|');
+        const [expectedState, rawRedirect, clientState = ''] = stateValue.split('|');
         if (state !== expectedState) {
             throw createApiError({ statusCode: 400, statusMessage: '授权状态校验失败' });
         }
@@ -110,9 +124,10 @@ export async function handleGetAuthWechatCallback(c: ApiContext) {
         }
 
         if (target.kind === 'mobile') {
-            const sep = target.url.includes('#') ? '' : '#';
+            // token 与 state 只放在 URL 片段里：片段不会随请求发往服务器，也不进服务端访问日志与 Referer
+            const fragment = new URLSearchParams({ token: sessionToken, ...(clientState ? { state: clientState } : {}) }).toString();
             c.header('set-cookie', CLEAR_STATE_COOKIE);
-            return c.redirect(`${target.url}${sep}token=${sessionToken}`, 302);
+            return c.redirect(`${target.url}${target.url.includes('#') ? '&' : '#'}${fragment}`, 302);
         }
 
         const cookieVal = await sessionCookie(sessionToken);
@@ -133,7 +148,7 @@ export async function handleGetAuthWechatCallback(c: ApiContext) {
 
 export function handleGetAuthWechatStatus(c: ApiContext) {
     if (c.req.query('client') === 'mobile') {
-        const mobileBase = process.env.MOBILE_APP_URL;
+        const mobileBase = readEnv('MOBILE_APP_URL');
         let redirectUrl: string | null = null;
         if (mobileBase) {
             try {

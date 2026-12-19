@@ -148,7 +148,13 @@ const filteredAgents = computed(() => {
                 </ion-buttons>
             </ion-toolbar>
             <ion-toolbar class="px-2">
-                <ion-searchbar v-model="searchKeyword" :placeholder="t('agents.searchPlaceholder')" :debounce="200" class="p-0 text-xs" />
+                <ion-searchbar
+                    v-model="searchKeyword"
+                    :placeholder="t('agents.searchPlaceholder')"
+                    :aria-label="t('agents.searchPlaceholder')"
+                    :debounce="200"
+                    class="p-0 text-xs"
+                />
             </ion-toolbar>
             <!-- 分类滑动胶囊栏 -->
             <div class="app-no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2 text-xs">
@@ -203,7 +209,7 @@ const filteredAgents = computed(() => {
                         v-for="agent in filteredAgents"
                         :key="agent.id"
                         :to="`/chat/${agent.id}`"
-                        class="app-border-line app-bg-surface relative flex flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all transition-transform hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97]"
+                        class="app-border-line app-bg-surface relative flex flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97]"
                     >
                         <button
                             type="button"

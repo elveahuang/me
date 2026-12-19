@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
+import { fetchUpload } from '~/lib/upload';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
@@ -267,10 +268,13 @@ async function addDoc() {
             const form = new FormData();
             form.append('file', file);
             if (docForm.title) form.append('title', docForm.title);
-            created = await $fetch<{ status?: string }>(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`, {
-                method: 'POST',
-                body: form,
-            });
+            // 小文档是同步向量化的：默认 30 秒的超时可能在服务端还在嵌入时就先判失败，按文件大小放宽
+            created = await fetchUpload<{ status?: string }>(
+                `/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`,
+                form,
+                file.size,
+                t('attachments.uploadTimeout'),
+            );
         } else {
             if (!docForm.content.trim()) {
                 message.value = t('adminForm.kbDocNeedContent');

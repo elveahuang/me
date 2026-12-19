@@ -98,9 +98,10 @@ export function isPrivateAddress(ip: string): boolean {
 }
 
 /**
- * 校验管理员配置的出站基址（模型供应商 baseUrl、MCP url）是否为合法 http/https 绝对地址。
- * 只做协议/可解析性校验，不做私网拦截：自建模型网关与内网 MCP 是合法部署形态，
- * 运行期出站是否放行由 assertSafeOutboundUrl（受 ALLOW_PRIVATE_OUTBOUND 控制）负责。
+ * 校验管理员配置的出站基址（模型供应商 baseUrl、MCP url、HTTP 工具 URL）是否为合法 http/https 绝对地址。
+ * 只做协议/可解析性校验，不做私网拦截：自建模型网关与内网 MCP 是合法部署形态。
+ * 注意信任边界：**HTTP 工具运行期**经模型自主生成参数执行，受 assertSafeOutboundUrl（ALLOW_PRIVATE_OUTBOUND）约束；
+ * 模型供应商与 MCP 属于管理员可信配置，运行期不经该 SSRF 校验，管理员可指向内网自建服务。
  * 返回去掉末尾斜杠的规范化地址。
  */
 export function assertAbsoluteHttpUrl(label: string, raw: unknown): string {

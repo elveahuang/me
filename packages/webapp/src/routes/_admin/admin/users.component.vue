@@ -152,7 +152,17 @@ async function submitResetPassword() {
     }
 }
 
-async function action(userId: string, act: string, extra?: Record<string, unknown>) {
+/**
+ * 行内高危操作（改角色 / 封禁 / 解封 / 删除）的在途用户 id。
+ * 请求期间全部行内按钮一并禁用：既挡住同一行的重复提交，也避免两个操作交错重拉列表时互相覆盖结果。
+ */
+const actingUserId = ref<string | null>(null);
+
+/** 角色值 → i18n 键：确认文案里要点名目标角色 */
+const ROLE_LABEL: Record<string, string> = { user: 'adminForm.roleUser', editor: 'adminForm.roleEditor', admin: 'adminForm.roleAdmin' };
+
+/** 返回是否成功：调用方据此决定要不要把下拉框拨回原值 */
+async function action(userId: string, act: string, extra?: Record<string, unknown>): Promise<boolean> {
     loadError.value = '';
     try {
         await $fetch('/api/admin/users/action', {
@@ -160,26 +170,73 @@ async function action(userId: string, act: string, extra?: Record<string, unknow
             body: { userId, action: act, ...extra },
         });
         await load();
+        return true;
     } catch (e) {
         // 失败必须重新拉取：否则下拉框停留在新选的角色上，看起来像改成功了
         loadError.value = extractApiError(e, t('adminForm.operationFailed'));
         await load();
+        return false;
     }
 }
 
-async function setRole(userId: string, event: Event) {
-    const role = (event.target as HTMLSelectElement).value as 'admin' | 'editor' | 'user';
-    await action(userId, 'set-role', { role });
+async function setRole(user: AdminUser, event: Event) {
+    const select = event.target as HTMLSelectElement;
+    const role = select.value as 'admin' | 'editor' | 'user';
+    /**
+     * :value 是单向绑定：u.role 没变时 Vue 不会重新 patch 这个属性，取消或失败后
+     * 下拉框会一直停在新选的选项上，看起来像已经改了，所以手动拨回服务端的真实角色。
+     */
+    const restore = () => {
+        select.value = user.role;
+    };
+    if (role === user.role) return;
+    if (actingUserId.value) {
+        restore();
+        return;
+    }
+    // 改角色直接决定对方能不能进管理后台，执行前必须点名用户与目标角色确认
+    const confirmed = await confirmDialog(t('adminForm.userSetRoleConfirm', { email: user.email, role: t(ROLE_LABEL[role] ?? role) }), {
+        tone: 'danger',
+    });
+    if (!confirmed) {
+        restore();
+        return;
+    }
+    actingUserId.value = user.id;
+    try {
+        const ok = await action(user.id, 'set-role', { role });
+        if (!ok) restore();
+    } finally {
+        actingUserId.value = null;
+    }
 }
 
-async function removeUser(userId: string) {
-    if (!(await confirmDialog(t('adminForm.deleteConfirm')))) return;
+/** 封禁 / 解封共用：封禁会立刻切断对方对平台的访问，执行前点名用户确认 */
+async function setBanned(user: AdminUser) {
+    if (actingUserId.value) return;
+    const banning = !user.banned;
+    const message = banning ? t('adminForm.userBanConfirm', { email: user.email }) : t('adminForm.userUnbanConfirm', { email: user.email });
+    if (!(await confirmDialog(message, banning ? { tone: 'danger' } : {}))) return;
+    actingUserId.value = user.id;
+    try {
+        await action(user.id, banning ? 'ban' : 'unban');
+    } finally {
+        actingUserId.value = null;
+    }
+}
+
+async function removeUser(user: AdminUser) {
+    if (actingUserId.value) return;
+    if (!(await confirmDialog(t('adminForm.userDeleteConfirm', { email: user.email }), { tone: 'danger' }))) return;
+    actingUserId.value = user.id;
     loadError.value = '';
     try {
-        await $fetch(`/api/admin/users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+        await $fetch(`/api/admin/users/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
         await load();
     } catch (e) {
         loadError.value = extractApiError(e, t('adminForm.deleteFailed'));
+    } finally {
+        actingUserId.value = null;
     }
 }
 </script>
@@ -307,8 +364,9 @@ async function removeUser(userId: string) {
                             <select
                                 :value="u.role"
                                 :aria-label="t('adminForm.colRoles') + ' · ' + (u.name || u.email)"
+                                :disabled="actingUserId !== null"
                                 class="app-border-line app-bg-surface app-text-strong w-auto rounded-md border px-2 py-1 text-xs transition-colors outline-none placeholder:text-[var(--app-text-color-placeholder)] focus:border-[var(--app-primary-color)]"
-                                @change="setRole(u.id, $event)"
+                                @change="setRole(u, $event)"
                             >
                                 <option value="user">{{ t('adminForm.roleUser') }}</option>
                                 <option value="editor">{{ t('adminForm.roleEditor') }}</option>
@@ -332,11 +390,15 @@ async function removeUser(userId: string) {
                                 <UButton color="neutral" variant="outline" size="sm" @click="openResetPassword(u)">
                                     {{ t('adminForm.resetPassword') }}
                                 </UButton>
-                                <UButton color="error" variant="soft" size="sm" v-if="!u.banned" @click="action(u.id, 'ban')">
+                                <UButton color="error" variant="soft" size="sm" v-if="!u.banned" :disabled="actingUserId !== null" @click="setBanned(u)">
                                     {{ t('adminForm.ban') }}
                                 </UButton>
-                                <UButton color="neutral" variant="outline" size="sm" v-else @click="action(u.id, 'unban')">{{ t('adminForm.unban') }}</UButton>
-                                <UButton color="neutral" variant="ghost" size="sm" @click="removeUser(u.id)">{{ t('common.delete') }}</UButton>
+                                <UButton color="neutral" variant="outline" size="sm" v-else :disabled="actingUserId !== null" @click="setBanned(u)">{{
+                                    t('adminForm.unban')
+                                }}</UButton>
+                                <UButton color="neutral" variant="ghost" size="sm" :disabled="actingUserId !== null" @click="removeUser(u)">{{
+                                    t('common.delete')
+                                }}</UButton>
                             </div>
                         </td>
                     </tr>

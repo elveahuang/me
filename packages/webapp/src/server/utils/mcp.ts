@@ -106,7 +106,20 @@ export async function connectEnabledMcpServers(serverIds: string[]) {
 }
 
 export function mergeMcpTools(base: AnyServerTool[], connections: McpConnection[]): AnyServerTool[] {
-    return [...base, ...connections.flatMap((c) => c.tools)];
+    // 同名工具只保留先出现的一个（内置/HTTP 工具优先于 MCP）：名称重复会让模型接口拒绝整次请求，
+    // 或让后一个静默覆盖前一个。常见于名字只差符号的两个 MCP 服务器（前缀都归一成 mcp_a_b_），
+    // 以及 HTTP 工具恰好起名成 mcp_xxx 的情况。
+    const seen = new Set<string>();
+    const merged: AnyServerTool[] = [];
+    for (const tool of [...base, ...connections.flatMap((c) => c.tools)]) {
+        if (seen.has(tool.name)) {
+            logger.warn('mcp.duplicate_tool_name_dropped', { tool: tool.name });
+            continue;
+        }
+        seen.add(tool.name);
+        merged.push(tool);
+    }
+    return merged;
 }
 
 export async function closeMcpConnections(connections: McpConnection[]) {

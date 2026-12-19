@@ -5,13 +5,15 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
 import { $fetch } from '~/lib/http';
 import { provideProfileData, type ProfilePageData } from '~/lib/profile-data';
 import { useTransientError } from '~/composables/useTransientError';
+import { useLogout } from '~/composables/useLogout';
 import { Route } from './profile';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 const location = useLocation();
 const navigate = useNavigate();
-const { session, signOut } = useSession();
+const { session } = useSession();
+const { logout } = useLogout();
 
 const loaderData = Route.useLoaderData();
 const meData = ref(loaderData.value?.me ?? null);
@@ -65,15 +67,13 @@ watch(
 
 const { error: logoutError, show: showLogoutError } = useTransientError();
 
-async function logout() {
+async function logoutWithConfirm() {
     if (!(await confirmDialog(t('profile.logoutConfirm')))) return;
     try {
-        await signOut();
+        await logout();
     } catch (e) {
         showLogoutError(extractApiError(e, t('common.error')));
-        return;
     }
-    void navigate({ href: '/login' });
 }
 </script>
 
@@ -114,7 +114,7 @@ async function logout() {
                     >{{ t('nav.admin') }}</Link
                 >
                 <ProfileChangePassword />
-                <UButton color="error" variant="soft" @click="logout">{{ t('nav.logout') }}</UButton>
+                <UButton color="error" variant="soft" @click="logoutWithConfirm">{{ t('nav.logout') }}</UButton>
             </div>
         </div>
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
-import { Link, useNavigate } from '@tanstack/vue-router';
+import { Link } from '@tanstack/vue-router';
+import { useLogout } from '~/composables/useLogout';
 
 /**
  * 用户菜单：头部右侧的纯头像下拉。
@@ -9,21 +10,19 @@ import { Link, useNavigate } from '@tanstack/vue-router';
  * 未登录时由外层直接展示登录、注册按钮。
  */
 const { t } = useI18n();
-const navigate = useNavigate();
-const { session, signOut } = useSession();
+const { session } = useSession();
+const { logout } = useLogout();
 
 /** 登出失败就地显示在菜单面板内（菜单保持打开、会话不清除） */
 const { error: logoutError, show: showLogoutError } = useTransientError();
 
-async function logout() {
+async function handleLogout() {
     try {
-        await signOut();
+        await logout();
     } catch (e) {
         // 登出失败时保留本地会话并提示，不跳 /login，避免「退了还在线上」
         showLogoutError(extractApiError(e, t('common.error')));
-        return;
     }
-    await navigate({ to: '/login' });
 }
 </script>
 
@@ -74,7 +73,7 @@ async function logout() {
                 variant="ghost"
                 block
                 class="app-text-soft app-hover-bg-danger-soft app-hover-text-danger justify-start gap-2 px-3 py-2 text-xs font-semibold"
-                @click="logout"
+                @click="handleLogout"
             >
                 <AppIcon name="logout-variant" :size="16" />
                 <span>{{ t('nav.logout') }}</span>

@@ -2,6 +2,7 @@
 import { extractApiError } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 import { authClient } from '~/utils/auth-client';
+import { invalidateSessionCache, useSession } from '~/lib/app-state';
 import { Link, useLocation, useNavigate } from '@tanstack/vue-router';
 
 const { t } = useI18n();
@@ -49,6 +50,8 @@ async function submit() {
     }
     // 登录接口只回写 cookie，但布局里的 session 是应用级共享状态（initial sessionLoaded=true），
     // 不强制重拉一次会让跳转后的页面仍按未登录渲染，直到整页刷新。
+    // 先作废会话探测缓存：守卫在登录前得出的结论与切换前就在途的探测都不能被新会话沿用
+    invalidateSessionCache();
     await loadSession(true);
     await navigate({ to: safeRedirect((location.value.search as Record<string, unknown>).redirect) });
 }

@@ -44,7 +44,7 @@ onIonViewWillEnter(load);
         <ion-header class="ion-no-border">
             <ion-toolbar>
                 <ion-buttons slot="start">
-                    <ion-back-button default-href="/tabs/me" text="" />
+                    <ion-back-button default-href="/tabs/me" text="" :aria-label="t('common.back')" />
                 </ion-buttons>
                 <ion-title class="text-lg font-black">{{ t('nav.orders') }}</ion-title>
             </ion-toolbar>

@@ -29,6 +29,13 @@
             "when": 1797400000000,
             "tag": "0003_single_route_hardening",
             "breakpoints": true
+        },
+        {
+            "idx": 4,
+            "version": "7",
+            "when": 1797666143709,
+            "tag": "0004_dazzling_lockheed",
+            "breakpoints": true
         }
     ]
 }

@@ -361,10 +361,6 @@ html.dark[data-brand='purple'] body {
         background-color: var(--app-surface-fill);
     }
 
-    .app-bg-overlay {
-        background-color: var(--app-overlay-color);
-    }
-
     .app-bg-line {
         background-color: var(--app-border-color-subtle);
     }
@@ -546,16 +542,11 @@ html.dark[data-brand='purple'] body {
         background-color: var(--app-error-color-soft);
     }
 
-    .app-hover-border-line-strong:hover {
-        border-color: var(--app-border-color-strong);
-    }
-
     .app-hover-border-brand:hover {
         border-color: var(--app-primary-color);
     }
 
-    .app-hover-text-strong:hover,
-    .group:hover .app-group-hover-strong {
+    .app-hover-text-strong:hover {
         color: var(--app-text-color);
     }
 
@@ -578,15 +569,6 @@ html.dark[data-brand='purple'] body {
 
     .app-active-bg-surface-3:active {
         background-color: var(--app-surface-fill);
-    }
-
-    /* 安全区 */
-    .app-safe-top {
-        padding-top: env(safe-area-inset-top, 0px);
-    }
-
-    .app-safe-bottom {
-        padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     /* 悬停显现（触摸设备始终可见） */

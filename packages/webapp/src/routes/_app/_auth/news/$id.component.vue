@@ -38,6 +38,16 @@ watch(
         void load(String(next));
     },
 );
+
+/**
+ * loader 没给出数据时的兜底：未登录、文章不存在与接口失败都会让它返回 null，组件初始停在骨架屏，
+ * 而上面只有路由参数变化才会触发 load()——直接打开或刷新详情页时没有任何东西去拉数据。
+ * 已经有 loader 数据或有错误提示时不再请求。
+ */
+onMounted(() => {
+    if (loaderData.value || error.value || !params.value.id) return;
+    void load(String(params.value.id));
+});
 </script>
 
 <template>
@@ -83,7 +93,14 @@ watch(
                 </div>
             </header>
 
-            <img v-if="article.coverImage" :src="article.coverImage" :alt="article.title" class="max-h-96 w-full rounded-2xl object-cover" />
+            <img
+                v-if="article.coverImage"
+                :src="article.coverImage"
+                :alt="article.title"
+                loading="lazy"
+                decoding="async"
+                class="max-h-96 w-full rounded-2xl object-cover"
+            />
 
             <div v-if="article.summary" class="app-border-line app-bg-surface-2 app-text-muted rounded-xl border p-4 text-xs leading-relaxed">
                 {{ article.summary }}
@@ -97,7 +114,7 @@ watch(
                     <Link
                         v-for="item in article.related"
                         :key="item.id"
-                        :to="`/news/${item.id}`"
+                        :to="`/news/${encodeURIComponent(item.id)}`"
                         class="app-border-line app-bg-surface rounded-2xl border p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                     >
                         <p class="line-clamp-2 text-xs font-bold">{{ item.title }}</p>

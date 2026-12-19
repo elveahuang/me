@@ -1,7 +1,19 @@
 import { chat } from '@tanstack/ai';
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { agentKnowledgeBases, agentMcpServers, agentSkills, agentTools, agents, knowledgeBases, mcpServers, providers, skills, tools } from '../../db/schema';
+import {
+    agentKnowledgeBases,
+    agentMcpServers,
+    agentSkills,
+    agentTools,
+    agents,
+    conversations,
+    knowledgeBases,
+    mcpServers,
+    providers,
+    skills,
+    tools,
+} from '../../db/schema';
 import {
     normalizeAgentIdList,
     normalizeAgentMaxSteps,
@@ -300,6 +312,20 @@ export async function handlePatchAdminAgentsId(c: ApiContext) {
 export async function handleDeleteAdminAgentsId(c: ApiContext) {
     await requireAdmin(c);
     const id = c.req.param('id');
+    const rawForce = c.req.query('force');
+    const force = rawForce === '1' || rawForce === 'true';
+
+    // conversations.agent_id 是 ON DELETE CASCADE：删智能体会连带删掉所有用户与它的聊天记录且不可恢复。
+    // 默认拦截，只有管理员显式带 force=1 才执行级联删除。
+    const [convCount] = await db.select({ n: count() }).from(conversations).where(eq(conversations.agentId, id));
+    const conversationCount = Number(convCount?.n ?? 0);
+    if (conversationCount > 0 && !force) {
+        throw createApiError({
+            statusCode: 409,
+            statusMessage: `该智能体有 ${conversationCount} 个用户会话，删除会连带清除全部聊天记录；确认删除请带 force=1，或改为停用`,
+        });
+    }
+
     const deleted = await db.delete(agents).where(eq(agents.id, id)).returning({ id: agents.id });
     if (!deleted.length) throw createApiError({ statusCode: 404, statusMessage: '智能体不存在' });
     return c.json({ ok: true });
@@ -495,6 +521,8 @@ export async function handlePostAdminProvidersIdTest(c: ApiContext) {
     const [provider] = await db.select().from(providers).where(eq(providers.id, id));
     if (!provider) throw createApiError({ statusCode: 404, statusMessage: '供应商不存在' });
 
+    // 这是管理员在管理后台主动点的连通性自检（与配置保存一样属于管理员可信操作），
+    // 允许指向自建内网模型网关；与对话期模型调用 / HTTP 工具的出站 SSRF 闸门（safeOutboundFetch）分属不同信任边界。
     const baseUrl = provider.baseUrl.replace(/\/+$/, '');
     let res: Response;
     try {

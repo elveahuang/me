@@ -749,13 +749,26 @@ export type ThemeBrand = (typeof THEME_BRANDS)[number];
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 
-export const THEME_STORAGE_KEY = 'ee_theme';
+export const THEME_STORAGE_KEY = 'me_theme';
+/** 迁移前的旧存储键：仅在读取时作为回退，写回一律使用 THEME_STORAGE_KEY */
+export const LEGACY_THEME_STORAGE_KEY = 'ee_theme';
 export const DEFAULT_BRAND: ThemeBrand = 'purple';
 export const DEFAULT_MODE: ThemeMode = 'system';
 
 export interface ThemeState {
     mode: ThemeMode;
     brand: ThemeBrand;
+}
+
+/**
+ * 读取主题偏好并识别是否来自旧键。新键不存在而旧键存在时返回旧值并标记 migrated，
+ * 调用方据此把值写回新键并删除旧键。入参是取值函数而不是 storage 对象，契约保持零 DOM 引用。
+ */
+export function readStoredTheme(get: (key: string) => string | null): { value: string | null; migrated: boolean } {
+    const current = get(THEME_STORAGE_KEY);
+    if (current) return { value: current, migrated: false };
+    const legacy = get(LEGACY_THEME_STORAGE_KEY);
+    return { value: legacy, migrated: legacy !== null };
 }
 
 export function isThemeBrand(value: unknown): value is ThemeBrand {

@@ -10,7 +10,6 @@ import {
     type StreamChunk,
     type UIMessage,
 } from '@tanstack/ai';
-import { openaiCompatibleText } from '@tanstack/ai-openai/compatible';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
     agentKnowledgeBases,
@@ -42,6 +41,12 @@ import { buildSystemPrompt } from '../utils/system-prompt';
 import { buildToolSet } from '../utils/tools';
 
 const MAX_CONTEXT_MESSAGES = 24;
+/** 送入模型的上下文字符预算（约 96K 字符，含历史工具结果与文本），超出的早期消息整条丢弃 */
+const MAX_CONTEXT_CHARS = 96_000;
+/** 单条用户消息文本上限（字符）：超过直接 413，不让一条请求撑爆上下文后挤掉所有历史 */
+const MAX_USER_TEXT_CHARS = 16_000;
+/** 同一用户同时在途的对话流上限：每条流都会持续占用上游模型连接并落库，并发数按用户收口 */
+const MAX_CONCURRENT_CHAT_STREAMS = 3;
 const TOOL_TIMEOUT_MS = 30_000;
 const FIRST_CHUNK_TIMEOUT_MS = 60_000;
 const CHUNK_TIMEOUT_MS = 60_000;
@@ -71,9 +76,6 @@ function isExtractableDocument(filename: string, mimeType: string): boolean {
         lower === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     );
 }
-
-const PROMPT_MAX_CHARS = 8_000;
-const MAX_OUTPUT_TOKENS = 2_048;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -211,9 +213,65 @@ function partsToText(parts: unknown): string {
         .join('');
 }
 
-function deepseekApiKey(): string {
-    const raw = (process.env.NUXT_DEEPSEEK_API_KEY || process.env.DEEPSEEK_API_KEY || '').trim();
-    return raw && !raw.includes('xxxx') ? raw : '';
+/** 单条消息里文本/工具载荷的字符数（内联媒体不计入字符预算，由附件总字节预算单独约束） */
+export function estimateMessageChars(parts: unknown): number {
+    if (!Array.isArray(parts)) return 0;
+    let total = 0;
+    for (const raw of parts) {
+        if (!isRecord(raw)) continue;
+        if (raw.type === 'text' && typeof raw.content === 'string') total += raw.content.length;
+        else if (raw.type === 'tool-call') {
+            if (typeof raw.output === 'string') total += raw.output.length;
+        } else if (raw.type === 'tool-result' && typeof raw.content === 'string') total += raw.content.length;
+    }
+    return total;
+}
+
+/**
+ * 按字符预算从后往前保留最近的消息，并保证窗口从一条用户消息开始：
+ * 早期工具调用/结果被截断在半截会让模型看到孤立的 tool-result，供应商会直接报 400。
+ * 最后一条消息无论多大都保留（它已通过单条上限校验）。
+ */
+export function trimWindowToBudget<T extends { role: string; parts: unknown }>(messages: T[], budgetChars = MAX_CONTEXT_CHARS): T[] {
+    if (!messages.length) return messages;
+    let total = 0;
+    let start = messages.length;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+        const msg = messages[i]!;
+        const size = estimateMessageChars(msg.parts);
+        if (start < messages.length && total + size > budgetChars) break;
+        total += size;
+        start = i;
+    }
+    while (start < messages.length && messages[start]?.role !== 'user') start += 1;
+    return start < messages.length ? messages.slice(start) : messages.slice(-1);
+}
+
+/** 导出给冒烟测试的对话边界常量 */
+export const CHAT_LIMITS = {
+    maxContextChars: MAX_CONTEXT_CHARS,
+    maxUserTextChars: MAX_USER_TEXT_CHARS,
+    maxConcurrentStreams: MAX_CONCURRENT_CHAT_STREAMS,
+} as const;
+
+/**
+ * 每用户并发对话流闸门（进程内计数）。单机多实例部署下每实例各自计数，
+ * 仅用于防止单用户在一个实例上同时开几十条流把连接池与上游配额耗尽，不承担全局限流职责。
+ */
+const activeChatStreams = new Map<string, number>();
+
+function acquireChatStreamSlot(userId: string): (() => void) | null {
+    const active = activeChatStreams.get(userId) ?? 0;
+    if (active >= MAX_CONCURRENT_CHAT_STREAMS) return null;
+    activeChatStreams.set(userId, active + 1);
+    let released = false;
+    return () => {
+        if (released) return;
+        released = true;
+        const next = (activeChatStreams.get(userId) ?? 1) - 1;
+        if (next <= 0) activeChatStreams.delete(userId);
+        else activeChatStreams.set(userId, next);
+    };
 }
 
 function attachmentPlaceholder(part: { filename?: string; mimeType?: string }) {
@@ -518,6 +576,13 @@ export async function handlePostChat(c: ApiContext) {
     if (!userMessages.length) {
         throw createApiError({ statusCode: 400, statusMessage: '没有可落库的用户消息内容' });
     }
+    // 单条文本上限：一条几十万字的输入会把上下文预算全部吃掉，同会话的历史全部被裁掉且拖慢整轮生成
+    for (const message of userMessages) {
+        const text = partsToText(message.parts);
+        if (text.length > MAX_USER_TEXT_CHARS) {
+            throw createApiError({ statusCode: 413, statusMessage: `单条消息文本不能超过 ${MAX_USER_TEXT_CHARS} 字符，请拆分后分开发送` });
+        }
+    }
 
     // 2. 智能体可用性校验
     const [agent] = await db.select().from(agents).where(eq(agents.id, agentId));
@@ -631,7 +696,7 @@ export async function handlePostChat(c: ApiContext) {
 
     const MAX_HISTORICAL_TOOL_OUTPUT = 800;
     const historyLength = trimmedWindow.length;
-    const optimizedWindow = trimmedWindow.map((m, idx) => {
+    const compressedWindow = trimmedWindow.map((m, idx) => {
         if (idx >= historyLength - 2) return m;
         const parts = (m.parts as unknown[] | undefined)?.map((part) => {
             if (!isRecord(part)) return part;
@@ -645,6 +710,8 @@ export async function handlePostChat(c: ApiContext) {
         });
         return { ...m, parts };
     });
+    // 压缩早期工具输出后，再按总字符预算从最早的消息开始整条裁剪（保持窗口从用户消息开始）
+    const optimizedWindow = trimWindowToBudget(compressedWindow);
 
     // 9. RAG 知识库检索
     let knowledgeContext: string | null = null;
@@ -672,12 +739,29 @@ export async function handlePostChat(c: ApiContext) {
         }
     }
 
+    // 先占一个并发流名额，超限在扣额、落库之前就拒绝（流结束时在 finally 里释放）
+    const releaseStreamSlot = acquireChatStreamSlot(session.user.id);
+    if (!releaseStreamSlot) {
+        throw createApiError({
+            statusCode: 429,
+            statusMessage: `同时进行的对话过多（最多 ${MAX_CONCURRENT_CHAT_STREAMS} 条），请等待当前回复结束或先停止再发送`,
+        });
+    }
+
     // 10. 工具集与 MCP 连接
     let allTools: AnyServerTool[] = buildToolSet(boundTools.map((r) => r.tool));
-    if (agent.selfConfig) {
+    // 自配置工具会把模型输出直接写进智能体、技能、工具等全局配置并立即对所有用户生效：
+    // 提示词注入可以借它改写任何智能体，所以只对管理员会话开放（agent.selfConfig 是开关，角色是闸门）
+    if (agent.selfConfig && session.user.role === 'admin') {
         allTools.push(buildSelfConfigTool(agentId));
     }
-    const mcpConnections = await connectEnabledMcpServers(boundMcpIds);
+    let mcpConnections: Awaited<ReturnType<typeof connectEnabledMcpServers>>;
+    try {
+        mcpConnections = await connectEnabledMcpServers(boundMcpIds);
+    } catch (error) {
+        releaseStreamSlot();
+        throw error;
+    }
 
     let mcpClosed = false;
     const closeMcpOnce = () => {
@@ -768,6 +852,7 @@ export async function handlePostChat(c: ApiContext) {
                     logger.error('chat.assistant_persist_failed', { conversationId: conversation.id, ...errorLogFields(error) });
                 } finally {
                     await closeMcpOnce();
+                    releaseStreamSlot();
                 }
             }
         };
@@ -779,52 +864,7 @@ export async function handlePostChat(c: ApiContext) {
     } catch (error) {
         unlinkRequestAbort();
         await closeMcpOnce();
+        releaseStreamSlot();
         throw error;
     }
-}
-
-export async function handlePostCompletion(c: ApiContext) {
-    const session = await requireUser(c);
-    const limited = await rateLimit(`completion:${session.user.id}`, 20, 60_000);
-    if (!limited.ok) {
-        throw createApiError({ statusCode: 429, statusMessage: `请求过于频繁，请 ${limited.retryAfterSec} 秒后再试` });
-    }
-
-    const body = await readCappedJsonBody<{ prompt?: unknown }>(c);
-    const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
-    if (!prompt) {
-        throw createApiError({ statusCode: 400, statusMessage: 'prompt 必填' });
-    }
-
-    const key = deepseekApiKey();
-    if (!key) {
-        throw createApiError({ statusCode: 400, statusMessage: '未配置 DeepSeek API Key' });
-    }
-
-    await consumeChatQuota(session.user.id);
-    const adapter = openaiCompatibleText('deepseek-chat', {
-        name: 'deepseek',
-        baseURL: 'https://api.deepseek.com/v1',
-        apiKey: key,
-        api: 'chat-completions',
-        replayReasoningAs: 'reasoning_content',
-    });
-    const abortController = new AbortController();
-    const unlinkRequestAbort = linkRequestAbort(c.req.raw, abortController);
-    const rawStream = chat({
-        adapter,
-        messages: [{ role: 'user', content: prompt.slice(0, PROMPT_MAX_CHARS) }],
-        threadId: crypto.randomUUID(),
-        modelOptions: { max_tokens: MAX_OUTPUT_TOKENS },
-        abortController,
-    });
-    const guarded = guardChatStream(rawStream, abortController, { endpoint: 'completion', userId: session.user.id });
-    const stream = async function* (): AsyncGenerator<StreamChunk> {
-        try {
-            yield* guarded;
-        } finally {
-            unlinkRequestAbort();
-        }
-    };
-    return toServerSentEventsResponse(stream(), { abortController });
 }

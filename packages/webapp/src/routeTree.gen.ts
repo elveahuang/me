@@ -25,7 +25,6 @@ import { Route as ApiAttachmentsRouteImport } from './routes/api/attachments'
 import { Route as ApiAuthRouteImport } from './routes/api/auth'
 import { Route as ApiBulletinsRouteImport } from './routes/api/bulletins'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
-import { Route as ApiCompletionRouteImport } from './routes/api/completion'
 import { Route as ApiConversationsRouteImport } from './routes/api/conversations'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiMeRouteImport } from './routes/api/me'
@@ -222,11 +221,6 @@ const ApiBulletinsRoute = ApiBulletinsRouteImport.update({
 const ApiChatRoute = ApiChatRouteImport.update({
   id: '/api/chat',
   path: '/api/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiCompletionRoute = ApiCompletionRouteImport.update({
-  id: '/api/completion',
-  path: '/api/completion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiConversationsRoute = ApiConversationsRouteImport.update({
@@ -890,7 +884,6 @@ export interface FileRoutesByFullPath {
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/bulletins': typeof ApiBulletinsRoute
   '/api/chat': typeof ApiChatRoute
-  '/api/completion': typeof ApiCompletionRoute
   '/api/conversations': typeof ApiConversationsRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/me': typeof ApiMeRoute
@@ -1004,7 +997,6 @@ export interface FileRoutesByTo {
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/bulletins': typeof ApiBulletinsRoute
   '/api/chat': typeof ApiChatRoute
-  '/api/completion': typeof ApiCompletionRoute
   '/api/conversations': typeof ApiConversationsRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/me': typeof ApiMeRoute
@@ -1120,7 +1112,6 @@ export interface FileRoutesById {
   '/api/auth': typeof ApiAuthRouteWithChildren
   '/api/bulletins': typeof ApiBulletinsRoute
   '/api/chat': typeof ApiChatRoute
-  '/api/completion': typeof ApiCompletionRoute
   '/api/conversations': typeof ApiConversationsRouteWithChildren
   '/api/health': typeof ApiHealthRoute
   '/api/me': typeof ApiMeRoute
@@ -1237,7 +1228,6 @@ export interface FileRouteTypes {
     | '/api/auth'
     | '/api/bulletins'
     | '/api/chat'
-    | '/api/completion'
     | '/api/conversations'
     | '/api/health'
     | '/api/me'
@@ -1351,7 +1341,6 @@ export interface FileRouteTypes {
     | '/api/auth'
     | '/api/bulletins'
     | '/api/chat'
-    | '/api/completion'
     | '/api/conversations'
     | '/api/health'
     | '/api/me'
@@ -1466,7 +1455,6 @@ export interface FileRouteTypes {
     | '/api/auth'
     | '/api/bulletins'
     | '/api/chat'
-    | '/api/completion'
     | '/api/conversations'
     | '/api/health'
     | '/api/me'
@@ -1580,7 +1568,6 @@ export interface RootRouteChildren {
   ApiAuthRoute: typeof ApiAuthRouteWithChildren
   ApiBulletinsRoute: typeof ApiBulletinsRoute
   ApiChatRoute: typeof ApiChatRoute
-  ApiCompletionRoute: typeof ApiCompletionRoute
   ApiConversationsRoute: typeof ApiConversationsRouteWithChildren
   ApiHealthRoute: typeof ApiHealthRoute
   ApiMeRoute: typeof ApiMeRoute
@@ -1710,13 +1697,6 @@ declare module '@tanstack/vue-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/completion': {
-      id: '/api/completion'
-      path: '/api/completion'
-      fullPath: '/api/completion'
-      preLoaderRoute: typeof ApiCompletionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/conversations': {
@@ -2931,7 +2911,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthRoute: ApiAuthRouteWithChildren,
   ApiBulletinsRoute: ApiBulletinsRoute,
   ApiChatRoute: ApiChatRoute,
-  ApiCompletionRoute: ApiCompletionRoute,
   ApiConversationsRoute: ApiConversationsRouteWithChildren,
   ApiHealthRoute: ApiHealthRoute,
   ApiMeRoute: ApiMeRoute,

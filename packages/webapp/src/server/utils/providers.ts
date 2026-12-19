@@ -102,15 +102,27 @@ export async function peekModelAvailability(): Promise<{ available: boolean; pro
     return { available: true, providerName: provider.name, modelId: 'deepseek-chat' };
 }
 
-/** 解析智能体要用的模型；未指定供应商时回退到默认（第一个启用的）供应商。 */
+/**
+ * 解析智能体要用的模型。
+ *
+ * - 未指定供应商（历史数据）：回退到默认（isDefault，否则第一个启用的）供应商；
+ * - 明确指定了供应商：必须存在且已启用，否则直接报错。绝不能回退到默认供应商——
+ *   智能体绑定的是某家供应商的模型，供应商被禁用/删除后静默把请求发给另一家，等于把用户的对话内容发给未预期的一方。
+ * - 指定了模型名且供应商登记了模型清单时，模型必须在清单内。
+ */
 export async function resolveModel(providerId?: string | null, modelId?: string | null) {
     await ensureDefaultProvider();
 
     let provider: Provider | undefined;
     if (providerId) {
         [provider] = await db.select().from(providers).where(eq(providers.id, providerId));
-    }
-    if (!provider || !provider.enabled) {
+        if (!provider) {
+            throw createError({ statusCode: 400, statusMessage: '智能体绑定的模型供应商已不存在，请在管理后台重新选择' });
+        }
+        if (!provider.enabled) {
+            throw createError({ statusCode: 400, statusMessage: `供应商「${provider.name}」已停用，请在管理后台启用或为智能体更换供应商` });
+        }
+    } else {
         const enabled = await getEnabledProviders();
         provider = enabled.find((p) => p.isDefault) ?? enabled[0];
     }
@@ -123,7 +135,11 @@ export async function resolveModel(providerId?: string | null, modelId?: string 
 
     // 第三方 OpenAI 兼容端点普遍只实现 chat/completions，显式走 chat-completions 适配器。
     // replayReasoningAs 让 DeepSeek 等推理模型在工具调用后的续写中带回 reasoning_content。
-    const resolvedModelId = modelId || 'deepseek-chat';
+    const resolvedModelId = modelId?.trim() || 'deepseek-chat';
+    const declaredModels = Array.isArray(provider.models) ? provider.models.filter((m): m is string => typeof m === 'string' && Boolean(m.trim())) : [];
+    if (modelId?.trim() && declaredModels.length && !declaredModels.includes(resolvedModelId)) {
+        throw createError({ statusCode: 400, statusMessage: `供应商「${provider.name}」不支持模型「${resolvedModelId}」，请在管理后台重新选择模型` });
+    }
     const adapter = openaiCompatibleText(resolvedModelId, {
         name: provider.name,
         baseURL: provider.baseUrl,

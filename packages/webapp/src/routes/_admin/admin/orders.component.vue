@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatDateTime, formatYuan, orderStatusLabelKey, orderStatusTone } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
-const { promptDialog } = useConfirm();
+const { promptDialog, confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 
@@ -51,6 +51,12 @@ const searchKeyword = ref('');
 const dateFrom = ref('');
 const dateTo = ref('');
 const cleaning = ref(false);
+/**
+ * 退款流程（填写原因 → 二次确认 → 提交）全程置位：期间所有退款按钮一并禁用。
+ * 只靠 refundingOrderNo 只挡得住请求本身，填写原因的那段时间里还能在另一行再点一次退款、叠开第二个弹窗。
+ */
+const refundBusy = ref(false);
+/** 正在提交退款请求的订单号：只给这一行的按钮换「退款中…」文案 */
 const refundingOrderNo = ref<string | null>(null);
 const cleanMessage = ref('');
 const cleanError = ref('');
@@ -127,6 +133,9 @@ const hasFilters = computed(() => Boolean(searchKeyword.value.trim() || dateFrom
 
 /** 清理超时未支付订单：渠道不可达时 pending 脏单没有其它自动出口 */
 async function cleanStaleOrders() {
+    if (cleaning.value) return;
+    // 批量关单不可撤销，且会影响所有超时订单：执行前先确认
+    if (!(await confirmDialog(t('admin.cleanStaleConfirm'), { tone: 'danger' }))) return;
     cleaning.value = true;
     cleanError.value = '';
     cleanMessage.value = '';
@@ -143,30 +152,45 @@ async function cleanStaleOrders() {
 
 /** 管理员对已支付订单发起全额退款并收回该笔订单对应会员权益 */
 async function refundOrder(order: AdminOrderRow) {
-    if (refundingOrderNo.value) return;
-    const reasonInput = await promptDialog(t('admin.refundPrompt', { orderNo: order.orderNo, amount: formatYuan(order.amountCents) }), {
-        placeholder: t('admin.refundReasonPlaceholder'),
-    });
-    if (reasonInput === null) return;
-
-    refundingOrderNo.value = order.orderNo;
-    cleanError.value = '';
-    cleanMessage.value = '';
+    if (refundBusy.value) return;
+    refundBusy.value = true;
     try {
-        const res = await $fetch<{ ok: boolean; status: string; refundNo: string; refundStatus: string }>(
-            `/api/admin/orders/${encodeURIComponent(order.orderNo)}/refund`,
-            {
-                method: 'POST',
-                body: { reason: reasonInput.trim() || undefined },
-            },
-        );
-        cleanMessage.value =
-            res.refundStatus === 'PROCESSING' ? t('admin.refundProcessing', { refundNo: res.refundNo }) : t('admin.refundDone', { orderNo: order.orderNo });
-        await load(pagination.value.page);
-    } catch (e) {
-        cleanError.value = extractApiError(e, t('common.error'));
+        const amount = formatYuan(order.amountCents);
+        const reasonInput = await promptDialog(t('admin.refundPrompt', { orderNo: order.orderNo, amount }), {
+            placeholder: t('admin.refundReasonPlaceholder'),
+        });
+        if (reasonInput === null) return;
+        const reason = reasonInput.trim();
+        /**
+         * 退款不可逆且会收回会员权益：上面的输入框一按回车就返回，等于没有确认环节。
+         * 执行前把订单号、金额与原因摆在一起再确认一次，避免填错单号或误触回车直接退款。
+         */
+        const confirmed = await confirmDialog(t('admin.refundConfirm', { orderNo: order.orderNo, amount, reason: reason || t('admin.refundNoReason') }), {
+            tone: 'danger',
+        });
+        if (!confirmed) return;
+
+        refundingOrderNo.value = order.orderNo;
+        cleanError.value = '';
+        cleanMessage.value = '';
+        try {
+            const res = await $fetch<{ ok: boolean; status: string; refundNo: string; refundStatus: string }>(
+                `/api/admin/orders/${encodeURIComponent(order.orderNo)}/refund`,
+                {
+                    method: 'POST',
+                    body: { reason: reason || undefined },
+                },
+            );
+            cleanMessage.value =
+                res.refundStatus === 'PROCESSING' ? t('admin.refundProcessing', { refundNo: res.refundNo }) : t('admin.refundDone', { orderNo: order.orderNo });
+            await load(pagination.value.page);
+        } catch (e) {
+            cleanError.value = extractApiError(e, t('common.error'));
+        } finally {
+            refundingOrderNo.value = null;
+        }
     } finally {
-        refundingOrderNo.value = null;
+        refundBusy.value = false;
     }
 }
 
@@ -371,7 +395,7 @@ onUnmounted(() => {
                                     size="sm"
                                     v-if="o.status === 'paid'"
                                     type="button"
-                                    :disabled="refundingOrderNo === o.orderNo"
+                                    :disabled="refundBusy"
                                     @click="refundOrder(o)"
                                 >
                                     {{ refundingOrderNo === o.orderNo ? t('admin.refunding') : t('admin.refundOrder') }}

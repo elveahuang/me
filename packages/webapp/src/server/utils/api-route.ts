@@ -64,12 +64,34 @@ function requestPathOf(request: Request): string {
     }
 }
 
+/** 系统设置首次载入最多等这么久：数据库故障时不能把所有 API 请求都阻塞到连接超时（10s）才返回 */
+const SETTINGS_LOAD_WAIT_MS = 1500;
+
+/**
+ * 等待系统设置载入，但最多等 SETTINGS_LOAD_WAIT_MS：载入失败时使用内建默认值正常处理请求，
+ * 后台载入继续，准备好了下一个请求自然用上。
+ */
+async function ensureSettingsReadyCapped(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await Promise.race([
+            ensureSystemSettingsLoaded().catch(() => undefined),
+            new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, SETTINGS_LOAD_WAIT_MS);
+                timer.unref?.();
+            }),
+        ]);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+
 /** 在已匹配的 API 路由内执行 handler：统一加载系统设置、错误序列化、CORS 响应头与结构化访问日志。 */
 export async function executeApiHandler(handler: ApiRouteHandler, request: Request, params: Record<string, string> = {}): Promise<Response> {
     if (request.method.toUpperCase() === 'OPTIONS') return preflightResponse(request);
     const startedAt = Date.now();
     const requestId = crypto.randomUUID();
-    await ensureSystemSettingsLoaded();
+    await ensureSettingsReadyCapped();
     const c = new ApiContext(request, params);
     let response: Response;
     try {

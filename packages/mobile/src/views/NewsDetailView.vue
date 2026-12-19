@@ -54,7 +54,7 @@ async function handleRefresh(event: CustomEvent) {
             <ion-toolbar>
                 <!-- 原生返回语义：压栈式 router.push 会与侧滑/物理返回冲突（与 MembershipView 同规则） -->
                 <ion-buttons slot="start">
-                    <ion-back-button default-href="/news" text="" />
+                    <ion-back-button default-href="/news" text="" :aria-label="t('common.back')" />
                 </ion-buttons>
                 <ion-title class="text-sm font-black">{{ t('news.title') }}</ion-title>
             </ion-toolbar>

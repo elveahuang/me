@@ -4,7 +4,8 @@ import { IonContent, IonInput } from '@ionic/vue';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { api, apiUrl, authClient, invalidateSessionCache } from '../api/auth';
+import { api, apiUrl, authClient, createWechatOAuthState, invalidateSessionCache, saveWechatOAuthState } from '../api/auth';
+import { resolveMobileRedirectPath } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
 const { t } = useI18n();
@@ -13,6 +14,13 @@ const route = useRoute();
 
 /** 守卫在「会话探针失败而非确定未登录」时带来 network=1：提示网络问题，别让人误以为被登出 */
 const networkKick = computed(() => route.query.network === '1');
+/** 被守卫拦截前想去的站内路径（只认白名单内的移动端路由）：登录成功后原路送回，否则回首页 */
+const redirectTarget = computed(() => resolveMobileRedirectPath(route.query.redirect) ?? '/home');
+/** 跳去注册页时把 redirect 透传过去：注册即登录，同样应回到原目标 */
+const registerLink = computed(() => {
+    const redirect = resolveMobileRedirectPath(route.query.redirect);
+    return redirect ? { path: '/register', query: { redirect } } : { path: '/register' };
+});
 
 const email = ref('');
 const password = ref('');
@@ -29,6 +37,8 @@ onMounted(async () => {
 });
 
 async function submit() {
+    // 早退护栏：按钮的 disabled 要到下一帧才生效，回车提交与快速连点都可能在 loading 置位前再进来一次
+    if (loading.value) return;
     error.value = '';
     loading.value = true;
     let err: unknown;
@@ -46,7 +56,7 @@ async function submit() {
     }
     // 认证状态已变：作废 TTL 窗口内可能存在的「未登录」确定结论，否则守卫会把刚登录的用户踢回登录页
     invalidateSessionCache();
-    router.replace('/home');
+    router.replace(redirectTarget.value);
 }
 
 function loginWithWechat() {
@@ -54,8 +64,18 @@ function loginWithWechat() {
         error.value = t('auth.wechatNoRedirect');
         return;
     }
+    let state: string;
+    try {
+        state = createWechatOAuthState();
+    } catch {
+        // 当前环境拿不到加密随机数：不带 nonce 发起会被回调页判为来源不明，不如当场提示
+        error.value = t('auth.wechatFailed');
+        return;
+    }
+    // 客户端 nonce 随授权请求带给服务端，回跳地址片段里原样带回；回调页只接受与本地记录一致的 state
+    saveWechatOAuthState(state);
     // 原生壳下 VITE_API_BASE 指向远端后端，相对地址会落到 capacitor://localhost 而 404，需用 apiUrl 拼接
-    window.location.href = apiUrl(`/api/auth/wechat?client=mobile&redirect=${encodeURIComponent(wechat.value.redirectUrl)}`);
+    window.location.href = apiUrl(`/api/auth/wechat?client=mobile&redirect=${encodeURIComponent(wechat.value.redirectUrl)}&state=${state}`);
 }
 </script>
 
@@ -94,7 +114,7 @@ function loginWithWechat() {
                             {{ error }}
                         </p>
 
-                        <ion-button color="primary" fill="solid" type="submit" :disabled="loading" class="py-3">
+                        <ion-button color="primary" fill="solid" type="submit" expand="block" :disabled="loading" class="py-3">
                             {{ loading ? t('common.loading') : t('nav.login') }}
                         </ion-button>
                     </form>
@@ -107,7 +127,7 @@ function loginWithWechat() {
 
                 <p class="app-text-muted mt-5 text-center text-xs">
                     {{ t('auth.noAccount') }}
-                    <router-link to="/register" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.register') }}</router-link>
+                    <router-link :to="registerLink" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.register') }}</router-link>
                 </p>
             </div>
         </ion-content>

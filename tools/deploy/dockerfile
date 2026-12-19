@@ -5,19 +5,17 @@ FROM node:24-bookworm AS builder
 
 WORKDIR /app
 
-# Prepare corepack（版本与根 package.json 的 packageManager、CI 的 pnpm/action-setup 保持一致；
-# 此处早于 COPY package.json，corepack 读不到 packageManager 字段，必须显式钉版本）
-RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
-
-# Prepare project
+# Prepare project（先拷贝根 package.json，corepack 才能读到 packageManager 字段并按其启用的 pnpm 版本装依赖；
+# 不再在镜像里硬编码 pnpm 版本，升级根 package.json 的 packageManager 时无需同步改 Dockerfile）
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN corepack enable
 COPY packages/commons ./packages/commons
 COPY packages/config ./packages/config
 COPY packages/webapp ./packages/webapp
 COPY scripts ./scripts
 
-# Install
-RUN pnpm install --frozen-lockfile
+# Install（--frozen-lockfile 保证与锁文件一致；prepare 钩子的 husky 在无 .git 的镜像层不生效，不阻塞安装）
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
 # Compile
 RUN pnpm --filter @repo/webapp run build

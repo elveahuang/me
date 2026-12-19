@@ -22,7 +22,11 @@ async function main() {
         await import('./schema');
     const { chunkText } = await import('../utils/embedding');
 
-    console.log('🌱 开始初始化数据库 Seed 数据…');
+    // 种子数据只填补空缺：库里已有的管理员、套餐、技能、工具、智能体、知识库一律不覆盖。
+    // 运营在管理后台改过的名称/价格/提示词/启停状态会随重跑 seed（部署脚本/webapp:init）被悄悄改回初始值。
+    // 确需用种子值覆盖已有记录时显式传 `--force`（管理员口令仍然只在首次创建时生效，不会改已有账号密码）。
+    const force = process.argv.includes('--force');
+    console.log(`🌱 开始初始化数据库 Seed 数据（模式：${force ? '覆盖已存在记录' : '仅补空缺，不覆盖已有记录'}）…`);
 
     // 1. 管理员账号
     const adminEmail: string = process.env.ADMIN_EMAIL ?? 'admin@example.com';
@@ -47,7 +51,10 @@ async function main() {
         adminId = res.user.id;
         console.log(`✓ 已成功创建管理员: ${adminEmail}`);
     }
-    await db.update(user).set({ role: 'admin' }).where(eq(user.id, adminId));
+    // 已存在的账号不擅自改角色：管理员被降级是后台里的明确操作，不能在每次 seed 时偷偷改回 admin
+    if (!existingAdmin) {
+        await db.update(user).set({ role: 'admin' }).where(eq(user.id, adminId));
+    }
 
     // 2. 会员套餐
     const planSeeds = [
@@ -86,18 +93,22 @@ async function main() {
     for (const seed of planSeeds) {
         const found = await db.select().from(membershipPlans).where(eq(membershipPlans.code, seed.code));
         if (found.length > 0) {
-            await db
-                .update(membershipPlans)
-                .set({
-                    name: seed.name,
-                    description: seed.description,
-                    chatQuotaPerDay: seed.chatQuotaPerDay,
-                    monthlyPriceCents: seed.monthlyPriceCents,
-                    yearlyPriceCents: seed.yearlyPriceCents,
-                    sortOrder: seed.sortOrder,
-                })
-                .where(eq(membershipPlans.code, seed.code));
-            console.log(`✓ 已更新套餐: ${seed.name} (${seed.code})`);
+            if (force) {
+                await db
+                    .update(membershipPlans)
+                    .set({
+                        name: seed.name,
+                        description: seed.description,
+                        chatQuotaPerDay: seed.chatQuotaPerDay,
+                        monthlyPriceCents: seed.monthlyPriceCents,
+                        yearlyPriceCents: seed.yearlyPriceCents,
+                        sortOrder: seed.sortOrder,
+                    })
+                    .where(eq(membershipPlans.code, seed.code));
+                console.log(`✓ 已覆盖套餐: ${seed.name} (${seed.code})`);
+            } else {
+                console.log(`✓ 套餐已存在（保留现有配置）: ${seed.name} (${seed.code})`);
+            }
         } else {
             await db.insert(membershipPlans).values(seed);
             console.log(`✓ 已创建套餐: ${seed.name} (${seed.code})`);
@@ -223,8 +234,12 @@ async function main() {
 
         if (found) {
             agentId = found.id;
-            await db.update(agents).set(agentValues).where(eq(agents.id, agentId));
-            console.log(`✓ 已更新智能体: ${seed.name}`);
+            if (force) {
+                await db.update(agents).set(agentValues).where(eq(agents.id, agentId));
+                console.log(`✓ 已覆盖智能体: ${seed.name}`);
+            } else {
+                console.log(`✓ 智能体已存在（保留现有配置）: ${seed.name}`);
+            }
         } else {
             agentId = crypto.randomUUID();
             await db.insert(agents).values({ ...agentValues, id: agentId });

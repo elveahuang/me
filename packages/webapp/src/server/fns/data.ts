@@ -12,12 +12,12 @@ import type {
 } from '@commons/contract';
 import { createServerFn } from '@tanstack/vue-start';
 import { getRequestHeaders } from '@tanstack/vue-start/server';
-import { auth } from '../utils/auth';
+import { getRequestSession } from '../utils/session-cache';
 import { apiFetchServer } from './api';
 
 async function hasSession(): Promise<boolean> {
     try {
-        const session = await auth.api.getSession({ headers: getRequestHeaders() });
+        const session = await getRequestSession(getRequestHeaders());
         return Boolean(session?.user);
     } catch {
         return false;

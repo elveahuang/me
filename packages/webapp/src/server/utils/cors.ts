@@ -4,6 +4,8 @@ import { logger } from './logger';
 // CORS：显式白名单回显 Origin，支持 credentials；OPTIONS 预检直接 204
 // ============================================================================
 export const DEFAULT_ORIGINS = ['http://localhost:3000', 'http://localhost:4173', 'http://localhost:5173', 'capacitor://localhost', 'https://localhost'];
+/** 仅开发环境追加的本机来源：生产环境带上这些等于把本地开发机加进白名单 */
+const LOCAL_DEV_ORIGINS = DEFAULT_ORIGINS.filter((origin) => /^http:\/\/localhost:/.test(origin));
 let wildcardWarned = false;
 
 function normalizeOrigin(origin: string): string {
@@ -13,17 +15,21 @@ function normalizeOrigin(origin: string): string {
 /**
  * 由环境变量构建受信任来源白名单（CORS 与 Better Auth trustedOrigins 共用同一份）：
  * - 因接口需携带凭据，`CORS_ORIGINS` 中的 `*` 被忽略（仅标记 wildcardConfigured 供告警）；
- * - 去掉尾部斜杠，避免配置成 `https://app.example.com/` 时永远匹配不上浏览器 Origin。
+ * - 去掉尾部斜杠，避免配置成 `https://app.example.com/` 时永远匹配不上浏览器 Origin；
+ * - 生产环境只保留显式配置、BETTER_AUTH_URL 与原生壳来源（capacitor://localhost / https://localhost），
+ *   不再默认放行 http://localhost 各端口——否则用户浏览器里任何本机页面都能带凭据跨域调接口。
  */
-export function buildOriginAllowList(env: { CORS_ORIGINS?: string; BETTER_AUTH_URL?: string } = process.env): {
+export function buildOriginAllowList(env: { CORS_ORIGINS?: string; BETTER_AUTH_URL?: string; NODE_ENV?: string } = process.env): {
     allowList: string[];
     wildcardConfigured: boolean;
 } {
     const fromEnv = (env.CORS_ORIGINS ?? '').split(',').map(normalizeOrigin).filter(Boolean);
     const wildcardConfigured = fromEnv.includes('*');
     const base = env.BETTER_AUTH_URL ? [normalizeOrigin(env.BETTER_AUTH_URL)].filter(Boolean) : [];
+    const isProduction = env.NODE_ENV === 'production';
+    const defaults = isProduction ? DEFAULT_ORIGINS.filter((origin) => !LOCAL_DEV_ORIGINS.includes(origin)) : DEFAULT_ORIGINS;
     return {
-        allowList: [...new Set([...fromEnv.filter((o) => o !== '*'), ...base, ...DEFAULT_ORIGINS])],
+        allowList: [...new Set([...fromEnv.filter((o) => o !== '*'), ...base, ...defaults])],
         wildcardConfigured,
     };
 }
@@ -55,8 +61,20 @@ export function applyCorsHeaders(headers: Headers, request: Request): void {
         headers.set('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE,OPTIONS');
         headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
         headers.set('Access-Control-Expose-Headers', 'set-auth-token, x-conversation-id, x-request-id');
-        headers.set('Vary', 'Origin');
+        headers.set('Access-Control-Max-Age', '600');
+        // 响应同时取决于 Origin 与请求方法/头：预检缓存过期后换了 Origin 的请求也不能命中旧结果
+        headers.set('Vary', appendVary(headers.get('vary'), 'Origin'));
     }
+}
+
+/** Vary 是逗号分隔列表：已有这个值就保留原样，不重复追加，也不覆盖上游写入的其他维度 */
+function appendVary(existing: string | null, value: string): string {
+    const parts = (existing ?? '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+    if (!parts.some((item) => item.toLowerCase() === value.toLowerCase())) parts.push(value);
+    return parts.join(', ');
 }
 
 export function preflightResponse(request: Request): Response {

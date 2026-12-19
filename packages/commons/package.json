@@ -10,12 +10,14 @@
         "./styles/daisyui.css": "./src/styles/daisyui.css",
         "./styles/markdown.css": "./src/styles/markdown.css",
         "./contract": "./src/contract/index.ts",
-        "./markdown-export": "./src/markdown-export.ts"
+        "./markdown-export": "./src/markdown-export.ts",
+        "./markdown-security": "./src/markdown-security.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
+        "@comark/vue": "^0.10.1",
         "daisyui": "^5.8.3",
         "tailwindcss": "^4.3.5"
     },

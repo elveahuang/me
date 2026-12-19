@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { backgroundJobs, type BackgroundJob } from '../db/schema';
 import { withRequestContextless } from '../request-context';
@@ -29,6 +29,9 @@ export interface JobHandlerContext {
 
 export const JOB_LEASE_MS = 5 * 60 * 1000;
 const DEFAULT_MAX_ATTEMPTS = 3;
+const RETRY_BACKOFF_BASE_MS = 2_000;
+const RETRY_BACKOFF_MAX_MS = 60_000;
+const PURGE_BATCH_SIZE = 500;
 
 type JobHandler = (ctx: JobHandlerContext) => Promise<Record<string, unknown> | void>;
 
@@ -66,6 +69,8 @@ const claimableCondition = (now = new Date()) =>
             eq(backgroundJobs.status, 'pending'),
             and(eq(backgroundJobs.status, 'running'), or(isNull(backgroundJobs.leaseUntil), lte(backgroundJobs.leaseUntil, now))),
         ),
+        // 失败重试要等退避时间过去
+        or(isNull(backgroundJobs.nextRunAt), lte(backgroundJobs.nextRunAt, now)),
     );
 
 /**
@@ -92,12 +97,18 @@ async function claimNextJob(types?: string[]): Promise<BackgroundJob | null> {
                 attempts: sql`${backgroundJobs.attempts} + 1`,
                 leaseUntil: new Date(now.getTime() + JOB_LEASE_MS),
                 leaseToken: randomUUID(),
+                nextRunAt: null,
                 updatedAt: now,
             })
             .where(and(eq(backgroundJobs.id, candidate.id), claimableCondition(now)))
             .returning();
         return claimed ?? null;
     });
+}
+
+/** 失败重试的退避间隔：2 秒起按尝试次数指数增长，上限 60 秒，供应商限流之类的瞬时故障不会被立刻再领取一次 */
+export function retryBackoffMs(attempts: number): number {
+    return Math.min(RETRY_BACKOFF_MAX_MS, RETRY_BACKOFF_BASE_MS * 2 ** Math.max(0, attempts - 1));
 }
 
 /** 执行一条已领取的任务（持有 leaseToken）；租约丢失后不再覆盖任务状态 */
@@ -138,6 +149,7 @@ async function executeClaimedJob(job: BackgroundJob): Promise<BackgroundJob | nu
                 leaseUntil: null,
                 leaseToken: null,
                 lastError: null,
+                nextRunAt: null,
                 result: result ?? null,
                 updatedAt: new Date(),
             })
@@ -153,7 +165,14 @@ async function executeClaimedJob(job: BackgroundJob): Promise<BackgroundJob | nu
         const nextStatus = job.attempts >= job.maxAttempts ? 'failed' : 'pending';
         const [updated] = await db
             .update(backgroundJobs)
-            .set({ status: nextStatus, leaseUntil: null, leaseToken: null, lastError: message.slice(0, 500), updatedAt: new Date() })
+            .set({
+                status: nextStatus,
+                leaseUntil: null,
+                leaseToken: null,
+                lastError: message.slice(0, 500),
+                nextRunAt: nextStatus === 'pending' ? new Date(Date.now() + retryBackoffMs(job.attempts)) : null,
+                updatedAt: new Date(),
+            })
             .where(ownsLease())
             .returning();
         if (!updated) {
@@ -179,6 +198,7 @@ export async function runJob(jobId: string): Promise<BackgroundJob | null> {
             attempts: sql`${backgroundJobs.attempts} + 1`,
             leaseUntil: new Date(now.getTime() + JOB_LEASE_MS),
             leaseToken: randomUUID(),
+            nextRunAt: null,
             updatedAt: now,
         })
         .where(and(eq(backgroundJobs.id, jobId), claimableCondition(now)))
@@ -187,8 +207,10 @@ export async function runJob(jobId: string): Promise<BackgroundJob | null> {
     return executeClaimedJob(claimed);
 }
 
-/** 处理当前队列中可运行的指定类型任务；返回处理数量 */
-export async function drainJobs(types?: string[], limit = 20): Promise<number> {
+let draining = false;
+let drainRequested = false;
+
+async function drainOnce(types?: string[], limit = 20): Promise<number> {
     let processed = 0;
     while (processed < limit) {
         const job = await claimNextJob(types);
@@ -197,6 +219,52 @@ export async function drainJobs(types?: string[], limit = 20): Promise<number> {
         processed += 1;
     }
     return processed;
+}
+
+/**
+ * 处理当前队列中可运行的指定类型任务；返回处理数量。
+ * 同一进程内同时只跑一个 drain：定时器、入队后的即时调度与启动恢复共用这一个闸门，
+ * 否则一次耗时的文档嵌入还没结束，下一个 30 秒周期又开一轮， embedding 并发全压在供应商上。
+ * 执行期间又来了新的调度请求只记一个标记：当前这轮结束后不带类型再跑一轮（全量 drain 覆盖带类型的请求）。
+ */
+export async function drainJobs(types?: string[], limit = 20): Promise<number> {
+    if (draining) {
+        drainRequested = true;
+        return 0;
+    }
+    draining = true;
+    try {
+        let processed = 0;
+        let scope: string[] | undefined = types;
+        do {
+            drainRequested = false;
+            processed += await drainOnce(scope, limit);
+            scope = undefined;
+        } while (drainRequested);
+        return processed;
+    } finally {
+        draining = false;
+    }
+}
+
+/**
+ * 清理已结束（成功/失败）且超过保留期的任务记录，返回删除数量；进行中的任务不受影响。
+ * 分批删除，避免一次事务锁住太多行。
+ */
+export async function purgeSettledJobs(retentionDays = 7): Promise<number> {
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+    const settled = and(inArray(backgroundJobs.status, ['succeeded', 'failed']), lt(backgroundJobs.updatedAt, cutoff))!;
+    let purged = 0;
+    // 上限防止清理本身变成常驻循环；剩余部分留给下一次定时清理
+    for (let round = 0; round < 20; round += 1) {
+        const deleted = await db
+            .delete(backgroundJobs)
+            .where(sql`${backgroundJobs.id} IN (SELECT id FROM ${backgroundJobs} WHERE ${settled} LIMIT ${PURGE_BATCH_SIZE})`)
+            .returning({ id: backgroundJobs.id });
+        purged += deleted.length;
+        if (deleted.length < PURGE_BATCH_SIZE) break;
+    }
+    return purged;
 }
 
 /** 启动时恢复：租约过期且超过最大尝试次数的任务标 failed，其余重置 pending 等待重新领取 */

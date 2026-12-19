@@ -1,10 +1,10 @@
 import type { ApiContext } from './api-context';
-import { auth } from './auth';
 import { createApiError } from './errors';
 import { ADMIN_BODY_LIMIT_BYTES, readCappedBodyBytes } from './request-body';
+import { getRequestSession } from './session-cache';
 
 export async function requireUser(c: ApiContext) {
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    const session = await getRequestSession(c.req.raw.headers);
     if (!session) {
         throw createApiError({ statusCode: 401, statusMessage: '请先登录' });
     }

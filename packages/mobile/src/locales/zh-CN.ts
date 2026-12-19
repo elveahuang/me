@@ -35,6 +35,7 @@ export default {
         none: '无',
         all: '全部',
         close: '关闭',
+        back: '返回',
         prevPage: '上一页',
         nextPage: '下一页',
         favorite: '收藏',
@@ -42,6 +43,9 @@ export default {
         change: '修改',
         viewDetail: '查看',
         loadFailed: '加载失败',
+        /** 筛选 / 搜索条件下没有命中任何数据（区别于接口失败的「加载失败」） */
+        noMatch: '没有符合条件的结果',
+        clearFilter: '清除筛选',
         errorUnauthorized: '登录状态已失效，请重新登录',
         errorQuotaExceeded: '今日额度已用完，升级会员可获得更多额度',
         errorRateLimited: '操作过于频繁，请稍后再试',
@@ -75,6 +79,8 @@ export default {
         wechatSyncing: '正在同步微信登录状态…',
         wechatSyncFailed: '登录状态同步失败，请重试或重新登录',
         wechatFailed: '微信登录失败',
+        /** 回跳的 state 与本机发起登录时记下的 nonce 对不上：不保存 token，只能回登录页重新发起 */
+        wechatStateMismatch: '无法确认这次微信登录由本机发起，为保障账号安全未保存登录状态，请返回登录页重新发起',
         noAccount: '还没有账号？',
         hasAccount: '已有账号？',
         backToLogin: '返回登录',
@@ -147,6 +153,8 @@ export default {
         switchAgent: '切换智能体',
         selectAgent: '选择智能体',
         searchAgent: '搜索智能体…',
+        /** 历史消息里的图片加载失败后的占位文案（预签名地址过期或网络不通） */
+        imageLoadFailed: '图片加载失败',
     },
     agents: {
         title: '智能体广场',
@@ -219,7 +227,7 @@ export default {
         appearanceMode: '外观模式',
         appearanceModeHint: '浅色 / 深色 / 跟随系统',
         brandColor: '主题配色',
-        brandColorHint: '蓝色 / 绿色 / 黄色 / 红色',
+        brandColorHint: '灰色 / 红色 / 黄色 / 绿色 / 蓝色 / 紫色',
         languageSelect: '切换语言',
         // 语言名用自称（endonym），两份 locale 里同值：切到英文后仍要能看到「简体中文」
         zhCN: '简体中文',

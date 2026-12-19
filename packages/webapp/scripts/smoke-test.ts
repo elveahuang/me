@@ -495,6 +495,223 @@ async function runSmokeTests() {
         assert(pendingStatements.length === 0, `最新迁移快照与当前 schema.ts 无待生成变更（实际 ${pendingStatements.length} 条）`);
     }
 
+    // 16. 评审整改回归：Markdown 消毒、客户端 IP 解析、上传报文快路径、上下文预算、环境审计、mock 支付闸门
+    console.log('\n16. 测试评审整改变更');
+
+    const { secureMarkdownPlugins, BLOCKED_HTML_TAGS } = await import('../../commons/src/markdown-security');
+    const { parseMarkdown } = await import('@comark/vue/parse');
+    const securityPlugins = secureMarkdownPlugins();
+    assert(
+        securityPlugins.length === 1 && securityPlugins[0]?.name === 'security' && BLOCKED_HTML_TAGS.includes('script') && BLOCKED_HTML_TAGS.includes('iframe'),
+        'Markdown 安全插件把 security 放在首位并屏蔽 script/iframe 等标签',
+    );
+    const parsedUnsafe = await parseMarkdown(
+        'hello <script>alert(1)</script> <iframe src="x"></iframe> <meta http-equiv="refresh"> <img src="x" onerror="alert(1)"> **bold**',
+        {
+            plugins: securityPlugins,
+        },
+    );
+    const parsedUnsafeJson = JSON.stringify(parsedUnsafe);
+    assert(
+        !/"script"|"iframe"/.test(parsedUnsafeJson) &&
+            !parsedUnsafeJson.includes('http-equiv') &&
+            !parsedUnsafeJson.includes('onerror') &&
+            parsedUnsafeJson.includes('"strong"'),
+        'Markdown 渲染树移除 script/iframe/meta 标签与 onerror 属性，正常语法保留',
+    );
+
+    const savedEnv = {
+        trusted: process.env.TRUSTED_PROXIES,
+        nodeEnv: process.env.NODE_ENV,
+        mock: process.env.MOCK_PAY_ENABLED,
+        wxAppId: process.env.WECHAT_PAY_APP_ID,
+        wxMchId: process.env.WECHAT_PAY_MCH_ID,
+        wxApiKey: process.env.WECHAT_PAY_API_KEY,
+        wxPublicKey: process.env.WECHAT_PAY_PUBLIC_KEY,
+        wxPrivateKey: process.env.WECHAT_PAY_PRIVATE_KEY,
+        wxPrivateKeyPath: process.env.WECHAT_PAY_PRIVATE_KEY_PATH,
+    };
+    try {
+        const { resolveClientIp, normalizeClientIpHeaders, ipMatchesCidr } = await import('../src/server/utils/client-ip');
+        delete process.env.TRUSTED_PROXIES;
+        const spoofedHeaders = new Headers({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8', 'x-real-ip': '9.9.9.9', 'cf-connecting-ip': '8.8.8.8' });
+        assert(
+            resolveClientIp({ headers: spoofedHeaders, peerAddress: '8.8.8.8' }).ip === '8.8.8.8',
+            '未配 TRUSTED_PROXIES 且对端为公网时忽略全部转发头（防伪造）',
+        );
+        assert(
+            resolveClientIp({ headers: spoofedHeaders, peerAddress: '127.0.0.1' }).ip === '9.9.9.9',
+            '未配 TRUSTED_PROXIES 且对端为本机代理时取 x-real-ip，不取 XFF 最左值或 cf-connecting-ip',
+        );
+        process.env.TRUSTED_PROXIES = '10.0.0.0/8,127.0.0.1';
+        const trustedHeaders = new Headers({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8, 10.0.0.5' });
+        assert(resolveClientIp({ headers: trustedHeaders, peerAddress: '127.0.0.1' }).ip === '5.6.7.8', '配置 TRUSTED_PROXIES 后 XFF 自右向左剥离可信跳');
+        assert(resolveClientIp({ headers: trustedHeaders, peerAddress: '8.8.8.8' }).ip === '8.8.8.8', '配置 TRUSTED_PROXIES 后对端不在白名单时忽略转发头');
+        assert(
+            ipMatchesCidr('10.1.2.3', '10.0.0.0/8') &&
+                ipMatchesCidr('::ffff:10.1.2.3', '10.0.0.0/8') &&
+                !ipMatchesCidr('11.0.0.1', '10.0.0.0/8') &&
+                !ipMatchesCidr('bad', '10.0.0.0/8'),
+            'CIDR 匹配支持 IPv4 映射地址且非法输入返回 false',
+        );
+        const mutableRequest = new Request('http://localhost/api/chat', { headers: { 'x-forwarded-for': '1.2.3.4, 10.0.0.5', 'cf-connecting-ip': '8.8.8.8' } });
+        normalizeClientIpHeaders(mutableRequest);
+        assert(
+            mutableRequest.headers.get('x-forwarded-for') === '10.0.0.5' &&
+                mutableRequest.headers.get('x-real-ip') === '10.0.0.5' &&
+                !mutableRequest.headers.has('cf-connecting-ip'),
+            '入口规范化把转发头改写为单一已校验 IP 并移除 cf-connecting-ip',
+        );
+
+        const { parseMultipartBuffer } = await import('../src/server/utils/request-body');
+        const mpBody = Buffer.from(
+            '--bnd\r\nContent-Disposition: form-data; name="file"; filename="a.txt"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--bnd\r\nContent-Disposition: form-data; name="category"\r\n\r\nchat\r\n--bnd--\r\n',
+            'utf8',
+        );
+        const mpParts = parseMultipartBuffer(mpBody, 'multipart/form-data; boundary=bnd');
+        assert(
+            mpParts?.length === 2 &&
+                mpParts[0]?.name === 'file' &&
+                mpParts[0]?.filename === 'a.txt' &&
+                mpParts[0]?.type === 'text/plain' &&
+                mpParts[0]?.data.toString('utf8') === 'hello' &&
+                mpParts[1]?.name === 'category' &&
+                mpParts[1]?.data.toString('utf8') === 'chat',
+            'multipart 快路径按边界零拷贝切分文件与字段',
+        );
+        assert(
+            parseMultipartBuffer(mpBody, 'application/json') === null &&
+                parseMultipartBuffer(Buffer.from('garbage'), 'multipart/form-data; boundary=bnd') === null,
+            '非 multipart 或损坏报文返回 null 交给回退解析',
+        );
+
+        const { trimWindowToBudget, estimateMessageChars } = await import('../src/server/services/chat');
+        const windowMessages = [
+            { role: 'user', parts: [{ type: 'text', content: 'a'.repeat(100) }] },
+            { role: 'assistant', parts: [{ type: 'text', content: 'b'.repeat(100) }] },
+            { role: 'user', parts: [{ type: 'text', content: 'c'.repeat(100) }] },
+            { role: 'assistant', parts: [{ type: 'text', content: 'd'.repeat(100) }] },
+            { role: 'user', parts: [{ type: 'text', content: 'e'.repeat(50) }] },
+        ];
+        const trimmed = trimWindowToBudget(windowMessages, 260);
+        assert(
+            trimmed.length === 3 && trimmed[0]?.role === 'user' && trimmed[trimmed.length - 1]?.parts?.[0]?.content === 'e'.repeat(50),
+            '上下文窗口按字符预算保留尾部并从用户消息开始',
+        );
+        assert(
+            estimateMessageChars([
+                { type: 'text', content: 'abc' },
+                { type: 'tool-result', content: 'defg' },
+            ]) === 7,
+            '消息字符估算计入文本与工具结果',
+        );
+
+        const { mergeMcpTools } = await import('../src/server/utils/mcp');
+        const fakeTool = (name: string) => ({ name }) as unknown as Parameters<typeof mergeMcpTools>[0][number];
+        const merged = mergeMcpTools(
+            [fakeTool('dup'), fakeTool('base')],
+            [{ serverId: 's', serverName: 's', client: {} as never, tools: [fakeTool('dup'), fakeTool('mcp_x')] }],
+        );
+        assert(merged.length === 3 && merged.map((t) => t.name).join(',') === 'dup,base,mcp_x', 'MCP 工具合并时同名工具只保留先出现的内置/HTTP 工具');
+
+        const { buildSystemPrompt } = await import('../src/server/utils/system-prompt');
+        const promptText = buildSystemPrompt({ name: '测试', systemPrompt: '你好 {{user_name}}' }, [], '知识片段', null, { name: '恶意\n用户', role: 'admin' });
+        assert(
+            promptText.includes('恶意 用户') &&
+                !promptText.includes('恶意\n用户') &&
+                promptText.includes('<<<知识库资料') &&
+                promptText.includes('知识库资料结束>>>'),
+            '系统提示词清洗昵称换行并用定界符包裹知识库片段',
+        );
+
+        const { auditEnv } = await import('../src/server/bootstrap');
+        const goodEnv = {
+            NODE_ENV: 'production',
+            BETTER_AUTH_SECRET: 's'.repeat(40),
+            BETTER_AUTH_URL: 'https://me.example.com',
+            POSTGRES_URL: 'postgresql://u:p@db:5432/me',
+        } as NodeJS.ProcessEnv;
+        assert(auditEnv(goodEnv).errors.length === 0, '启动环境审计接受合规的生产配置');
+        assert(
+            auditEnv({ ...goodEnv, BETTER_AUTH_SECRET: 'x'.repeat(40) }).errors.some((e) => e.includes('占位符') || e.includes('示例')),
+            '启动环境审计拒绝占位符密钥',
+        );
+        assert(
+            auditEnv({ ...goodEnv, BETTER_AUTH_URL: '{BETTER_AUTH_URL}' }).errors.length > 0 &&
+                auditEnv({ ...goodEnv, POSTGRES_URL: 'not-a-url' }).errors.length > 0 &&
+                auditEnv({ ...goodEnv, BETTER_AUTH_SECRET: 'short' }).errors.length > 0,
+            '启动环境审计拒绝模板占位 URL、非法连接串与过短密钥',
+        );
+
+        const { listPaymentProviders, resolvePaymentProviderCode, canUseMockPay } = await import('../src/server/utils/payments');
+        delete process.env.WECHAT_PAY_APP_ID;
+        delete process.env.WECHAT_PAY_MCH_ID;
+        delete process.env.WECHAT_PAY_API_KEY;
+        delete process.env.WECHAT_PAY_PUBLIC_KEY;
+        delete process.env.WECHAT_PAY_PRIVATE_KEY;
+        delete process.env.WECHAT_PAY_PRIVATE_KEY_PATH;
+        process.env.NODE_ENV = 'production';
+        delete process.env.MOCK_PAY_ENABLED;
+        assert(
+            listPaymentProviders().every((p) => p.code !== 'mock') && resolvePaymentProviderCode('auto', 'user') === null && !canUseMockPay('admin'),
+            '生产环境未开启 MOCK_PAY_ENABLED 时套餐渠道不暴露 mock 且不可下单',
+        );
+        process.env.MOCK_PAY_ENABLED = 'true';
+        assert(
+            canUseMockPay('admin') &&
+                !canUseMockPay('user') &&
+                resolvePaymentProviderCode('mock', 'admin') === 'mock' &&
+                resolvePaymentProviderCode('mock', 'user') === null,
+            '生产环境开启 MOCK_PAY_ENABLED 后 mock 仅管理员可用',
+        );
+        assert(
+            listPaymentProviders().every((p) => p.code !== 'mock'),
+            '生产环境套餐公开渠道列表即使管理员联调也不暴露 mock',
+        );
+        process.env.NODE_ENV = 'development';
+        process.env.MOCK_PAY_ENABLED = 'false';
+        assert(!canUseMockPay('admin') && !canUseMockPay('user'), 'MOCK_PAY_ENABLED=false 时非生产环境也不可用 mock');
+
+        const { buildOriginAllowList } = await import('../src/server/utils/cors');
+        const prodAllow = buildOriginAllowList({ CORS_ORIGINS: 'https://app.example.com', BETTER_AUTH_URL: 'https://api.example.com', NODE_ENV: 'production' });
+        const devAllow = buildOriginAllowList({ CORS_ORIGINS: '', BETTER_AUTH_URL: 'http://localhost:3000', NODE_ENV: 'development' });
+        assert(
+            !prodAllow.allowList.some((o) => o.startsWith('http://localhost:')) &&
+                prodAllow.allowList.includes('capacitor://localhost') &&
+                prodAllow.allowList.includes('https://app.example.com'),
+            '生产环境 Origin 白名单剔除 http://localhost:* 本机来源，保留显式来源与原生壳来源',
+        );
+        assert(
+            devAllow.allowList.includes('http://localhost:5173') && devAllow.allowList.includes('http://localhost:3000'),
+            '开发环境 Origin 白名单保留本机来源',
+        );
+    } finally {
+        const restore = (key: keyof typeof savedEnv, name: string) => {
+            if (savedEnv[key] === undefined) delete process.env[name];
+            else process.env[name] = savedEnv[key];
+        };
+        restore('trusted', 'TRUSTED_PROXIES');
+        restore('nodeEnv', 'NODE_ENV');
+        restore('mock', 'MOCK_PAY_ENABLED');
+        restore('wxAppId', 'WECHAT_PAY_APP_ID');
+        restore('wxMchId', 'WECHAT_PAY_MCH_ID');
+        restore('wxApiKey', 'WECHAT_PAY_API_KEY');
+        restore('wxPublicKey', 'WECHAT_PAY_PUBLIC_KEY');
+        restore('wxPrivateKey', 'WECHAT_PAY_PRIVATE_KEY');
+        restore('wxPrivateKeyPath', 'WECHAT_PAY_PRIVATE_KEY_PATH');
+    }
+
+    const { logger: safeLogger } = await import('../src/server/utils/logger');
+    const circularRecord: Record<string, unknown> = { big: 1n };
+    circularRecord.self = circularRecord;
+    let loggerSafe = true;
+    try {
+        safeLogger.warn('smoke.logger_safe', circularRecord);
+    } catch {
+        loggerSafe = false;
+    }
+    assert(loggerSafe, '结构化日志能安全序列化 BigInt 与循环引用字段而不抛错');
+
     console.log(`\n========================================`);
     console.log(`🏁 冒烟测试完成: 通过 ${passed} 项，失败 ${failed} 项`);
     console.log(`========================================\n`);

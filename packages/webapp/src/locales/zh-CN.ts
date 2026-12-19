@@ -103,6 +103,8 @@ export default {
         registerSlogan: '开启你的智能体数字化身旅程',
         nickname: '昵称',
         nicknamePlaceholder: '你的昵称',
+        /** 第三方登录与账号密码登录之间的分隔词 */
+        orDivider: 'OR',
     },
     settings: {
         title: '系统设置',
@@ -160,6 +162,8 @@ export default {
         exportRoleUser: '用户',
         exportReasoning: '深度思考过程',
         exportOpen: '打开',
+        /** 推理过程折叠条上的装饰徽标 */
+        deepThinking: '深度思考',
     },
     welcome: {
         heroChip: 'Next-Gen Enterprise Multi-Agent Platform',
@@ -188,10 +192,8 @@ export default {
         topPin: '置顶',
         noAgents: '未找到匹配的智能体',
         tryOtherKeyword: '换个关键词，或清除搜索条件查看全部智能体',
-        clearSearch: '清除搜索',
         emptyPlaza: '暂无可用智能体',
         emptyPlazaDesc: '平台还没有上线智能体，稍后再来看看',
-        loadFailedHint: '智能体列表加载失败，请稍后重试',
         notFound: '该智能体不存在或已下架',
         startChat: '立即对话',
         createAgent: '新建智能体',
@@ -241,10 +243,6 @@ export default {
         basicThemeHint: '新访客的默认主题；已在外观设置里自行选过配色/模式的访客保持原样',
         /** 品牌色色板的无障碍名（色块按钮没有可见文字） */
         brandColorOption: '品牌色：{color}',
-        colorBlue: '蓝色',
-        colorGreen: '绿色',
-        colorYellow: '黄色',
-        colorRed: '红色',
         // 智能体页
         agentTitle: '智能体管理',
         agentNew: '新建智能体',
@@ -269,10 +267,19 @@ export default {
         agentAutoTooShort: '请至少输入 5 个字的用途描述',
         agentAutoFailed: '自动生成失败，请重试',
         agentDeleteConfirm: '确认删除该智能体？',
+        agentForceDelete: '强制删除（连同全部聊天记录）',
         colAgent: '智能体',
         colModel: '模型',
         colKnowledge: '知识库',
         colType: '类型',
+        // Skill / Tool / MCP 是产品内的固定名词，两种语言都不翻译；复数形式只在英文里出现
+        colSkill: 'Skill',
+        colTool: 'Tool',
+        colSkills: 'Skill',
+        colTools: 'Tool',
+        colMcpServer: 'MCP Server',
+        colBaseUrl: 'Base URL',
+        colApiKey: 'API Key',
         // 下拉框没有可见文字标签时的无障碍名称（读屏不会朗读 option 作为控件名）
         selectPosition: '展示位置',
         selectLevel: '级别',
@@ -490,6 +497,11 @@ export default {
         ban: '封禁',
         unban: '解封',
         usersEmptyFiltered: '未找到符合当前搜索或角色过滤条件的用户',
+        // 用户高危操作二次确认：文案必须点名具体用户与目标状态，避免改错人
+        userSetRoleConfirm: '将用户 {email} 的角色改为「{role}」？',
+        userBanConfirm: '确定封禁用户 {email}？封禁后该用户将无法登录和使用平台。',
+        userUnbanConfirm: '确定解封用户 {email}？解封后该用户可以重新登录。',
+        userDeleteConfirm: '确定删除用户 {email}？此操作不可恢复。',
         // 会话管理
         convSubtitle: '全平台会话质检与安全审计，快速检索对话内容与智能体响应',
         convTotalChip: '共 {n} 个会话',
@@ -606,6 +618,7 @@ export default {
         uploadFileEmpty: '文件内容为空',
         uploadFileTooLarge: '文件超过 {maxMb}MB 限制',
         uploadFileMimeNotAllowed: '当前存储不允许上传 {mimeType} 类型文件',
+        uploadTimeout: '上传超时，请检查网络后重试',
         dropHint: '拖拽文件到此处上传',
         dropHintSub: '也可以点击右上角「上传附件」按钮选择文件',
         preview: '图片预览',
@@ -740,12 +753,16 @@ export default {
         noFilteredOrders: '未找到符合当前过滤条件的订单流水',
         noOrders: '全站还没有任何订单流水',
         cleanStale: '清理超时订单',
+        cleanStaleConfirm: '确定关闭全部超时未支付的订单？此操作不可撤销。',
         cleanStaleDone: '已关闭 {count} 笔超时未支付订单',
         cleanStaleNone: '没有需要清理的超时订单',
         refundOrder: '退款',
         refunding: '退款中…',
         refundPrompt: '确认对订单 {orderNo}（¥{amount}）发起全额退款并收回本次会员权益？可选填写退款原因：',
         refundReasonPlaceholder: '管理员后台退款',
+        /** 退款执行前的二次确认：带上订单号、金额与原因，让管理员核对后再点 */
+        refundConfirm: '再次确认：向订单 {orderNo} 全额退款 ¥{amount} 并收回对应会员权益。\n退款原因：{reason}',
+        refundNoReason: '未填写',
         refundDone: '订单 {orderNo} 已退款完成',
         refundProcessing: '已提交退款申请（单号 {refundNo}），等待微信确认回调',
     },

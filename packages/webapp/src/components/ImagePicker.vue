@@ -26,6 +26,7 @@ const uploadLabels: UploadLabels = {
     fileEmpty: t('attachments.uploadFileEmpty'),
     fileTooLarge: (maxMb) => t('attachments.uploadFileTooLarge', { maxMb }),
     mimeTypeNotAllowed: (mimeType) => t('attachments.uploadFileMimeNotAllowed', { mimeType }),
+    uploadTimeout: t('attachments.uploadTimeout'),
 };
 
 const open = ref(false);

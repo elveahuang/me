@@ -4,6 +4,15 @@ on:
     push:
         branches: [main]
         tags: ['*']
+    pull_request:
+        branches: [main]
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+    contents: read
 
 jobs:
     verify:
@@ -59,6 +68,8 @@ jobs:
               run: pnpm --filter @repo/webapp icons:check
             - name: Typecheck
               run: pnpm typecheck
+            - name: Console i18n check
+              run: pnpm console:i18n:check
             - name: Migrate database
               run: pnpm webapp:db:migrate
             - name: Run smoke tests
@@ -67,8 +78,6 @@ jobs:
               run: pnpm --filter @repo/webapp build
             - name: Build Mobile
               run: pnpm --filter @repo/mobile build
-            - name: Check console locales
-              run: pnpm console:i18n:check
 
     build-and-push:
         needs: verify

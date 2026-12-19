@@ -10,8 +10,9 @@ import { useI18n } from 'vue-i18n';
  * - < lg：主导航收进右侧 USlideover 抽屉，头部保留 消息/语言/用户菜单，汉堡按钮固定在最右端。
  * - ≥ lg：导航平铺在头部（纯文字），外观设置收进 UPopover，抽屉按钮隐藏。
  */
-import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
+import { Link, Outlet, useLocation } from '@tanstack/vue-router';
 import { useAppLocale } from '~/composables/useAppLocale';
+import { useLogout } from '~/composables/useLogout';
 
 const { t, locale } = useI18n();
 const { setLocale } = useAppLocale();
@@ -19,7 +20,6 @@ const { session, load } = useSession();
 const siteTitle = useSiteSettings().siteTitle;
 
 const location = useLocation();
-const navigate = useNavigate();
 const drawerOpen = ref(false);
 
 /**
@@ -115,17 +115,17 @@ onBeforeUnmount(() => {
 
 /** 登出失败的就地提示：外壳跨路由存续，靠 showTransient 的超时自动清除避免横幅常驻 */
 const { error: shellError, show: showShellError } = useTransientError();
+const { logout } = useLogout();
 
-async function logout() {
-    const { signOut } = useSession();
+async function handleLogout() {
+    // 先收起抽屉：失败横幅渲染在 main 里，抽屉连同遮罩不关会把它挡住。
+    // 登出失败时保留本地会话并提示（useLogout 原样抛出），不跳 /login，避免「退了还在线上」
+    drawerOpen.value = false;
     try {
-        await signOut();
+        await logout();
     } catch (e) {
-        // 登出失败时保留本地会话并提示，不跳 /login，避免「退了还在线上」
         showShellError(extractApiError(e, t('common.error')));
-        return;
     }
-    await navigate({ to: '/login' });
 }
 </script>
 
@@ -328,7 +328,7 @@ async function logout() {
                     <span>{{ otherLocaleLabel }}</span>
                 </UButton>
 
-                <UButton v-if="session" color="error" variant="ghost" block class="justify-start gap-2 px-3 py-2 text-xs font-semibold" @click="logout">
+                <UButton v-if="session" color="error" variant="ghost" block class="justify-start gap-2 px-3 py-2 text-xs font-semibold" @click="handleLogout">
                     <AppIcon name="logout-variant" :size="17" />
                     <span>{{ t('nav.logout') }}</span>
                 </UButton>

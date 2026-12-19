@@ -220,7 +220,7 @@ async function remove(id: string) {
             >
                 <thead>
                     <tr>
-                        <th>MCP Server</th>
+                        <th>{{ t('adminForm.colMcpServer') }}</th>
                         <th>{{ t('adminForm.mcpTransport') }}</th>
                         <th>{{ t('adminForm.status') }}</th>
                         <th class="text-right">{{ t('adminForm.actions') }}</th>

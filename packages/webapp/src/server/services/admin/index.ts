@@ -21,6 +21,7 @@ import { db } from '../../utils/db';
 import { createApiError } from '../../utils/errors';
 import { requireAdmin } from '../../utils/guard';
 import { intParam, likePattern } from '../../utils/query';
+import { cacheGetOrSet } from '../../utils/redis';
 import { readOptionalJsonBody } from '../../utils/request-body';
 import { readSystemSettings, setCurrentSystemSettings, writeSystemSettings, type SystemSettings } from '../../utils/system-settings';
 
@@ -95,6 +96,18 @@ function parseDateBoundary(value: string | undefined, isEnd = false): Date | nul
 
 export async function handleGetAdminStats(c: ApiContext) {
     await requireAdmin(c);
+    return c.json(await getCachedAdminStats());
+}
+
+/** 管理端概览统计缓存（15 秒）：首页同时发起 15 条聚合查询，多人同时打开会把统计查询全压在库上 */
+const ADMIN_STATS_CACHE_KEY = 'cache:admin-stats';
+const ADMIN_STATS_CACHE_TTL_SEC = 15;
+
+async function getCachedAdminStats() {
+    return cacheGetOrSet(ADMIN_STATS_CACHE_KEY, ADMIN_STATS_CACHE_TTL_SEC, queryAdminStats);
+}
+
+async function queryAdminStats() {
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const [
         [userCount],
@@ -150,7 +163,7 @@ export async function handleGetAdminStats(c: ApiContext) {
             .orderBy(desc(count(conversations.id))),
     ]);
 
-    return c.json({
+    return {
         users: Number(userCount?.value ?? 0),
         agents: Number(agentCount?.value ?? 0),
         conversations: Number(conversationCount?.value ?? 0),
@@ -166,7 +179,7 @@ export async function handleGetAdminStats(c: ApiContext) {
         recentUsers,
         recentConversations,
         modelUsage: modelUsage.map((r) => ({ model: r.model, conversations: Number(r.value) })),
-    });
+    };
 }
 
 export async function handleGetAdminSystemSettings(c: ApiContext) {

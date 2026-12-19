@@ -28,22 +28,28 @@ export function useDialog() {
             // 按钮 handler 只记录意向，resolve 统一等 onDidDismiss：
             // 点遮罩/滑动关闭等非按钮途径不会执行 handler，只靠 handler 会让 await 方（如删除确认）永久挂起
             let confirmed = false;
-            void alertController
-                .create({
-                    message,
-                    buttons: [
-                        { text: t('common.cancel'), role: 'cancel' },
-                        { text: t('common.confirm'), handler: () => (confirmed = true) },
-                    ],
-                })
-                .then(async (alert) => {
-                    await alert.present();
-                    await alert.onDidDismiss();
-                    settle(confirmed);
-                })
-                // 原先没有这一条：create()/present() 抛错（overlay 容器缺失、连续快速创建）时
-                // 上面的链走不到 settle，await 方永久卡住——退出登录/删除变成点了没反应
-                .catch(() => settle(false));
+            try {
+                // 结算只走 resolve：create()/present() 抛错（overlay 容器缺失、连续快速创建）时
+                // 由 catch 以 false 结算，await 方拿到的永远是值而不是 rejection
+                void alertController
+                    .create({
+                        message,
+                        buttons: [
+                            { text: t('common.cancel'), role: 'cancel' },
+                            { text: t('common.confirm'), handler: () => (confirmed = true) },
+                        ],
+                    })
+                    .then(async (alert) => {
+                        await alert.present();
+                        await alert.onDidDismiss();
+                        settle(confirmed);
+                    })
+                    // 原先没有这一条：上面的链抛错时走不到 settle，await 方永久卡住——退出登录/删除变成点了没反应
+                    .catch(() => settle(false));
+            } catch {
+                // create() 的参数构造若同步抛错，不包住会让外层 Promise 以 reject 结算
+                settle(false);
+            }
         });
     }
 
@@ -61,43 +67,55 @@ export function useDialog() {
             };
             let confirmed = false;
             let typed = defaultValue;
-            void alertController
-                .create({
-                    header: message,
-                    inputs: [
-                        {
-                            name: 'value',
-                            type: 'text',
-                            value: defaultValue,
-                            placeholder,
-                            attributes: { maxlength: 100 },
-                        },
-                    ],
-                    buttons: [
-                        { text: t('common.cancel'), role: 'cancel' },
-                        {
-                            text: t('common.confirm'),
-                            handler: (data: { value?: string }) => {
-                                typed = String(data?.value ?? '');
-                                confirmed = true;
+            try {
+                // 与 confirmDialog 同理：任何路径都以值 resolve，绝不 reject
+                void alertController
+                    .create({
+                        header: message,
+                        inputs: [
+                            {
+                                name: 'value',
+                                type: 'text',
+                                value: defaultValue,
+                                placeholder,
+                                attributes: { maxlength: 100 },
                             },
-                        },
-                    ],
-                })
-                .then(async (alert) => {
-                    await alert.present();
-                    const result = await alert.onDidDismiss();
-                    // handler 未触发（遮罩/返回键关闭）时按取消处理，绝不把默认值当成用户确认
-                    const value = confirmed ? String((result.data as { values?: { value?: string } } | undefined)?.values?.value ?? typed) : null;
-                    settle(value === null ? null : value.trim());
-                })
-                .catch(() => settle(null));
+                        ],
+                        buttons: [
+                            { text: t('common.cancel'), role: 'cancel' },
+                            {
+                                text: t('common.confirm'),
+                                handler: (data: { value?: string }) => {
+                                    typed = String(data?.value ?? '');
+                                    confirmed = true;
+                                },
+                            },
+                        ],
+                    })
+                    .then(async (alert) => {
+                        await alert.present();
+                        const result = await alert.onDidDismiss();
+                        // handler 未触发（遮罩/返回键关闭）时按取消处理，绝不把默认值当成用户确认
+                        const value = confirmed ? String((result.data as { values?: { value?: string } } | undefined)?.values?.value ?? typed) : null;
+                        settle(value === null ? null : value.trim());
+                    })
+                    .catch(() => settle(null));
+            } catch {
+                settle(null);
+            }
         });
     }
 
     /** 轻量提示，自动消失 */
     function toast(message: string, duration = 2000): void {
-        void toastController.create({ message, duration, position: 'bottom' }).then((toastEl) => toastEl.present());
+        // present() 返回的 Promise 必须兜住：overlay 容器缺失等情况下它会 reject，
+        // 而 toast 的调用处都是不 await 的语句，未处理的拒绝会成为未处理异常
+        void toastController
+            .create({ message, duration, position: 'bottom' })
+            .then((toastEl) => toastEl.present())
+            .catch(() => {
+                // 提示只是辅助反馈，弹不出来时静默，不打断调用方的流程
+            });
     }
 
     return { confirmDialog, promptDialog, toast };

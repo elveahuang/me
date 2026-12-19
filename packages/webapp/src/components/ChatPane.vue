@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { extractApiError, formatBytes, formatDateTime, isQuotaError, type ChatMessage } from '@commons/contract';
+import { extractApiError, formatBytes, formatDateTime, isQuotaError, type AttachmentRecord, type ChatMessage } from '@commons/contract';
 import type { AgentDetail, AgentSummary } from '@commons/contract';
 import type { UIMessage } from '@tanstack/ai-vue';
 import { useI18n } from 'vue-i18n';
@@ -7,6 +7,7 @@ import { downloadMarkdownFile, formatConversationMarkdown } from '@commons/markd
 import { useChatAttachments } from '~/composables/useChatAttachments';
 import { buildSendContent, createChatClient, createChatState, toClientMessages, toExportMessages, type ChatState } from '~/composables/useTanStackChat';
 import { Link } from '@tanstack/vue-router';
+import { isImeEnter } from '~/utils/keyboard';
 
 /**
  * 对话主视窗：首页（`/`）与智能体对话页（`/chat/:agentId`）共用。
@@ -175,6 +176,10 @@ async function loadConversation(id: string) {
     if (!agentId) return;
     disposeChat(chat.value);
     chat.value = null;
+    // 立刻作废「已载入会话」的标记：否则加载失败后它们仍指向上一个会话，用户点回那一段时
+    // 会命中 props watcher 里的早退判断（本地状态已就绪），面板却停在失败后的空状态
+    loadedConversationId.value = null;
+    loadedAgentId.value = null;
     const token = ++loadToken;
     loadError.value = '';
     submitError.value = '';
@@ -249,7 +254,78 @@ watch(
 
 /* ---------------- 发送 ---------------- */
 
+/**
+ * 输入法合成态下按 Enter 是在确认候选词，不是发送。
+ * submit 事件不带键盘信息，只能在 keydown 上先记一笔：表单的隐式提交是同一次 keydown 的默认行为，
+ * 一定先于这里排的复位执行；复位放在定时器里而不是 keyup，是为了不把标记留到之后的鼠标点击发送上。
+ */
+let composingEnter = false;
+let composingTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onInputKeydown(event: KeyboardEvent) {
+    if (!isImeEnter(event)) return;
+    composingEnter = true;
+    if (composingTimer !== undefined) clearTimeout(composingTimer);
+    composingTimer = setTimeout(() => {
+        composingEnter = false;
+        composingTimer = undefined;
+    }, 0);
+}
+
+/** 服务端在写消息之前就拒绝了这一轮（4xx：限流 / 配额 / 权限 / 参数）——此时会话里不会留下任何消息 */
+function isRejectedBeforeWrite(error: Error | undefined): boolean {
+    const status = (error as { status?: unknown } | undefined)?.status;
+    return typeof status === 'number' && status >= 400 && status < 500;
+}
+
+/** assistant 是否已经产出过实质内容：文本 / 思考有非空白字，或出现工具调用、图片等其它 part */
+function hasAssistantOutput(instance: ChatState): boolean {
+    return instance.messages.some((message) => {
+        if (message.role !== 'assistant') return false;
+        return message.parts.some((part) => {
+            const raw = part as { type?: unknown; content?: unknown };
+            if (raw.type !== 'text' && raw.type !== 'thinking') return true;
+            return typeof raw.content === 'string' && raw.content.trim().length > 0;
+        });
+    });
+}
+
+/**
+ * 把本次提交刚建出来、还没产生任何消息的会话删掉（尽力而为）。
+ *
+ * 首轮就被服务端拒绝时，数据库与侧栏里会留下一条空的「新建会话」；面板已被换走时它同样没人收拾。
+ * 删不掉也只是多一条空会话，不值得再弹一个错误盖住真正的原因，所以失败静默。
+ * `restore` 在请求返回后才执行：这段时间里用户可能已经切走，由它自己再判断一次要不要动面板。
+ */
+async function discardEmptyNewConversation(id: string | null, restore: (() => void) | null) {
+    if (!id) return;
+    try {
+        await $fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch {
+        // 见上：清理失败不打扰用户
+    }
+    emit('conversation-list-stale');
+    restore?.();
+}
+
+/** 空会话收拾掉之后：面板仍是这个实例时复位成全新对话，并把用户刚才的文字与附件放回输入区 */
+function restoreAfterDiscard(instance: ChatState, text: string, attachments: AttachmentRecord[], failure: unknown) {
+    if (chat.value !== instance) return;
+    resetLocal();
+    emit('update:conversationId', null);
+    // 用户可能已经在输入下一条：把原文字接在前面，而不是盖掉新输入的内容
+    input.value = text + input.value;
+    pendingAttachments.value = attachments;
+    // emit 会让父级把 conversationId 清成 null，props watcher 随后还会再跑一次 resetLocal（清空 submitError）：
+    // 失败原因必须等那一轮过去再写，否则用户只看到会话凭空消失、不知道为什么
+    nextTick(() => {
+        if (chat.value === null) submitError.value = describeChatError(failure);
+    });
+}
+
 async function handleSubmit(overrideText?: string) {
+    // 输入法正在上屏候选词时触发的提交（Safari 会把它当成普通 Enter）直接忽略
+    if (composingEnter) return;
     const text = (overrideText ?? input.value).trim();
     // 允许只发附件（无文字）
     if (!text && !pendingAttachments.value.length) return;
@@ -270,13 +346,18 @@ async function handleSubmit(overrideText?: string) {
     }
 
     submitting.value = true;
+    /** 本次提交新建出来的会话：还没来得及产生任何消息就失败时，据此把这个空会话收拾干净 */
+    let createdConversationId: string | null = null;
     try {
         // 首次发送时自动创建会话。创建失败必须保留输入内容：
         // 否则用户输入被清空又没发出去，只能重新敲一遍。
-        let current = chat.value;
-        if (!current) {
+        let current: ChatState;
+        if (chat.value) {
+            current = chat.value;
+        } else {
             try {
                 const created = await $fetch<{ id: string }>('/api/conversations', { method: 'POST', body: { agentId } });
+                createdConversationId = created.id;
                 current = buildChat(created.id, agentId);
                 chat.value = current;
                 loadedConversationId.value = created.id;
@@ -290,7 +371,15 @@ async function handleSubmit(overrideText?: string) {
             }
         }
 
-        const files = await resolveChatParts(pendingAttachments.value);
+        // 失败回滚时要原样放回的附件快照（clearPending 会清掉待发送列表）
+        const pendingSnapshot = [...pendingAttachments.value];
+        const files = await resolveChatParts(pendingAttachments.value).catch((e: unknown) => {
+            // resolveChatParts 自身带回退、正常不会抛；但本函数的调用方是 void handleSubmit()，
+            // 真抛了就是一个未处理拒绝，还会留下刚建出来、一条消息都没有的空会话
+            void discardEmptyNewConversation(createdConversationId, () => restoreAfterDiscard(current, text, pendingSnapshot, e));
+            return null;
+        });
+        if (files === null) return;
         /**
          * 建会话与解析附件这两次 await 期间，用户可能点侧栏换到别的会话、或点「新对话」。
          * 那时 chat.value 已被换成（或清成）另一个实例，而 current 是被丢弃的那个 ——
@@ -298,14 +387,27 @@ async function handleSubmit(overrideText?: string) {
          * 界面却停在别处，而输入框马上要被清空。所以清空之前先确认面板没被换走；
          * 换走就放弃这一次，文字与附件都留在输入区，用户看得见、也不需要重敲。
          */
-        if (chat.value !== current) return;
+        if (chat.value !== current) {
+            // 这次发送作废时，本次新建的会话同样还没产生任何消息，一并收拾掉（不动用户现在的输入区）
+            void discardEmptyNewConversation(createdConversationId, null);
+            return;
+        }
         input.value = '';
         clearPending();
         submitError.value = '';
-        // TanStack ChatClient 的多模态发送：{ content: [...content parts] }
-        void current.send(buildSendContent(text, files)).catch((error) => {
-            if (chat.value === current) submitError.value = extractApiError(error, t('common.error'));
-        });
+        // TanStack ChatClient 的多模态发送：{ content: [...content parts] }。
+        // send() 在流失败时通常也是 resolve（错误写进 error 状态），只有传输层异常才 reject，
+        // 所以两条收尾路径都要走到：刚建出来的会话首轮就被服务端拒绝（限流 / 配额 / 权限）时，
+        // 服务端在写消息之前就返回了，不留住的话数据库与侧栏里就多出一条空会话
+        const onSettled = (rejection?: unknown) => {
+            if (rejection !== undefined && chat.value === current) submitError.value = extractApiError(rejection, t('common.error'));
+            if (!isRejectedBeforeWrite(current.error) || hasAssistantOutput(current)) return;
+            void discardEmptyNewConversation(createdConversationId, () => restoreAfterDiscard(current, text, pendingSnapshot, current.error));
+        };
+        void current.send(buildSendContent(text, files)).then(
+            () => onSettled(),
+            (error: unknown) => onSettled(error),
+        );
         nextTick(scrollToBottom);
     } finally {
         submitting.value = false;
@@ -315,13 +417,14 @@ async function handleSubmit(overrideText?: string) {
 const isQuotaExceeded = computed(() => isQuotaError(chat.value?.error));
 
 /** 统一的错误文案（ChatClient / 服务端错误对象结构差异较大，交给契约层归一化）；401/402/429 兜底文案按当前语言传入 */
-const errorText = computed(() =>
-    extractApiError(chat.value?.error, t('common.error'), {
+function describeChatError(error: unknown) {
+    return extractApiError(error, t('common.error'), {
         unauthorized: t('common.errorUnauthorized'),
         quotaExceeded: t('common.errorQuotaExceeded'),
         rateLimited: t('common.errorRateLimited'),
-    }),
-);
+    });
+}
+const errorText = computed(() => describeChatError(chat.value?.error));
 
 watch(
     () => chat.value?.messages.length,
@@ -350,6 +453,7 @@ onBeforeUnmount(() => {
         disposeChat(current);
         chat.value = null;
     }
+    if (composingTimer !== undefined) clearTimeout(composingTimer);
 });
 
 /* ---------------- 滚动 ---------------- */
@@ -721,6 +825,7 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                         :aria-label="t('chat.inputPlaceholder')"
                         class="w-full"
                         :ui="{ base: 'pr-8' }"
+                        @keydown="onInputKeydown"
                     />
                     <button
                         v-if="input"
@@ -778,7 +883,14 @@ const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.start
                         @click="pickAttachment(item)"
                     >
                         <span class="app-bg-surface-3 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
-                            <img v-if="item.isImage && item.url" :src="item.url" :alt="item.filename" class="h-full w-full object-cover" />
+                            <img
+                                v-if="item.isImage && item.url"
+                                :src="item.url"
+                                :alt="item.filename"
+                                loading="lazy"
+                                decoding="async"
+                                class="h-full w-full object-cover"
+                            />
                             <AppIcon v-else :name="'file-outline'" :size="16" />
                         </span>
                         <span class="min-w-0 flex-1">

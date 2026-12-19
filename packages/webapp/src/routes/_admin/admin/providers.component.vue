@@ -231,8 +231,8 @@ async function remove(id: string) {
                 <thead>
                     <tr>
                         <th>{{ t('adminForm.provider') }}</th>
-                        <th>Base URL</th>
-                        <th>API Key</th>
+                        <th>{{ t('adminForm.colBaseUrl') }}</th>
+                        <th>{{ t('adminForm.colApiKey') }}</th>
                         <th>{{ t('adminForm.providerModelCount') }}</th>
                         <th>{{ t('adminForm.status') }}</th>
                         <th class="text-right">{{ t('adminForm.actions') }}</th>
@@ -274,7 +274,9 @@ async function remove(id: string) {
                             </div>
                         </td>
                     </tr>
-                    <tr v-if="providers.length">
+                    <!-- 空态只在「加载完成、没有供应商、也没有报错」时出现：条件写成 providers.length 会把空提示挂到有数据的表尾，
+                         失败时若也渲染它，「暂无供应商」会把接口故障读成真的没数据 -->
+                    <tr v-if="!providers.length && !error">
                         <td colspan="6" class="whitespace-normal">
                             <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
                                 <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">🛰️</span>

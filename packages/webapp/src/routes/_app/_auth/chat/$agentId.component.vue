@@ -18,16 +18,25 @@ const conversationListData = ref<ConversationSummary[]>(loaderData.value?.conver
 const conversationListError = ref<boolean>(loaderData.value?.conversationsFailed ?? false);
 const conversationsPending = ref(false);
 
+/**
+ * 会话列表按 agentId 拉取，切换智能体、改名、增删都会触发：先发后回的旧请求会把
+ * 上一个智能体的会话列表写回来。只采纳最后一次发出的那次结果。
+ */
+let conversationsSeq = 0;
+
 async function refreshConversations() {
+    const seq = ++conversationsSeq;
     conversationsPending.value = true;
     try {
         const res = await $fetch<ConversationSummary[]>(`/api/conversations?agentId=${encodeURIComponent(agentId.value)}`);
+        if (seq !== conversationsSeq) return;
         conversationListData.value = res ?? [];
         conversationListError.value = false;
     } catch {
+        if (seq !== conversationsSeq) return;
         conversationListError.value = true;
     } finally {
-        conversationsPending.value = false;
+        if (seq === conversationsSeq) conversationsPending.value = false;
     }
 }
 
@@ -50,23 +59,26 @@ watch(conversations, (list) => {
     activeConversationId.value = list[0]!.id;
 });
 
+/** 换智能体时拉取详情：路由上连续切换时，前一个智能体的迟到响应会把名称、模型盖到当前选中的那个上面 */
+let agentDetailSeq = 0;
+
 watch(agentId, async (next, prev) => {
     if (next === prev || !next) return;
     activeConversationId.value = null;
     autoSelectPending.value = true;
     workspace.value?.closeHistory();
+    // 会话列表走带序号护栏的 refreshConversations（与详情并行发出）：它同样按 agentId 取数，
+    // 也会被上一个智能体的迟到响应污染，不再在这里各写一份
+    void refreshConversations();
+    const seq = ++agentDetailSeq;
     try {
-        const [agentRes, convRes] = await Promise.all([
-            $fetch<AgentDetail>(`/api/agents/${encodeURIComponent(next)}`),
-            $fetch<ConversationSummary[]>(`/api/conversations?agentId=${encodeURIComponent(next)}`),
-        ]);
-        agentData.value = agentRes;
+        const res = await $fetch<AgentDetail>(`/api/agents/${encodeURIComponent(next)}`);
+        if (seq !== agentDetailSeq) return;
+        agentData.value = res;
         agentError.value = false;
-        conversationListData.value = convRes ?? [];
-        conversationListError.value = false;
     } catch {
+        if (seq !== agentDetailSeq) return;
         agentError.value = true;
-        conversationListError.value = true;
     }
 });
 

@@ -184,7 +184,7 @@ async function remove(id: string) {
             >
                 <thead>
                     <tr>
-                        <th>Skill</th>
+                        <th>{{ t('adminForm.colSkill') }}</th>
                         <th>{{ t('adminForm.skillColInstructions') }}</th>
                         <th>{{ t('adminForm.status') }}</th>
                         <th class="text-right">{{ t('adminForm.actions') }}</th>

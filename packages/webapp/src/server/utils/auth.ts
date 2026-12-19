@@ -4,6 +4,7 @@ import { admin, bearer } from 'better-auth/plugins';
 import crypto from 'node:crypto';
 import { buildOriginAllowList } from './cors';
 import { db } from './db';
+import { readEnv } from './env';
 
 /**
  * 会话签名密钥：生产环境必须由 BETTER_AUTH_SECRET 提供（bootstrap.ts 的 runEnvGuard 会拒绝启动）；
@@ -18,19 +19,17 @@ function resolveAuthSecret(): string {
     return crypto.randomBytes(32).toString('hex');
 }
 
-/** 可选反代 IP/CIDR 白名单（逗号分隔，如 `10.0.0.0/8`）；配置后 Better Auth 会按 trustedProxies 从右向左剥离可信跳 */
-function trustedProxiesFromEnv(): string[] | undefined {
-    const list = (process.env.TRUSTED_PROXIES ?? '')
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean);
-    return list.length ? list : undefined;
-}
+/**
+ * Better Auth 只从 x-forwarded-for 取客户端 IP：请求入口（server.ts → normalizeClientIpHeaders）
+ * 已按 TRUSTED_PROXIES 把它规范化为单一、已校验的客户端 IP，这里不再重复解析代理链。
+ */
+const CLIENT_IP_HEADERS = ['x-forwarded-for'];
 
 export const auth = betterAuth({
     database: drizzleAdapter(db, { provider: 'pg' }),
     secret: resolveAuthSecret(),
-    baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3000',
+    // 模板占位符（{BETTER_AUTH_URL}）视为未配置：dotenv 不展开花括号写法，原样使用会得到非法 baseURL
+    baseURL: readEnv('BETTER_AUTH_URL') || 'http://localhost:3000',
     trustedOrigins: trustedOrigins(),
     advanced: {
         // better-auth 1.7 对所有 POST 强制 Origin 校验，会拒绝移动端 / 非浏览器客户端
@@ -40,9 +39,7 @@ export const auth = betterAuth({
         disableOriginCheck: true,
         disableCSRFCheck: true,
         ipAddress: {
-            // 反代透传头顺序：Cloudflare / Nginx 常见的真实 IP 头优先于 x-forwarded-for
-            ipAddressHeaders: ['cf-connecting-ip', 'x-real-ip', 'x-forwarded-for'],
-            trustedProxies: trustedProxiesFromEnv(),
+            ipAddressHeaders: CLIENT_IP_HEADERS,
         },
     },
     emailAndPassword: {

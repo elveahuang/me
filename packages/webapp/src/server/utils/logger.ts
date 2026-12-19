@@ -13,14 +13,47 @@ function currentThreshold(): number {
     return process.env.NODE_ENV === 'test' ? LEVEL_WEIGHT.warn : LEVEL_WEIGHT.info;
 }
 
+/**
+ * 把任意字段值变为可 JSON 序列化的安全值：
+ * - BigInt → 十进制字符串（JSON.stringify 遇 BigInt 直接抛 TypeError）；
+ * - Error → 消息；
+ * - 循环引用 / 深度过深 → 占位串。
+ * 日志本身绝不能因为某条业务日志里带了个 BigInt 或自引用对象而把请求打崩。
+ */
+function toLoggable(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
+    if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
+    if (typeof value === 'bigint') return value.toString();
+    if (typeof value === 'undefined' || typeof value === 'function' || typeof value === 'symbol') return undefined;
+    if (value instanceof Error) return value.message;
+    if (depth >= 4) return '[TooDeep]';
+    if (typeof value === 'object') {
+        if (seen.has(value)) return '[Circular]';
+        seen.add(value);
+        if (Array.isArray(value)) return value.slice(0, 50).map((item) => toLoggable(item, depth + 1, seen));
+        if (value instanceof Date) return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString();
+        const out: Record<string, unknown> = {};
+        for (const [key, item] of Object.entries(value)) {
+            const safe = toLoggable(item, depth + 1, seen);
+            if (safe !== undefined) out[key] = safe;
+        }
+        return out;
+    }
+    return String(value);
+}
+
 function write(level: LogLevel, message: string, fields?: Record<string, unknown>): void {
     if (LEVEL_WEIGHT[level] < currentThreshold()) return;
-    const line = JSON.stringify({
-        ...(fields ?? {}),
-        ts: new Date().toISOString(),
-        level,
-        msg: message,
-    });
+    let line: string;
+    try {
+        line = JSON.stringify({
+            ...((fields ? (toLoggable(fields) as Record<string, unknown>) : {}) ?? {}),
+            ts: new Date().toISOString(),
+            level,
+            msg: message,
+        });
+    } catch (error) {
+        line = JSON.stringify({ ts: new Date().toISOString(), level, msg: message, serializeError: String(error) });
+    }
     if (level === 'error') console.error(line);
     else if (level === 'warn') console.warn(line);
     else console.log(line);

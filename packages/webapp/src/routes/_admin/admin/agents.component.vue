@@ -253,7 +253,14 @@ async function remove(id: string) {
     if (!(await confirmDialog(t('adminForm.agentDeleteConfirm')))) return;
     listError.value = '';
     try {
-        await $fetch(`/api/admin/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        try {
+            await $fetch(`/api/admin/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        } catch (e) {
+            // 智能体还有用户会话时服务端拒绝级联删除（409），讲清会话数量与风险后再让管理员决定是否强制删除
+            if ((e as { statusCode?: number }).statusCode !== 409) throw e;
+            if (!(await confirmDialog(extractApiError(e, t('adminForm.deleteFailed')), { confirmLabel: t('adminForm.agentForceDelete') }))) return;
+            await $fetch(`/api/admin/agents/${encodeURIComponent(id)}?force=1`, { method: 'DELETE' });
+        }
         await load();
     } catch (e) {
         listError.value = extractApiError(e, t('adminForm.deleteFailed'));
@@ -445,7 +452,7 @@ async function remove(id: string) {
                             <input v-model="form.mcpIds" type="checkbox" :value="m.id" class="size-4 cursor-pointer accent-[var(--app-primary-color)]" />
                             {{ m.name }}
                         </label>
-                        <span v-if="mcpList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoMcp') }}</span>
+                        <span v-if="!mcpList.length" class="app-text-faint text-xs">{{ t('adminForm.agentNoMcp') }}</span>
                     </div>
                 </div>
                 <p v-if="formError" class="app-text-danger text-sm">{{ formError }}</p>
@@ -467,8 +474,8 @@ async function remove(id: string) {
                     <tr>
                         <th>{{ t('adminForm.colAgent') }}</th>
                         <th>{{ t('adminForm.colModel') }}</th>
-                        <th>Skills</th>
-                        <th>Tools</th>
+                        <th>{{ t('adminForm.colSkills') }}</th>
+                        <th>{{ t('adminForm.colTools') }}</th>
                         <th>{{ t('adminForm.colKnowledge') }}</th>
                         <th>{{ t('adminForm.status') }}</th>
                         <th class="text-right">{{ t('adminForm.actions') }}</th>

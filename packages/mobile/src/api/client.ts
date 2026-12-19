@@ -10,7 +10,9 @@ import { i18n } from '../i18n';
  * - 通过 VITE_API_BASE 可指向远端后端（打包原生 App 时使用）。
  */
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/+$/, '') ?? '';
-const TOKEN_KEY = 'ee_mobile_token';
+const TOKEN_KEY = 'me_mobile_token';
+/** 改名前的 token 键：只在首次读取时作为回退，读到即写回新键并删除旧键（原生壳升级后不掉登录态） */
+const LEGACY_TOKEN_KEY = 'ee_mobile_token';
 
 /**
  * 普通请求超时。给得比会话探针宽，因为下单/登记附件这类请求有真实副作用，
@@ -18,9 +20,30 @@ const TOKEN_KEY = 'ee_mobile_token';
  */
 const API_TIMEOUT_MS = 30_000;
 
+let legacyTokenMigrated = false;
+
+/**
+ * 旧键迁移只做一次：新键不存在而旧键存在时，把 token 搬到新键。
+ * 返回搬过来的 token；没有可迁移的（或存储不可用）返回 null。
+ */
+function migrateLegacyToken(): string | null {
+    if (legacyTokenMigrated) return null;
+    legacyTokenMigrated = true;
+    try {
+        if (localStorage.getItem(TOKEN_KEY) !== null) return null;
+        const legacy = localStorage.getItem(LEGACY_TOKEN_KEY);
+        if (legacy === null) return null;
+        localStorage.setItem(TOKEN_KEY, legacy);
+        localStorage.removeItem(LEGACY_TOKEN_KEY);
+        return legacy;
+    } catch {
+        return null;
+    }
+}
+
 export function getToken(): string | null {
     try {
-        return localStorage.getItem(TOKEN_KEY);
+        return localStorage.getItem(TOKEN_KEY) ?? migrateLegacyToken();
     } catch {
         return null;
     }
@@ -249,6 +272,57 @@ export async function signOut(): Promise<void> {
     cachedSession = null;
     sessionConfirmedAt = 0;
     setToken(null);
+}
+
+/**
+ * 微信登录的客户端 nonce（OAuth state 透传）。
+ *
+ * 服务端自己的 state 存在 HttpOnly cookie 里，而微信授权跳转发生在系统浏览器，
+ * 回跳到原生 App 时那份 cookie 带不回来——没有客户端 nonce，任何拿到回跳地址的人都能把
+ * 一个别人的 token 送进本机登录态（登录 CSRF）。发起登录前在本地记一份，回调页只认带回同一 state 的结果。
+ */
+const WECHAT_OAUTH_STATE_KEY = 'me_wechat_oauth_state';
+/** nonce 有效期：覆盖用户在微信授权页的停留时间，超时按过期登录处理 */
+const WECHAT_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+
+/** 生成 state nonce：16 字节随机数 → 32 位 hex，字符集落在 [A-Za-z0-9_-] 内，可直接进 URL */
+export function createWechatOAuthState(): string {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** 发起登录前记录 nonce 与生成时间，供回调页比对 */
+export function saveWechatOAuthState(nonce: string): void {
+    try {
+        localStorage.setItem(WECHAT_OAUTH_STATE_KEY, JSON.stringify({ nonce, createdAt: Date.now() }));
+    } catch {
+        // 存储不可用时仍然发起登录；回调页找不到 nonce 会判定失败并引导回登录页，不会保存 token
+    }
+}
+
+/**
+ * 校验并清除回跳带回的 state。无论结果如何都会清掉已存的 nonce（一次性）。
+ * 回跳未带 state、本机未发起过、存储损坏、超过有效期、与发出的不一致，一律返回 false——此时绝不能保存 token。
+ */
+export function consumeWechatOAuthState(state: string | null): boolean {
+    let stored: { nonce?: unknown; createdAt?: unknown } | null = null;
+    try {
+        const raw = localStorage.getItem(WECHAT_OAUTH_STATE_KEY);
+        // localStorage 里可能是任何 JSON（旧版本/手工改动），只有对象才拿来比对
+        const parsed: unknown = raw ? JSON.parse(raw) : null;
+        stored = parsed && typeof parsed === 'object' ? (parsed as { nonce?: unknown; createdAt?: unknown }) : null;
+    } catch {
+        stored = null;
+    }
+    try {
+        localStorage.removeItem(WECHAT_OAUTH_STATE_KEY);
+    } catch {
+        // ignore
+    }
+    if (!state || !stored || typeof stored.nonce !== 'string' || typeof stored.createdAt !== 'number') return false;
+    if (Date.now() - stored.createdAt > WECHAT_OAUTH_STATE_TTL_MS) return false;
+    return stored.nonce === state;
 }
 
 export { extractApiError };

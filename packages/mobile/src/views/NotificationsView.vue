@@ -15,12 +15,13 @@ import {
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { api, apiUrl, extractApiError } from '../api/auth';
+import { api, extractApiError } from '../api/auth';
 import AppPagination from '../components/AppPagination.vue';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
 import { useFlashSuccess } from '../composables/useFlashSuccess';
+import { useIonContentScroll } from '../composables/useIonContentScroll';
+import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
 import { useUnread } from '../composables/useUnread';
-import { resolveMobileInternalPath } from '../utils/nav-link';
+import { openLinkSafely, safeLinkHref } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
 const { t, locale } = useI18n();
@@ -38,8 +39,12 @@ const { success, flashSuccess } = useFlashSuccess();
 const filterUnread = ref(false);
 const type = ref('all');
 const showTypeSheet = ref(false);
+/** 切换筛选 / 翻页后让内容区回到顶部（见 useIonContentScroll） */
+const { contentRef, scrollToTop } = useIonContentScroll();
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
+/** 是否处于筛选条件下：决定空态文案是「暂无消息」还是「没有匹配结果」 */
+const isFiltering = computed(() => filterUnread.value || type.value !== 'all');
 /** 契约的类型展示名带中英两份，按当前语言取（与附件页 categoryText 同规则） */
 const typeText = (item: PresetItem) => presetText(item, locale.value);
 const typeLabel = computed(() => {
@@ -99,7 +104,25 @@ async function handleRefresh(event: CustomEvent) {
 // 首次进入本钩子同样触发（早于 mounted），加载只挂这里即可。
 onIonViewWillEnter(() => load(true));
 
-watch([filterUnread, type], () => void load(true));
+// 筛选条件变化即重新加载，并让内容区回到顶部（筛选按钮在页头，列表可能停在上一次的滚动位置）
+watch([filterUnread, type], () => {
+    scrollToTop();
+    void load(true);
+});
+
+/** 翻页：越界点击（按钮已 disabled，这里是兜底）直接忽略 */
+function changePage(next: number) {
+    if (next < 1 || next > totalPages.value) return;
+    page.value = next;
+    scrollToTop();
+    void load();
+}
+
+/** 清除筛选：恢复默认条件，加载由上面的 watch 触发（至少有一个条件会变化） */
+function resetFilters() {
+    filterUnread.value = false;
+    type.value = 'all';
+}
 
 /**
  * 单条已读的在途护栏：`item.read` 要等响应回来才置真，开头那道 `if (item.read)` 在请求期间拦不住。
@@ -149,20 +172,16 @@ const iconFor = (value: string) => NOTIFICATION_TYPES.find((item) => item.value 
 const router = useRouter();
 
 /**
- * 「查看」链接：站内相对地址走应用内路由，外部 http(s) 才开新窗口——
- * 原生壳下 target=_blank 的新窗口要么解析到 capacitor://localhost（404）要么跳出 App。
+ * 「查看」链接：站内相对地址走应用内路由，http(s) 外链交给系统浏览器，其它协议忽略——
+ * 协议白名单与跳转动作收口在 openLinkSafely（原生壳下 target=_blank 的新窗口要么解析到
+ * capacitor://localhost（404）要么跳出 App）。
  * 跳转的同时补上已读标记：卡片点击即已读是主交互，链接不该成为绕过它的入口。
  */
 function openLink(item: NotificationRecord) {
     const url = item.linkUrl;
     if (!url) return;
     void markRead(item);
-    const internal = resolveMobileInternalPath(url);
-    if (internal) {
-        void router.push(internal);
-        return;
-    }
-    window.open(apiUrl(url), '_blank', 'noopener');
+    openLinkSafely(router, url);
 }
 </script>
 
@@ -171,7 +190,7 @@ function openLink(item: NotificationRecord) {
         <ion-header class="ion-no-border">
             <ion-toolbar>
                 <ion-buttons slot="start">
-                    <ion-back-button default-href="/tabs/me" text="" />
+                    <ion-back-button default-href="/tabs/me" text="" :aria-label="t('common.back')" />
                 </ion-buttons>
                 <ion-title class="text-lg font-black">
                     {{ t('notifications.title') }}
@@ -210,7 +229,7 @@ function openLink(item: NotificationRecord) {
             </div>
         </ion-header>
 
-        <ion-content>
+        <ion-content ref="contentRef">
             <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
                 <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
             </ion-refresher>
@@ -266,10 +285,11 @@ function openLink(item: NotificationRecord) {
                                 <p v-if="item.content" class="app-text-muted text-xxs mt-1 leading-relaxed whitespace-pre-wrap">{{ item.content }}</p>
                                 <div class="mt-1.5 flex items-center gap-2">
                                     <span class="app-text-faint text-xxs">{{ formatRelativeTime(item.createdAt, locale) }}</span>
-                                    <!-- 服务端 normalizeLink 允许 / 开头的站内路径，原生壳下直接 href 会解析到 capacitor://localhost -->
+                                    <!-- href 只用于语义与长按菜单：站内路径给映射后的路由、外链给通过白名单的地址、
+                                         其它协议不渲染 href；真正的跳转由 openLink 统一处理 -->
                                     <a
                                         v-if="item.linkUrl"
-                                        :href="apiUrl(item.linkUrl)"
+                                        :href="safeLinkHref(item.linkUrl)"
                                         class="app-text-brand text-xxs font-bold underline"
                                         @click.prevent.stop="openLink(item)"
                                     >
@@ -281,24 +301,27 @@ function openLink(item: NotificationRecord) {
                     </div>
                 </div>
 
+                <!-- 空态分两种：没有任何消息，或筛选条件下没有命中；加载失败时（error）只留上面的错误条 -->
                 <div v-else-if="!error" class="app-text-faint py-16 text-center text-xs">
-                    <p class="mb-2 text-3xl">🔔</p>
-                    <p class="font-bold">{{ t('notifications.empty') }}</p>
-                    <p class="mt-1">{{ t('notifications.emptyHint') }}</p>
+                    <template v-if="isFiltering">
+                        <p class="mb-2 text-3xl" aria-hidden="true">🔍</p>
+                        <p class="font-bold">{{ t('common.noMatch') }}</p>
+                        <button
+                            type="button"
+                            class="app-bg-surface-3 app-text-brand mt-3 rounded-xl px-3 py-1.5 font-bold transition-transform active:scale-95"
+                            @click="resetFilters"
+                        >
+                            {{ t('common.clearFilter') }}
+                        </button>
+                    </template>
+                    <template v-else>
+                        <p class="mb-2 text-3xl" aria-hidden="true">🔔</p>
+                        <p class="font-bold">{{ t('notifications.empty') }}</p>
+                        <p class="mt-1">{{ t('notifications.emptyHint') }}</p>
+                    </template>
                 </div>
 
-                <AppPagination
-                    :page="page"
-                    :total-pages="totalPages"
-                    @prev="
-                        page -= 1;
-                        load();
-                    "
-                    @next="
-                        page += 1;
-                        load();
-                    "
-                />
+                <AppPagination :page="page" :total-pages="totalPages" @prev="changePage(page - 1)" @next="changePage(page + 1)" />
             </div>
         </ion-content>
 

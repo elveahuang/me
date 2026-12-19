@@ -16,7 +16,19 @@ import {
     type Plan,
     type PlansResponse,
 } from '@commons/contract';
-import { IonButtons, IonContent, IonHeader, IonModal, IonPage, IonRefresher, IonRefresherContent, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
+import {
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonModal,
+    IonPage,
+    IonRefresher,
+    IonRefresherContent,
+    IonTitle,
+    IonToolbar,
+    onIonViewWillEnter,
+    onIonViewWillLeave,
+} from '@ionic/vue';
 import QRCode from 'qrcode';
 import { computed, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -43,6 +55,8 @@ const payError = ref('');
 const paySuccess = ref(false);
 /** 模拟支付提交中标记，防止连点重复下单 */
 const mockPaying = ref(false);
+/** 本页当前是否可见：支付弹层内的定时任务只在可见期间运行，切走即停、回场再续 */
+const viewActive = ref(false);
 
 /** 下拉刷新与标签页回场刷新并发：先发后回的旧响应会把上一轮数据写回来（守卫在 useSequencedLoad） */
 async function loadData() {
@@ -72,7 +86,31 @@ async function handleRefresh(event: CustomEvent) {
 
 // 标签页组件会随切换保活，onMounted 只在首次触发；每次进入本页时刷新会员状态与订单，
 // 否则在支付页外部完成支付后切回标签仍显示旧状态。
-onIonViewWillEnter(loadData);
+onIonViewWillEnter(() => {
+    viewActive.value = true;
+    void loadData();
+    resumePayFlow();
+});
+
+// 切走标签页同样不会卸载组件，onUnmounted 里的清理不会触发：不停掉轮询的话，人已不在本页
+// 仍每 2s 打一次有副作用的订单查询接口，关掉弹层/离开页面之后链子还在继续。
+onIonViewWillLeave(() => {
+    viewActive.value = false;
+    stopPolling();
+    clearCloseTimer();
+});
+
+/** 回到本页：把切走时停掉的支付编排接回去——弹层还开着说明这笔支付仍未结束 */
+function resumePayFlow() {
+    if (!payModalOpen.value || !activeOrder.value) return;
+    if (paySuccess.value) {
+        scheduleAutoClose();
+        return;
+    }
+    const { mode, orderNo } = activeOrder.value;
+    // redirect 模式早已整页离开，不存在回场续轮询；其余三种模式都在等订单状态
+    if ((mode === 'qrcode' || mode === 'mock' || mode === 'jsapi') && orderNo) startPolling(orderNo);
+}
 onUnmounted(() => {
     stopPolling();
     clearCloseTimer();
@@ -117,6 +155,8 @@ let pollGeneration = 0;
  */
 function startPolling(orderNo: string) {
     stopPolling();
+    // 下单请求在途时用户离开了本页：现在不起轮询，回场时由 resumePayFlow 接上
+    if (!viewActive.value) return;
     const generation = pollGeneration;
     const alive = () => generation === pollGeneration;
     pollAttempts = 0;
@@ -146,6 +186,7 @@ function startPolling(orderNo: string) {
             // 轮询失败继续重试
         }
         // 关键一步：await 之后必须重新确认轮次，否则这就是关弹窗后仍在续链的那一行
+        // （切走标签页会经 onIonViewWillLeave → stopPolling 递增轮次，同样在这里被拦下）
         if (!alive()) return;
         pollingTimer.value = window.setTimeout(() => void tick(), 2000);
     };
@@ -434,8 +475,8 @@ function planActionLabel(plan: Plan): string {
                         </ion-button>
                     </div>
 
-                    <!-- 套餐空态：服务端返回 0 个启用套餐时不再静默空白 -->
-                    <div v-if="!plans.length && !loading" class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
+                    <!-- 套餐空态：服务端返回 0 个启用套餐时不再静默空白；加载失败时只留错误条，别把「接口挂了」读成「没有套餐」 -->
+                    <div v-if="!plans.length && !loading && !loadError" class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
                         <div class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">💳</div>
                         <p class="app-text-strong text-sm font-bold">{{ t('billing.plansEmpty') }}</p>
                     </div>
@@ -487,7 +528,7 @@ function planActionLabel(plan: Plan): string {
                                 >
                             </div>
                         </li>
-                        <li v-if="!orders.length" class="app-text-faint py-6 text-center text-xs">{{ t('billing.ordersEmpty') }}</li>
+                        <li v-if="!orders.length && !loadError" class="app-text-faint py-6 text-center text-xs">{{ t('billing.ordersEmpty') }}</li>
                     </ul>
                 </div>
             </div>
@@ -520,9 +561,10 @@ function planActionLabel(plan: Plan): string {
                             <p class="app-text-faint mt-2 text-xs">{{ t('billing.scanToPay') }}</p>
                         </div>
 
+                        <!-- 说明文字与模拟支付按钮纵向排列：横排时按钮上的 mt-3 不生效，两者在一行里互相挤压 -->
                         <div
                             v-if="activeOrder?.mode === 'mock'"
-                            class="app-bg-warning-soft app-border-warning-soft app-text-warning mt-4 flex gap-2 rounded-lg border px-3 py-2 text-left text-sm leading-relaxed"
+                            class="app-bg-warning-soft app-border-warning-soft app-text-warning mt-4 flex flex-col gap-2 rounded-lg border px-3 py-2 text-left text-sm leading-relaxed"
                         >
                             <p class="text-xs font-bold">🛠️ {{ t('billing.mockPay') }}</p>
                             <ion-button

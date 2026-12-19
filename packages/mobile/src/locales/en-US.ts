@@ -33,6 +33,7 @@ export default {
         none: 'None',
         all: 'All',
         close: 'Close',
+        back: 'Back',
         prevPage: 'Previous page',
         nextPage: 'Next page',
         favorite: 'Favorite',
@@ -40,6 +41,9 @@ export default {
         change: 'Change',
         viewDetail: 'View',
         loadFailed: 'Failed to load',
+        /** No data matched the active filter / search (distinct from a failed request) */
+        noMatch: 'No matching results',
+        clearFilter: 'Clear filters',
         errorUnauthorized: 'Your session has expired. Please sign in again',
         errorQuotaExceeded: "You've used up today's quota. Upgrade your plan for more",
         errorRateLimited: 'Too many requests. Please try again later',
@@ -73,6 +77,9 @@ export default {
         wechatSyncing: 'Syncing WeChat sign-in…',
         wechatSyncFailed: 'Failed to sync the sign-in state. Try again or sign in again.',
         wechatFailed: 'WeChat sign-in failed',
+        /** The returned state does not match the nonce stored before sign-in: the token is discarded, start over */
+        wechatStateMismatch:
+            "This WeChat sign-in couldn't be verified as started from this device, so the session was not saved. Please go back and try again.",
         noAccount: 'No account yet?',
         hasAccount: 'Already have an account?',
         backToLogin: 'Back to sign in',
@@ -145,6 +152,8 @@ export default {
         switchAgent: 'Switch agent',
         selectAgent: 'Select agent',
         searchAgent: 'Search agents…',
+        /** Placeholder shown when an image in the message history fails to load (expired signed URL or network) */
+        imageLoadFailed: 'Image failed to load',
     },
     agents: {
         title: 'Agents Square',
@@ -217,7 +226,7 @@ export default {
         appearanceMode: 'Appearance',
         appearanceModeHint: 'Light / Dark / System',
         brandColor: 'Accent Color',
-        brandColorHint: 'Blue / Green / Yellow / Red',
+        brandColorHint: 'Gray / Red / Yellow / Green / Blue / Purple',
         languageSelect: 'Change Language',
         // Language names stay in their own language (endonyms), identical across locales:
         // after switching to English the sheet must still show 简体中文 as a recognizable option.

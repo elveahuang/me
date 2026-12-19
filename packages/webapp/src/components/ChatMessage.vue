@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Markdown } from '@comark/vue';
 import jsonRender from '@comark/vue/plugins/json-render';
+import { secureMarkdownPlugins } from '@commons/markdown-security';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { uiComponents } from '~/utils/json-ui';
@@ -15,8 +16,9 @@ const copied = ref(false);
 const copyFailed = ref(false);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
-// json-render 插件：把 Markdown 中的 ```json-render 代码块渲染成生成式 UI 组件
-const plugins = [jsonRender()];
+// security 插件移除原始 HTML 中的危险标签（聊天文本来自用户与模型输出，不可信）；
+// json-render 插件把 Markdown 中的 ```json-render 代码块渲染成生成式 UI 组件
+const plugins = secureMarkdownPlugins(jsonRender());
 
 type Segment =
     | { kind: 'text'; value: string }

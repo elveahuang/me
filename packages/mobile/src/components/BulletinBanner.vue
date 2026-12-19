@@ -3,9 +3,9 @@ import { formatDate, type BulletinListResponse, type BulletinRecord } from '@com
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { api, apiUrl } from '../api/auth';
+import { api } from '../api/auth';
 import { renderableMediaUrl } from '../utils/media-url';
-import { resolveMobileInternalPath } from '../utils/nav-link';
+import { openLinkSafely, safeLinkHref } from '../utils/nav-link';
 
 /**
  * 宣传栏（移动端）。位置语义与服务端一致：global 全站可见，home/chat 各自命中。
@@ -51,16 +51,12 @@ const visible = computed(() => bulletins.value.filter((item) => !dismissed.value
 const router = useRouter();
 
 /**
- * 站内相对地址走应用内路由：原生壳里 target=_blank 的新窗口会解析到 capacitor://localhost（404）
- * 或跳出 App 到系统浏览器；只有外部 http(s) 链接才开新窗口。
+ * 宣传栏链接：站内相对地址走应用内路由，http(s) 外链交给系统浏览器，其它协议（javascript: / data: 等）忽略。
+ * 协议白名单与跳转动作收口在 openLinkSafely——原生壳里 target=_blank 的新窗口会解析到
+ * capacitor://localhost（404）或跳出 App 到系统浏览器，视图不各自判断。
  */
 function openLink(url: string) {
-    const internal = resolveMobileInternalPath(url);
-    if (internal) {
-        void router.push(internal);
-        return;
-    }
-    window.open(apiUrl(url), '_blank', 'noopener');
+    openLinkSafely(router, url);
 }
 
 function dismiss(id: string) {
@@ -92,9 +88,11 @@ function dismiss(id: string) {
                 <p class="text-xs font-bold">{{ item.title }}</p>
                 <p v-if="item.content" class="app-text-muted text-xxs mt-0.5 line-clamp-2 leading-relaxed">{{ item.content }}</p>
                 <div class="mt-1.5 flex items-center gap-2">
+                    <!-- href 只用于语义与长按菜单：站内路径给映射后的路由、外链给通过白名单的地址、
+                         其它协议不渲染 href；真正的跳转由 openLink 统一处理 -->
                     <a
                         v-if="item.linkUrl"
-                        :href="apiUrl(item.linkUrl)"
+                        :href="safeLinkHref(item.linkUrl)"
                         class="app-text-brand text-xxs cursor-pointer font-semibold underline hover:underline"
                         @click.prevent="openLink(item.linkUrl)"
                     >

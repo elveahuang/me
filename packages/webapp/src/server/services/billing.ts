@@ -3,13 +3,22 @@ import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { orders } from '../db/schema';
 import type { ApiContext } from '../utils/api-context';
-import { activateMembership, createOrder, expireStaleMemberships, finalizeRefundedOrder, getMembershipStatus, ORDER_TTL_MS } from '../utils/billing';
+import {
+    activateMembership,
+    closeDuplicatePendingOrders,
+    createOrder,
+    expireStaleMemberships,
+    finalizeRefundedOrder,
+    getMembershipStatus,
+    ORDER_TTL_MS,
+} from '../utils/billing';
 import { getClientIp } from '../utils/client-ip';
 import { db } from '../utils/db';
+import { readEnv } from '../utils/env';
 import { createApiError } from '../utils/errors';
 import { requireUser } from '../utils/guard';
 import { errorLogFields, logger } from '../utils/logger';
-import { getPaymentProvider, resolvePaymentProviderCode } from '../utils/payments';
+import { canUseMockPay, getPaymentProvider, resolvePaymentProviderCode } from '../utils/payments';
 import { WechatPayProvider } from '../utils/payments/wechat';
 import { rateLimit } from '../utils/rate-limit';
 import { readCappedBodyText, readCappedJsonBody } from '../utils/request-body';
@@ -42,6 +51,8 @@ const toOrderRecord = (row: typeof orders.$inferSelect): OrderRecord => ({
 });
 
 const MAX_NOTIFY_BODY_BYTES = 256 * 1024;
+/** 微信支付回调允许的最大时钟偏差（秒）：微信官方要求 5 分钟内，超出即拒绝，防旧回调被截获重放 */
+const NOTIFY_MAX_SKEW_SEC = 5 * 60;
 
 export async function handleGetBillingMembership(c: ApiContext) {
     const session = await requireUser(c);
@@ -70,13 +81,17 @@ export async function handlePostBillingOrders(c: ApiContext) {
     }
     const { planId, period } = parsed.data;
 
-    const providerCode = resolvePaymentProviderCode(parsed.data.provider ?? 'auto');
+    const providerCode = resolvePaymentProviderCode(parsed.data.provider ?? 'auto', session.user.role);
     if (!providerCode) {
         throw createApiError({ statusCode: 400, statusMessage: '当前没有可用的支付渠道，请联系管理员配置微信支付' });
     }
     const paymentProvider = getPaymentProvider(providerCode);
 
     const { order } = await createOrder({ userId: session.user.id, planId, period, provider: providerCode });
+    // 同一用户对同套餐同渠道的旧待支付订单：新单落库后顺手收敛（超过 10 分钟的尽力关单，最多多留几分钟展示）
+    void closeDuplicatePendingOrders({ userId: session.user.id, keepOrderNo: order.orderNo, planId: order.planId, period, provider: providerCode }).catch(
+        (error) => logger.warn('billing.close_duplicate_pending_failed', { orderNo: order.orderNo, ...errorLogFields(error) }),
+    );
     const openid = await getWechatOpenid(session.user.id);
     let payment: Awaited<ReturnType<typeof paymentProvider.createPayment>>;
     try {
@@ -197,9 +212,9 @@ export async function handlePostBillingOrdersOrderNoMockPay(c: ApiContext) {
     if (order.provider !== 'mock') {
         throw createApiError({ statusCode: 400, statusMessage: '仅模拟渠道订单支持 mock 支付' });
     }
-
-    if (process.env.NODE_ENV === 'production' && process.env.MOCK_PAY_ENABLED !== 'true') {
-        throw createApiError({ statusCode: 403, statusMessage: '生产环境禁用模拟支付' });
+    // mock-pay 会把订单直接置为已支付：生产环境即使开了 MOCK_PAY_ENABLED 也只允许管理员联调
+    if (!canUseMockPay(session.user.role)) {
+        throw createApiError({ statusCode: 403, statusMessage: '模拟支付仅限管理员联调' });
     }
 
     const paid = await activateMembership(order.orderNo, `mock_${Date.now()}`);
@@ -210,6 +225,13 @@ export async function handlePostPayNotifyWechat(c: ApiContext) {
     const declared = Number(c.req.header('content-length'));
     if (Number.isInteger(declared) && declared > MAX_NOTIFY_BODY_BYTES) {
         throw createApiError({ statusCode: 413, statusMessage: '请求体过大' });
+    }
+    // 回调时间是微信侧签名覆盖的字段之一：超过 5 分钟的请求即使签名有效也拒绝，防止旧回调被截获后重放
+    const timestampHeader = c.req.header('wechatpay-timestamp') ?? '';
+    const timestamp = Number(timestampHeader);
+    if (!Number.isFinite(timestamp) || !timestampHeader.trim() || Math.abs(Date.now() / 1000 - timestamp) > NOTIFY_MAX_SKEW_SEC) {
+        logger.warn('wechat_pay.notify_timestamp_out_of_window', { timestamp: timestampHeader.slice(0, 20) });
+        return c.json({ code: 'FAIL', message: '回调时间戳超出允许窗口' }, 400);
     }
     const body = await readCappedBodyText(c, MAX_NOTIFY_BODY_BYTES);
 
@@ -222,7 +244,7 @@ export async function handlePostPayNotifyWechat(c: ApiContext) {
         const result = await sdk.webhook.verify({
             headers: {
                 'wechatpay-signature': c.req.header('wechatpay-signature') ?? '',
-                'wechatpay-timestamp': c.req.header('wechatpay-timestamp') ?? '',
+                'wechatpay-timestamp': timestampHeader,
                 'wechatpay-nonce': c.req.header('wechatpay-nonce') ?? '',
                 'wechatpay-serial': c.req.header('wechatpay-serial') ?? '',
             },
@@ -234,17 +256,37 @@ export async function handlePostPayNotifyWechat(c: ApiContext) {
             return c.json({ code: 'FAIL', message: '验签失败' }, 500);
         }
 
+        // 验签只证明报文来自微信，不证明它打给的是本商户：按回调里的商户号核对当前配置
+        const mchId = readEnv('WECHAT_PAY_MCH_ID');
+        const appId = readEnv('WECHAT_PAY_APP_ID');
+        const verified = result.decryptedData as { mchid?: string; appid?: string } | undefined;
+        if (verified?.mchid && mchId && verified.mchid !== mchId) {
+            logger.error('wechat_pay.notify_mchid_mismatch', { notified: verified.mchid, configured: mchId });
+            return c.json({ code: 'FAIL', message: '商户号不匹配' }, 500);
+        }
+        if (verified?.appid && appId && verified.appid !== appId) {
+            logger.error('wechat_pay.notify_appid_mismatch', { notified: verified.appid, configured: appId });
+            return c.json({ code: 'FAIL', message: '应用标识不匹配' }, 500);
+        }
+
         if (result.eventType === 'TRANSACTION.SUCCESS') {
             const data = result.decryptedData as
                 { out_trade_no?: string; transaction_id?: string; amount?: { total?: number; payer_total?: number } } | undefined;
             if (data?.out_trade_no) {
-                const [order] = await db.select({ amountCents: orders.amountCents }).from(orders).where(eq(orders.orderNo, data.out_trade_no));
+                const [order] = await db
+                    .select({ amountCents: orders.amountCents, provider: orders.provider })
+                    .from(orders)
+                    .where(eq(orders.orderNo, data.out_trade_no));
                 if (!order) {
                     logger.error('wechat_pay.unknown_order_payment_notify', {
                         orderNo: data.out_trade_no,
                         transactionId: data.transaction_id,
                     });
                     return c.json({ code: 'SUCCESS', message: '已忽略未知订单' });
+                }
+                if (order.provider !== 'wechat') {
+                    logger.error('wechat_pay.notify_provider_mismatch', { orderNo: data.out_trade_no, provider: order.provider });
+                    return c.json({ code: 'FAIL', message: '订单支付渠道不匹配' }, 500);
                 }
                 if (typeof data.amount?.total !== 'number') {
                     logger.error('wechat_pay.notify_missing_amount', { orderNo: data.out_trade_no });
@@ -270,18 +312,26 @@ export async function handlePostPayNotifyWechat(c: ApiContext) {
                   }
                 | undefined;
             if (data?.out_trade_no && data.refund_status === 'SUCCESS') {
-                const [order] = await db.select({ amountCents: orders.amountCents }).from(orders).where(eq(orders.orderNo, data.out_trade_no));
+                const [order] = await db
+                    .select({ amountCents: orders.amountCents, provider: orders.provider })
+                    .from(orders)
+                    .where(eq(orders.orderNo, data.out_trade_no));
                 if (!order) {
                     logger.error('wechat_pay.unknown_order_refund_notify', { orderNo: data.out_trade_no, refundNo: data.out_refund_no });
                     return c.json({ code: 'SUCCESS', message: '已忽略未知订单' });
                 }
-                if (typeof data.amount?.refund === 'number' && data.amount.refund > order.amountCents) {
-                    logger.error('wechat_pay.refund_notify_amount_out_of_range', {
+                if (order.provider !== 'wechat') {
+                    logger.error('wechat_pay.refund_notify_provider_mismatch', { orderNo: data.out_trade_no, provider: order.provider });
+                    return c.json({ code: 'FAIL', message: '订单支付渠道不匹配' }, 500);
+                }
+                // 只受理全额退款：本平台不提供部分退款入口，别处发起的部分退款若回拨整期会员会白送剩余周期
+                if (typeof data.amount?.refund !== 'number' || data.amount.refund !== order.amountCents) {
+                    logger.error('wechat_pay.partial_refund_notify_rejected', {
                         orderNo: data.out_trade_no,
-                        refundAmount: data.amount.refund,
+                        refundAmount: data.amount?.refund,
                         orderAmountCents: order.amountCents,
                     });
-                    return c.json({ code: 'FAIL', message: '退款金额异常' }, 500);
+                    return c.json({ code: 'FAIL', message: '部分退款不自动撤销会员，请人工核对' }, 500);
                 }
                 await finalizeRefundedOrder(data.out_trade_no, { refundNo: data.out_refund_no });
             }

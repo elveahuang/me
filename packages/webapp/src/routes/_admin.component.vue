@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { computed, onMounted, ref, watch } from 'vue';
-import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
+import { Link, Outlet, useLocation } from '@tanstack/vue-router';
 import { useAppLocale } from '~/composables/useAppLocale';
+import { useLogout } from '~/composables/useLogout';
 import { useI18n } from 'vue-i18n';
 
 const { t, locale } = useI18n();
 const { setLocale } = useAppLocale();
 const location = useLocation();
-const navigate = useNavigate();
 
-const { session, load, signOut } = useSession();
+const { session, load } = useSession();
+const { logout } = useLogout();
 const sidebarCollapsed = ref(false);
 const mobileMenuOpen = ref(false);
 
@@ -94,13 +95,11 @@ const { error: shellError, show: showShellError } = useTransientError();
 
 async function handleLogout() {
     try {
-        await signOut();
+        await logout();
     } catch (e) {
         // 登出失败时保留本地会话并提示，不跳 /login，避免「退了还在线上」
         showShellError(extractApiError(e, t('common.error')));
-        return;
     }
-    navigate({ to: '/login' });
 }
 
 // 导航菜单分组定义

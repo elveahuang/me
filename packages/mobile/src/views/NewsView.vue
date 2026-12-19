@@ -17,6 +17,7 @@ import { useI18n } from 'vue-i18n';
 import { api } from '../api/auth';
 import BulletinBanner from '../components/BulletinBanner.vue';
 import AppPagination from '../components/AppPagination.vue';
+import { useIonContentScroll } from '../composables/useIonContentScroll';
 import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
 import { renderableMediaUrl } from '../utils/media-url';
 import PageShell from './PageShell.vue';
@@ -32,8 +33,12 @@ const { loading, error, begin } = useSequencedLoad();
 const keyword = ref('');
 const category = ref('all');
 const categories = ref<{ value: string; count: number }[]>([]);
+/** 切换筛选 / 翻页后让内容区回到顶部（见 useIonContentScroll） */
+const { contentRef, scrollToTop } = useIonContentScroll();
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
+/** 是否处于筛选 / 搜索条件下：决定空态文案是「暂无资讯」还是「没有匹配结果」 */
+const isFiltering = computed(() => keyword.value.trim() !== '' || category.value !== 'all');
 const categoryChips = computed(() => [
     { value: 'all', label: t('common.all'), count: undefined as number | undefined },
     ...categories.value.map((item) => ({ value: item.value, label: item.value, count: item.count })),
@@ -76,12 +81,30 @@ onIonViewWillEnter(() => load(true));
 
 /** ion-searchbar 自带 :debounce="300"，无需再叠一层手写定时器 */
 function onSearch() {
+    scrollToTop();
     void load(true);
 }
 
 function selectCategory(value: string) {
     if (category.value === value) return;
     category.value = value;
+    scrollToTop();
+    void load(true);
+}
+
+/** 翻页：越界点击（按钮已 disabled，这里是兜底）直接忽略 */
+function changePage(next: number) {
+    if (next < 1 || next > totalPages.value) return;
+    page.value = next;
+    scrollToTop();
+    void load();
+}
+
+/** 清除筛选：恢复默认条件并回到顶部，避免停在上一次筛选的滚动位置 */
+function resetFilters() {
+    keyword.value = '';
+    category.value = 'all';
+    scrollToTop();
     void load(true);
 }
 </script>
@@ -91,12 +114,19 @@ function selectCategory(value: string) {
         <ion-header class="ion-no-border">
             <ion-toolbar>
                 <ion-buttons slot="start">
-                    <ion-back-button default-href="/tabs/home" text="" />
+                    <ion-back-button default-href="/tabs/home" text="" :aria-label="t('common.back')" />
                 </ion-buttons>
                 <ion-title class="text-lg font-black">{{ t('news.title') }}</ion-title>
             </ion-toolbar>
             <ion-toolbar class="px-2">
-                <ion-searchbar v-model="keyword" :placeholder="t('common.search')" :debounce="300" class="p-0 text-xs" @ion-input="onSearch" />
+                <ion-searchbar
+                    v-model="keyword"
+                    :placeholder="t('common.search')"
+                    :aria-label="t('common.search')"
+                    :debounce="300"
+                    class="p-0 text-xs"
+                    @ion-input="onSearch"
+                />
             </ion-toolbar>
             <div v-if="categoryChips.length > 1" class="app-no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 pb-2 text-xs">
                 <button
@@ -118,7 +148,7 @@ function selectCategory(value: string) {
             </div>
         </ion-header>
 
-        <ion-content>
+        <ion-content ref="contentRef">
             <ion-refresher slot="fixed" @ion-refresh="handleRefresh">
                 <ion-refresher-content :pulling-text="t('common.pullToRefresh')" refreshing-spinner="crescent" />
             </ion-refresher>
@@ -151,7 +181,7 @@ function selectCategory(value: string) {
                         v-for="item in items"
                         :key="item.id"
                         :to="`/news/${item.id}`"
-                        class="app-border-line app-bg-surface block overflow-hidden rounded-2xl border shadow-sm transition-all transition-transform hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+                        class="app-border-line app-bg-surface block overflow-hidden rounded-2xl border shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
                     >
                         <div class="app-bg-surface-3 relative h-36">
                             <!-- 相对地址在原生壳解析到 capacitor://localhost 必裂图：守卫返回空串时回退到占位图标 -->
@@ -179,24 +209,27 @@ function selectCategory(value: string) {
                     </router-link>
                 </div>
 
+                <!-- 空态分两种：没有任何资讯，或筛选 / 搜索条件下没有命中；加载失败时（error）只留上面的错误条 -->
                 <div v-else-if="!error" class="app-text-faint py-16 text-center text-xs">
-                    <p class="mb-2 text-3xl">📰</p>
-                    <p class="font-bold">{{ t('news.empty') }}</p>
-                    <p class="mt-1">{{ t('news.emptyHint') }}</p>
+                    <template v-if="isFiltering">
+                        <p class="mb-2 text-3xl" aria-hidden="true">🔍</p>
+                        <p class="font-bold">{{ t('common.noMatch') }}</p>
+                        <button
+                            type="button"
+                            class="app-bg-surface-3 app-text-brand mt-3 rounded-xl px-3 py-1.5 font-bold transition-transform active:scale-95"
+                            @click="resetFilters"
+                        >
+                            {{ t('common.clearFilter') }}
+                        </button>
+                    </template>
+                    <template v-else>
+                        <p class="mb-2 text-3xl" aria-hidden="true">📰</p>
+                        <p class="font-bold">{{ t('news.empty') }}</p>
+                        <p class="mt-1">{{ t('news.emptyHint') }}</p>
+                    </template>
                 </div>
 
-                <AppPagination
-                    :page="page"
-                    :total-pages="totalPages"
-                    @prev="
-                        page -= 1;
-                        load();
-                    "
-                    @next="
-                        page += 1;
-                        load();
-                    "
-                />
+                <AppPagination :page="page" :total-pages="totalPages" @prev="changePage(page - 1)" @next="changePage(page + 1)" />
             </div>
         </ion-content>
     </PageShell>

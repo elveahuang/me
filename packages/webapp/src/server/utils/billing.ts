@@ -3,7 +3,7 @@ import { membershipPlans, orders, usageCounters, userMemberships } from '../db/s
 import { db } from './db';
 import { createApiError as createError } from './errors';
 import { errorLogFields, logger } from './logger';
-import { getPaymentProvider } from './payments';
+import { getPaymentProvider, withChannelTimeout } from './payments';
 import { cacheDel, cacheGetOrSet, getRedisClient } from './redis';
 
 /**
@@ -31,19 +31,6 @@ function addPeriod(from: Date, period: BillingPeriod): Date {
     // setMonth 溢出时会跳到下下月（如 1/31 + 1 月 → 3/3），回退到目标月最后一天
     if (next.getDate() !== day) next.setDate(0);
     return next;
-}
-
-/** setMonth 回退一个周期（用于撤销被叠加续费前置订单所延续的时长） */
-function subtractPeriod(from: Date, period: BillingPeriod): Date {
-    const prev = new Date(from);
-    const day = prev.getDate();
-    if (period === 'yearly') {
-        prev.setMonth(prev.getMonth() - 12);
-    } else {
-        prev.setMonth(prev.getMonth() - 1);
-    }
-    if (prev.getDate() !== day) prev.setDate(0);
-    return prev;
 }
 
 /** 用量统计的日 key（UTC+8 归日，与国内用户的使用习惯一致） */
@@ -278,7 +265,19 @@ export async function activateMembership(orderNo: string, providerTradeNo?: stri
         // 用户级事务锁：串行化同一用户的开通
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${order.userId}, 0))`);
 
-        // 当前会员在锁内读取，保证续期基准一致；仅 active 记录可参与续期（排除 revoked/expired）
+        // 复查订单状态：与回调/轮询并发时，先拿到锁的一方开通，后入场的不能再用旧快照里的 pending 继续插会员
+        const [latest] = await tx.select().from(orders).where(eq(orders.id, order.id));
+        if (!latest) throw createError({ statusCode: 404, statusMessage: '订单不存在' });
+        if (latest.status === 'paid') return null;
+        if (latest.status !== 'pending') {
+            throw createError({ statusCode: 400, statusMessage: `订单状态为 ${latest.status}，不能开通` });
+        }
+
+        // 当前会员在锁内读取，保证续期基准一致；仅 active 记录可参与续期（排除 revoked/expired）。
+        // 同一用户被重复扣款/漏关单留下的多笔 paid 订单按支付时间先后收敛：这里以当时有效会员为基础顺延，
+        // 且同一订单号只允许开通一次（userMemberships.orderId 唯一索引兜底）。
+        const [existingGrant] = await tx.select({ id: userMemberships.id }).from(userMemberships).where(eq(userMemberships.orderId, order.id)).limit(1);
+        if (existingGrant) return null;
         const [current] = await tx
             .select()
             .from(userMemberships)
@@ -318,6 +317,53 @@ export async function activateMembership(orderNo: string, providerTradeNo?: stri
     return updated;
 }
 
+/**
+ * 同一用户「待支付订单去重」：重复点击下单/并发重试不应留下一串 pending 订单占着渠道侧单号与用户列表展示。
+ * 幂等保留最近一笔（优先同套餐、同周期、同渠道），其余重复提交的 pending 订单返回给调用方，
+ * 渠道侧关单（尽力而为）后本地置 closed；关不掉（用户其实已扫码/付款）就保留，交给回调与清理任务处理。
+ */
+export async function closeDuplicatePendingOrders(params: {
+    userId: string;
+    keepOrderNo: string;
+    planId: string;
+    period: BillingPeriod;
+    provider: string;
+}): Promise<number> {
+    const duplicates = await db
+        .select()
+        .from(orders)
+        .where(
+            and(
+                eq(orders.userId, params.userId),
+                eq(orders.status, 'pending'),
+                eq(orders.planId, params.planId),
+                eq(orders.period, params.period),
+                eq(orders.provider, params.provider),
+                sql`${orders.orderNo} <> ${params.keepOrderNo}`,
+            ),
+        );
+    let closedCount = 0;
+    for (const dup of duplicates) {
+        // 刚下的单不追旧单：给用户留出扫码/支付的窗口，旧单交给超时清理；
+        // 只收敛创建超过 10 分钟的重复待支付订单，避免同一用户多标签页叠加出一屏待支付
+        if (Date.now() - dup.createdAt.getTime() < 10 * 60 * 1000) continue;
+        try {
+            const provider = getPaymentProvider(dup.provider);
+            const closed = await withChannelTimeout('closeOrder', () => provider.closeOrder(dup.orderNo));
+            if (!closed) continue;
+            const updated = await db
+                .update(orders)
+                .set({ status: 'closed', closedAt: new Date(), updatedAt: new Date() })
+                .where(and(eq(orders.id, dup.id), eq(orders.status, 'pending')))
+                .returning({ id: orders.id });
+            if (updated.length) closedCount += 1;
+        } catch (error) {
+            logger.warn('billing.close_duplicate_failed', { orderNo: dup.orderNo, ...errorLogFields(error) });
+        }
+    }
+    return closedCount;
+}
+
 /** 将过期会员标记为 expired（懒清理，查询时顺带执行即可） */
 export async function expireStaleMemberships(userId: string): Promise<void> {
     await db
@@ -325,6 +371,9 @@ export async function expireStaleMemberships(userId: string): Promise<void> {
         .set({ status: 'expired', updatedAt: new Date() })
         .where(and(eq(userMemberships.userId, userId), eq(userMemberships.status, 'active'), sql`${userMemberships.expiresAt} <= now()`));
 }
+
+/** 批量关单互斥：定时任务（15 分钟）与管理端手动清理共用同一闸门，避免两轮同时对同一批订单查询渠道 */
+let closeStaleInFlight: Promise<number> | null = null;
 
 /**
  * 批处理关闭超时未支付的 pending 订单（默认阈值取订单有效期 ORDER_TTL_MS，
@@ -336,6 +385,15 @@ export async function expireStaleMemberships(userId: string): Promise<void> {
  *   避免把已付款订单本地置为 closed 后回调无法再开通会员。
  */
 export async function closeStalePendingOrders(olderThanMinutes = ORDER_TTL_MS / 60_000): Promise<number> {
+    if (closeStaleInFlight) return closeStaleInFlight;
+    const run = closeStalePendingOrdersInner(olderThanMinutes).finally(() => {
+        if (closeStaleInFlight === run) closeStaleInFlight = null;
+    });
+    closeStaleInFlight = run;
+    return run;
+}
+
+async function closeStalePendingOrdersInner(olderThanMinutes: number): Promise<number> {
     const threshold = new Date(Date.now() - olderThanMinutes * 60 * 1000);
     const staleOrders = await db
         .select()
@@ -356,7 +414,7 @@ export async function closeStalePendingOrders(olderThanMinutes = ORDER_TTL_MS / 
 
             let remote: Awaited<ReturnType<typeof provider.queryOrder>> = null;
             try {
-                remote = await provider.queryOrder(ord.orderNo);
+                remote = await withChannelTimeout('queryOrder', () => provider.queryOrder(ord.orderNo));
             } catch (error) {
                 // 渠道查询失败只能跳过本单，但必须留痕：否则渠道宕机时整轮任务表现为「0 关单 0 错误」
                 logger.warn('billing.query_order_failed', { orderNo: ord.orderNo, ...errorLogFields(error) });
@@ -374,7 +432,7 @@ export async function closeStalePendingOrders(olderThanMinutes = ORDER_TTL_MS / 
 
             let closed = false;
             try {
-                closed = await provider.closeOrder(ord.orderNo);
+                closed = await withChannelTimeout('closeOrder', () => provider.closeOrder(ord.orderNo));
             } catch (error) {
                 logger.warn('billing.close_order_failed', { orderNo: ord.orderNo, ...errorLogFields(error) });
                 closed = false;
@@ -436,7 +494,7 @@ export async function finalizeRefundedOrder(orderNo: string, options: { refundNo
         if (granted) {
             await tx.update(userMemberships).set({ status: 'revoked', updatedAt: now }).where(eq(userMemberships.id, granted.id));
 
-            // 只回拨真正基于该笔会员有效期链叠加的后续记录：
+            // 沿有效期时间链重算：只回拨真正基于该笔会员有效期链叠加的后续记录，
             // 从被退订单的到期时间开始顺时间链追踪，遇到独立新购（startsAt 落在链末之后）立即停止，
             // 避免把「本单已过期后用户另行新购」的独立周期误扣时长。
             const candidateRows = await tx
@@ -456,9 +514,27 @@ export async function finalizeRefundedOrder(orderNo: string, options: { refundNo
                 }
             }
 
-            const period: BillingPeriod = order.period === 'yearly' ? 'yearly' : 'monthly';
+            // 被退会员实际贡献的时长 = 它的 expiresAt − 它的续期基准。
+            // 基准优先取开通时仍有效的更早会员到期时间（expiresAt > 它的 startsAt），无前置会员时取它的开通时刻。
+            // 之前按「每行都减去被退订单的周期」回拨：退一笔年费时，链上叠加的月费会员也会被扣掉一整年，
+            // 直接变成已过期（用户剩余的付费周期被吞掉）。现在所有叠加行统一回退被退会员的实际时长。
+            const [previous] = await tx
+                .select()
+                .from(userMemberships)
+                .where(
+                    and(
+                        eq(userMemberships.userId, order.userId),
+                        eq(userMemberships.status, 'active'),
+                        lt(userMemberships.startsAt, granted.startsAt),
+                        gt(userMemberships.expiresAt, granted.startsAt),
+                    ),
+                )
+                .orderBy(desc(userMemberships.expiresAt))
+                .limit(1);
+            const grantedBase = previous ? previous.expiresAt : granted.startsAt;
+            const shiftMs = Math.max(0, granted.expiresAt.getTime() - grantedBase.getTime());
             for (const row of stackedRows) {
-                const nextExpires = subtractPeriod(row.expiresAt, period);
+                const nextExpires = new Date(row.expiresAt.getTime() - shiftMs);
                 await tx
                     .update(userMemberships)
                     .set({
@@ -546,7 +622,7 @@ export async function requestOrderRefund(
         let staleRefundNo: string | null = null;
         // 若先前已向渠道提交过退款且尚在处理中，优先查一次状态并用同一退款单号做幂等重试
         if (refundNo && typeof provider.queryRefund === 'function') {
-            const existingRefund = await provider.queryRefund(refundNo);
+            const existingRefund = await withChannelTimeout('queryRefund', () => provider.queryRefund!(refundNo));
             if (existingRefund?.status === 'SUCCESS') {
                 const finalized = await finalizeRefundedOrder(order.orderNo, { refundNo: existingRefund.refundNo, reason });
                 return { ok: true, status: 'refunded', refundNo: existingRefund.refundNo, refundStatus: 'SUCCESS', order: finalized };
@@ -587,13 +663,15 @@ export async function requestOrderRefund(
 
         let channelRes;
         try {
-            channelRes = await provider.refund({
-                orderNo: order.orderNo,
-                refundNo,
-                amountCents: order.amountCents,
-                reason,
-                providerTradeNo: order.providerTradeNo ?? undefined,
-            });
+            channelRes = await withChannelTimeout('refund', () =>
+                provider.refund!({
+                    orderNo: order.orderNo,
+                    refundNo,
+                    amountCents: order.amountCents,
+                    reason,
+                    providerTradeNo: order.providerTradeNo ?? undefined,
+                }),
+            );
         } catch (error) {
             logger.error('billing.refund_request_failed', { orderNo: order.orderNo, refundNo, ...errorLogFields(error) });
             throw createError({ statusCode: 502, statusMessage: '支付渠道退款失败，请检查渠道配置或稍后重试' });

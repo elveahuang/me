@@ -1,16 +1,20 @@
 import WeChatPay from 'better-wechatpay';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
+import { readEnv, readPemEnv } from '../env';
 import { errorLogFields, logger } from '../logger';
 import type { CreatePaymentResult, PaymentContext, PaymentProvider, RefundChannelResult, RefundRequest } from './types';
 
 /**
  * 微信支付渠道（better-wechatpay SDK）。
  *
- * 凭据通过环境变量注入（见 .env.example）：
+ * 凭据通过环境变量注入（见 .env.example）。PEM 类变量支持单行内联（`\n` 转义）或 `<名称>_PATH` 指向文件：
  * - WECHAT_PAY_APP_ID / WECHAT_PAY_MCH_ID / WECHAT_PAY_API_KEY
- * - WECHAT_PAY_PRIVATE_KEY（商户私钥 PEM，支持 WECHAT_PAY_PRIVATE_KEY_PATH 指向文件）
- * - WECHAT_PAY_PUBLIC_KEY（微信支付公钥/平台证书 PEM，SDK 必填）
+ * - WECHAT_PAY_PRIVATE_KEY：商户私钥 apiclient_key.pem
+ * - WECHAT_PAY_PUBLIC_KEY：**商户 API 证书** apiclient_cert.pem。SDK 对它执行 X509Certificate 解析并取证书序列号
+ *   （请求头 Wechatpay-Serial），所以必须传证书而不是微信支付公钥——历史上这里被注释成「微信支付公钥/平台证书」，
+ *   照着配会让 SDK 初始化直接抛错。
+ * - WECHAT_PAY_PAYMENT_PUBLIC_KEY + WECHAT_PAY_PUBLIC_KEY_ID：微信支付公钥模式（pub_key.pem 与 PUB_KEY_ID_xxx，成对配置）。
+ *   配置后 SDK 不再下载平台证书，回调按公钥 ID 验签；未配置时走平台证书模式（SDK 启动时拉取 /v3/certificates）。
  * - WECHAT_PAY_NOTIFY_URL（可选，默认 {BETTER_AUTH_URL}/api/pay/notify/wechat）
  *
  * 支付方式路由：
@@ -43,32 +47,42 @@ export class WechatPayProvider implements PaymentProvider {
     code = 'wechat';
 
     private client: Promise<WeChatPay | null> | null = null;
+    private misconfigWarned = false;
+
+    private readPrivateKey(): string | null {
+        return readPemEnv('WECHAT_PAY_PRIVATE_KEY');
+    }
+
+    /** 商户 API 证书 apiclient_cert.pem（变量名沿用历史，语义是证书而不是公钥） */
+    private readMerchantCertificate(): string | null {
+        return readPemEnv('WECHAT_PAY_PUBLIC_KEY');
+    }
+
+    private readPaymentPublicKey(): string | null {
+        return readPemEnv('WECHAT_PAY_PAYMENT_PUBLIC_KEY');
+    }
+
+    /**
+     * 配置缺失的说明；配置齐全返回 null。
+     * 公钥模式必须成对配置：只配一半时 SDK 会回退平台证书模式，回调验签必然失败，与其运行期报错不如启动期说清楚。
+     */
+    private configProblem(): string | null {
+        if (!readEnv('WECHAT_PAY_APP_ID') || !readEnv('WECHAT_PAY_MCH_ID') || !readEnv('WECHAT_PAY_API_KEY'))
+            return '缺少 WECHAT_PAY_APP_ID / WECHAT_PAY_MCH_ID / WECHAT_PAY_API_KEY';
+        if (!this.readPrivateKey()) return '缺少商户私钥 WECHAT_PAY_PRIVATE_KEY';
+        const paymentPublicKey = this.readPaymentPublicKey();
+        const publicKeyId = readEnv('WECHAT_PAY_PUBLIC_KEY_ID');
+        if (Boolean(paymentPublicKey) !== Boolean(publicKeyId)) return '微信支付公钥模式需要同时配置 WECHAT_PAY_PAYMENT_PUBLIC_KEY 与 WECHAT_PAY_PUBLIC_KEY_ID';
+        if (!paymentPublicKey && !this.readMerchantCertificate()) return '缺少商户 API 证书 WECHAT_PAY_PUBLIC_KEY（apiclient_cert.pem）';
+        return null;
+    }
 
     private isReady(): boolean {
-        return Boolean(
-            process.env.WECHAT_PAY_APP_ID &&
-            process.env.WECHAT_PAY_MCH_ID &&
-            process.env.WECHAT_PAY_API_KEY &&
-            process.env.WECHAT_PAY_PUBLIC_KEY &&
-            this.readPrivateKey(),
-        );
+        return this.configProblem() === null;
     }
 
     isConfigured(): boolean {
         return this.isReady();
-    }
-
-    private readPrivateKey(): string | null {
-        if (process.env.WECHAT_PAY_PRIVATE_KEY) return process.env.WECHAT_PAY_PRIVATE_KEY.replace(/\\n/g, '\n');
-        const path = process.env.WECHAT_PAY_PRIVATE_KEY_PATH;
-        if (path) {
-            try {
-                return fs.readFileSync(path, 'utf8');
-            } catch {
-                return null;
-            }
-        }
-        return null;
     }
 
     /**
@@ -85,7 +99,15 @@ export class WechatPayProvider implements PaymentProvider {
      * 失败既不逃逸，也不被缓存成「支付永久不可用」（下次调用会重试）。
      */
     async ready(): Promise<WeChatPay | null> {
-        if (!this.isReady()) return null;
+        if (!this.isReady()) {
+            // 未配置是常态（没接微信支付的部署），不算错误；公钥模式只配了一半才值得提醒
+            const problem = this.configProblem();
+            if (problem?.includes('同时配置') && !this.misconfigWarned) {
+                this.misconfigWarned = true;
+                logger.warn('wechat_pay.misconfigured', { problem });
+            }
+            return null;
+        }
         if (!this.client) {
             this.client = this.createClient().catch((error) => {
                 this.client = null;
@@ -100,16 +122,27 @@ export class WechatPayProvider implements PaymentProvider {
     }
 
     private async createClient(): Promise<WeChatPay> {
+        const merchantCertificate = this.readMerchantCertificate()!;
+        if (!merchantCertificate.includes('BEGIN CERTIFICATE')) {
+            throw new Error('WECHAT_PAY_PUBLIC_KEY 必须是商户 API 证书 apiclient_cert.pem（SDK 从中读取证书序列号），不是微信支付公钥 pub_key.pem');
+        }
         return WeChatPay.initialize({
             config: {
-                appId: process.env.WECHAT_PAY_APP_ID!,
-                mchId: process.env.WECHAT_PAY_MCH_ID!,
-                apiKey: process.env.WECHAT_PAY_API_KEY!,
+                appId: readEnv('WECHAT_PAY_APP_ID')!,
+                mchId: readEnv('WECHAT_PAY_MCH_ID')!,
+                apiKey: readEnv('WECHAT_PAY_API_KEY')!,
                 privateKey: this.readPrivateKey()!,
-                publicKey: process.env.WECHAT_PAY_PUBLIC_KEY!,
-                notifyUrl: process.env.WECHAT_PAY_NOTIFY_URL ?? `${process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'}/api/pay/notify/wechat`,
+                publicKey: merchantCertificate,
+                // 公钥模式：两者同时给出时 SDK 跳过平台证书下载，回调按 publicKeyId 验签
+                paymentPublicKey: this.readPaymentPublicKey() ?? undefined,
+                publicKeyId: readEnv('WECHAT_PAY_PUBLIC_KEY_ID'),
+                notifyUrl: this.defaultNotifyUrl(),
             },
         });
+    }
+
+    private defaultNotifyUrl(): string {
+        return readEnv('WECHAT_PAY_NOTIFY_URL') ?? `${readEnv('BETTER_AUTH_URL') ?? 'http://localhost:3000'}/api/pay/notify/wechat`;
     }
 
     /** SDK 实例与 webhook 验签共用（避免重复初始化） */
@@ -122,7 +155,7 @@ export class WechatPayProvider implements PaymentProvider {
     async createPayment(ctx: PaymentContext): Promise<CreatePaymentResult> {
         const client = await this.ready();
         if (!client) {
-            // 调用方（billing/orders.post）会记日志并统一转成 502，这里不抛 h3 错误也不带渠道细节
+            // 调用方（billing 下单）会记日志并统一转成 502，这里抛普通错误、不带渠道细节
             throw new Error('微信支付未配置或初始化失败');
         }
         const inWechat = /MicroMessenger/i.test(ctx.userAgent);
@@ -152,7 +185,7 @@ export class WechatPayProvider implements PaymentProvider {
                 h5_info: {
                     type: 'Wap',
                     app_name: 'ME',
-                    app_url: process.env.BETTER_AUTH_URL ?? 'https://localhost:3000',
+                    app_url: readEnv('BETTER_AUTH_URL') ?? 'https://localhost:3000',
                 },
             })) as { h5_url: string };
             return { provider: this.code, mode: 'redirect', payUrl: result.h5_url };
@@ -170,7 +203,7 @@ export class WechatPayProvider implements PaymentProvider {
     /** 生成 JSAPI 拉起签名（RSA-SHA256：appid\ntimeStamp\nnonceStr\npackage\n） */
     private signJsapi(prepayId: string): CreatePaymentResult['jsapiParams'] {
         const privateKey = this.readPrivateKey()!;
-        const appId = process.env.WECHAT_PAY_APP_ID!;
+        const appId = readEnv('WECHAT_PAY_APP_ID')!;
         const timeStamp = Math.floor(Date.now() / 1000).toString();
         const nonceStr = crypto.randomBytes(16).toString('hex');
         const pkg = `prepay_id=${prepayId}`;
@@ -213,7 +246,7 @@ export class WechatPayProvider implements PaymentProvider {
         if (!client) {
             throw new Error('微信支付未配置或初始化失败');
         }
-        const notifyUrl = process.env.WECHAT_PAY_NOTIFY_URL ?? `${process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'}/api/pay/notify/wechat`;
+        const notifyUrl = this.defaultNotifyUrl();
         const res = await client.native.refund({
             out_trade_no: req.orderNo,
             transaction_id: req.providerTradeNo,

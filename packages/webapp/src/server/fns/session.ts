@@ -2,7 +2,7 @@ import type { SessionUser } from '@commons/contract';
 import { createServerFn } from '@tanstack/vue-start';
 import { getRequestHeaders } from '@tanstack/vue-start/server';
 import { parseCookieHeader } from '~/lib/cookies';
-import { auth } from '../utils/auth';
+import { getRequestSession } from '../utils/session-cache';
 import { getCurrentSystemSettings } from '../utils/system-settings';
 
 export interface ServerSessionResult {
@@ -32,7 +32,7 @@ function isRejectedByAuth(error: unknown): boolean {
 
 async function readSession(headers: Headers): Promise<ServerSessionResult> {
     try {
-        const session = await auth.api.getSession({ headers });
+        const session = await getRequestSession(headers);
         if (!session?.user) return { user: null, error: false };
         const user = session.user as SessionUser & { banned?: boolean | null; banExpires?: Date | string | null };
         if (user.banned) {
@@ -66,7 +66,8 @@ export const getServerBootstrap = createServerFn({ method: 'GET' }).handler(asyn
     const settings = getCurrentSystemSettings();
     const locale: 'zh-CN' | 'en-US' =
         cookies.app_locale === 'en-US' ? 'en-US' : cookies.app_locale === 'zh-CN' ? 'zh-CN' : settings.defaultLocale === 'en-US' ? 'en-US' : 'zh-CN';
-    const brand = cookies.ee_theme_brand ?? null;
+    // 品牌偏好 cookie 已更名为 me_theme_brand；旧名 ee_theme_brand 仅作读取回退
+    const brand = cookies.me_theme_brand ?? cookies.ee_theme_brand ?? null;
     const colorMode = headers.get('x-me-color-mode') ?? null;
     const session = await readSession(headers);
     let unread = 0;

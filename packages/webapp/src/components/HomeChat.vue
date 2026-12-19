@@ -18,24 +18,39 @@ const agentListError = ref<boolean>(props.initialData?.agentsFailed ?? false);
 const conversationListError = ref<boolean>(props.initialData?.conversationsFailed ?? false);
 const conversationsPending = ref(false);
 
+/**
+ * 两个刷新都不带参数，但「建会话」「流结束」「改名 / 删除」会在很短时间内连续触发它们：
+ * 先发后回的那一次会把更新的结果覆盖回去（例如刚删掉的会话又出现在侧栏）。只采纳最后一次发出的结果。
+ */
+let agentsSeq = 0;
+let conversationsSeq = 0;
+
 async function refreshAgents() {
+    const seq = ++agentsSeq;
     try {
-        agentListData.value = await $fetch<AgentSummary[]>('/api/agents');
+        const res = await $fetch<AgentSummary[]>('/api/agents');
+        if (seq !== agentsSeq) return;
+        agentListData.value = res;
         agentListError.value = false;
     } catch {
+        if (seq !== agentsSeq) return;
         agentListError.value = true;
     }
 }
 
 async function refreshConversations() {
+    const seq = ++conversationsSeq;
     conversationsPending.value = true;
     try {
-        conversationListData.value = await $fetch<ConversationSummary[]>('/api/conversations');
+        const res = await $fetch<ConversationSummary[]>('/api/conversations');
+        if (seq !== conversationsSeq) return;
+        conversationListData.value = res;
         conversationListError.value = false;
     } catch {
+        if (seq !== conversationsSeq) return;
         conversationListError.value = true;
     } finally {
-        conversationsPending.value = false;
+        if (seq === conversationsSeq) conversationsPending.value = false;
     }
 }
 

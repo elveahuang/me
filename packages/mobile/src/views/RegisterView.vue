@@ -1,16 +1,26 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
 import { IonContent, IonHeader, IonInput, IonTitle, IonToolbar } from '@ionic/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { authClient, invalidateSessionCache } from '../api/auth';
 import { useTheme } from '../composables/useTheme';
+import { resolveMobileRedirectPath } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
 const { t } = useI18n();
 const { toggleMode } = useTheme();
 const router = useRouter();
+const route = useRoute();
+
+/** 注册即登录：守卫带来的 ?redirect=（只认白名单内的移动端路由）在注册成功后原路送回，否则回首页 */
+const redirectTarget = computed(() => resolveMobileRedirectPath(route.query.redirect) ?? '/home');
+/** 跳回登录页时把 redirect 透传过去 */
+const loginLink = computed(() => {
+    const redirect = resolveMobileRedirectPath(route.query.redirect);
+    return redirect ? { path: '/login', query: { redirect } } : { path: '/login' };
+});
 
 const name = ref('');
 const email = ref('');
@@ -19,6 +29,8 @@ const error = ref('');
 const loading = ref(false);
 
 async function submit() {
+    // 早退护栏：按钮的 disabled 要到下一帧才生效，回车提交与快速连点都可能在 loading 置位前再进来一次
+    if (loading.value) return;
     error.value = '';
     loading.value = true;
     let err: unknown;
@@ -40,7 +52,7 @@ async function submit() {
     }
     // 注册即登录：作废 TTL 窗口内的「未登录」确定结论，避免守卫把刚注册的用户踢回登录页
     invalidateSessionCache();
-    router.replace('/home');
+    router.replace(redirectTarget.value);
 }
 </script>
 
@@ -93,7 +105,7 @@ async function submit() {
                             {{ error }}
                         </p>
 
-                        <ion-button color="primary" fill="solid" type="submit" :disabled="loading" class="py-3">
+                        <ion-button color="primary" fill="solid" type="submit" expand="block" :disabled="loading" class="py-3">
                             {{ loading ? t('common.loading') : t('nav.register') }}
                         </ion-button>
                     </form>
@@ -101,7 +113,7 @@ async function submit() {
 
                 <p class="app-text-muted mt-5 text-center text-xs">
                     {{ t('auth.hasAccount') }}
-                    <router-link to="/login" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.login') }}</router-link>
+                    <router-link :to="loginLink" class="app-text-brand cursor-pointer font-semibold hover:underline">{{ t('nav.login') }}</router-link>
                 </p>
             </div>
         </ion-content>

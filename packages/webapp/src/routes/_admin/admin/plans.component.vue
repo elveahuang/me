@@ -18,6 +18,8 @@ interface AdminPlan {
 }
 
 const plans = ref<AdminPlan[]>([]);
+/** 列表加载中：首屏与每次重拉期间为 true，空数组不会先闪一下「暂无数据记录」 */
+const loading = ref(true);
 const editing = ref<Partial<AdminPlan> | null>(null);
 const errorMessage = ref<string | null>(null);
 /** 提交中标记：抽屉页脚原本没有 disabled，双击会创建两条重复套餐 */
@@ -39,6 +41,7 @@ const form = reactive({
 
 async function load() {
     const seq = ++loadSeq;
+    loading.value = true;
     try {
         const res = await $fetch<AdminPlan[]>('/api/admin/plans');
         if (seq !== loadSeq) return;
@@ -49,6 +52,9 @@ async function load() {
         // 失败时清空并提示：否则表格空态会被读成「还没有套餐」
         plans.value = [];
         errorMessage.value = extractApiError(e, t('common.loadFailed'));
+    } finally {
+        // 被更新的请求取代的那一次不复位，否则会把新一轮加载提前收尾
+        if (seq === loadSeq) loading.value = false;
     }
 }
 
@@ -322,7 +328,9 @@ async function remove(id: string) {
                             </div>
                         </td>
                     </tr>
-                    <tr v-if="plans.length">
+                    <!-- 空态只在「加载完成、没有套餐、也没有报错」时出现：条件写成 plans.length 会把空提示挂到有数据的表尾，
+                         失败时只留上方的错误横幅与重试，避免「暂无数据记录」把接口故障读成真的没数据 -->
+                    <tr v-if="!loading && !plans.length && !errorMessage">
                         <td colspan="8" class="whitespace-normal">
                             <div class="flex flex-col items-center justify-center gap-1 px-5 py-8 text-center">
                                 <span class="app-bg-surface-2 app-text-faint flex h-12 w-12 items-center justify-center rounded-xl text-2xl">📦</span>

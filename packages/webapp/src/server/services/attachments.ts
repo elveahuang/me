@@ -1,10 +1,11 @@
 import type { AttachmentsResponse, UploadConfigResponse } from '@commons/contract';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { StorageConfig } from '../db/schema';
-import { attachments } from '../db/schema';
+import { attachments, attachmentUploads } from '../db/schema';
 import type { ApiContext } from '../utils/api-context';
 import { db } from '../utils/db';
 import { createApiError } from '../utils/errors';
+import { createGate } from '../utils/gate';
 import { requireUser } from '../utils/guard';
 import { errorLogFields, logger } from '../utils/logger';
 import { intParam, likePattern } from '../utils/query';
@@ -31,10 +32,12 @@ import {
     registerAttachmentWithinQuota,
     RELAY_UPLOAD_HARD_LIMIT_MB,
     relayReadLimitBytes,
+    reserveUploadLedger,
     resolveStorageConfig,
     resolveStorageConfigMap,
     resolveStoredStorageConfig,
     sanitizeFilename,
+    UPLOAD_LEDGER_TTL_MS,
     warnPresignFailure,
 } from '../utils/storage';
 
@@ -172,6 +175,12 @@ export async function handleGetAttachments(c: ApiContext) {
     return c.json(body);
 }
 
+/**
+ * 中转上传并发闸门：每个请求最多把 64MB 读进内存，同时 4 个就是 256MB 常驻内存。
+ * 每用户限流（30 次/分钟）挡不住短时间内的并发；排队上限与并发数相同，再多的请求直接 503 而不是无限排队。
+ */
+const relayUploadGate = createGate(4, 20_000, '上传繁忙，请稍后重试');
+
 export async function handlePostAttachments(c: ApiContext) {
     const session = await requireUser(c);
     const limited = await rateLimit(`attach-relay:${session.user.id}`, 30, 60_000);
@@ -182,93 +191,138 @@ export async function handlePostAttachments(c: ApiContext) {
     const config = await resolveStorageConfig(null);
     assertRelayRequestAllowed(c.req.header('content-length'), config.maxFileSizeMb);
 
-    const parts = await readCappedMultipart(c, relayReadLimitBytes(config.maxFileSizeMb));
-    const filePart = parts.find((part) => part.name === 'file');
-    if (!filePart) {
-        throw createApiError({ statusCode: 400, statusMessage: '缺少 file 字段' });
-    }
-    const categoryPart = parts.find((part) => part.name === 'category');
-    const category = normalizeAttachmentCategory(categoryPart?.data.toString('utf-8'));
-
-    const filename = sanitizeFilename(filePart.filename || 'file');
-    const mimeType = normalizeMimeType(filePart.type);
-    const size = filePart.data.length;
-
-    assertRelayPayloadSize(size, config.maxFileSizeMb);
-    if (!isMimeAllowed(config, mimeType)) {
-        throw createApiError({ statusCode: 400, statusMessage: `该存储不允许上传 ${mimeType} 类型文件` });
-    }
-    if (!config.accessKeyId || !config.secretAccessKey) {
-        throw createApiError({ statusCode: 503, statusMessage: '对象存储缺少访问密钥，请在管理后台补全配置' });
-    }
-    await assertUserStorageQuota(session.user.id, size);
-
-    const objectKey = buildObjectKey(config, filename, category);
+    const release = await relayUploadGate.acquire();
     try {
-        await putObject(config, objectKey, filePart.data, mimeType);
-    } catch (error) {
-        logger.error('attachments.storage_upload_failed', { objectKey, ...errorLogFields(error) });
-        throw createApiError({ statusCode: 502, statusMessage: '对象存储上传失败，请检查存储配置或稍后重试' });
-    }
+        const parts = await readCappedMultipart(c, relayReadLimitBytes(config.maxFileSizeMb));
+        const filePart = parts.find((part) => part.name === 'file');
+        if (!filePart) {
+            throw createApiError({ statusCode: 400, statusMessage: '缺少 file 字段' });
+        }
+        const categoryPart = parts.find((part) => part.name === 'category');
+        const category = normalizeAttachmentCategory(categoryPart?.data.toString('utf-8'));
 
-    const id = crypto.randomUUID();
-    let registered: Awaited<ReturnType<typeof registerAttachmentWithinQuota>>;
-    try {
-        registered = await registerAttachmentWithinQuota({
-            id,
-            userId: session.user.id,
-            storageConfigId: config.id,
-            objectKey,
+        const filename = sanitizeFilename(filePart.filename || 'file');
+        const mimeType = normalizeMimeType(filePart.type);
+        const size = filePart.data.length;
+
+        assertRelayPayloadSize(size, config.maxFileSizeMb);
+        if (!isMimeAllowed(config, mimeType)) {
+            throw createApiError({ statusCode: 400, statusMessage: `该存储不允许上传 ${mimeType} 类型文件` });
+        }
+        if (!config.accessKeyId || !config.secretAccessKey) {
+            throw createApiError({ statusCode: 503, statusMessage: '对象存储缺少访问密钥，请在管理后台补全配置' });
+        }
+        await assertUserStorageQuota(session.user.id, size);
+
+        const objectKey = buildObjectKey(config, filename, category);
+        try {
+            await putObject(config, objectKey, filePart.data, mimeType);
+        } catch (error) {
+            logger.error('attachments.storage_upload_failed', { objectKey, ...errorLogFields(error) });
+            throw createApiError({ statusCode: 502, statusMessage: '对象存储上传失败，请检查存储配置或稍后重试' });
+        }
+
+        const id = crypto.randomUUID();
+        let registered: Awaited<ReturnType<typeof registerAttachmentWithinQuota>>;
+        try {
+            registered = await registerAttachmentWithinQuota({
+                id,
+                userId: session.user.id,
+                storageConfigId: config.id,
+                objectKey,
+                filename,
+                mimeType,
+                size,
+                category,
+            });
+        } catch (error) {
+            await deleteObject(config, objectKey).catch((cleanupError) =>
+                logger.warn('attachments.cleanup_failed_upload_object', { objectKey, ...errorLogFields(cleanupError) }),
+            );
+            throw error;
+        }
+
+        const publicUrl = buildPublicUrl(config, objectKey);
+        const url = publicUrl ?? (await safePresign(config, objectKey));
+
+        return c.json({
+            id: registered.id,
             filename,
             mimeType,
             size,
             category,
+            createdAt: new Date().toISOString(),
+            url,
+            isImage: mimeType.startsWith('image/'),
         });
-    } catch (error) {
-        await deleteObject(config, objectKey).catch((cleanupError) =>
-            logger.warn('attachments.cleanup_failed_upload_object', { objectKey, ...errorLogFields(cleanupError) }),
-        );
-        throw error;
+    } finally {
+        release();
     }
-
-    const publicUrl = buildPublicUrl(config, objectKey);
-    const url = publicUrl ?? (await safePresign(config, objectKey));
-
-    return c.json({
-        id: registered.id,
-        filename,
-        mimeType,
-        size,
-        category,
-        createdAt: new Date().toISOString(),
-        url,
-        isImage: mimeType.startsWith('image/'),
-    });
 }
 
+async function setUploadLedgerStatus(userId: string, objectKey: string, status: 'completed' | 'abandoned'): Promise<void> {
+    await db
+        .update(attachmentUploads)
+        .set({ status, ...(status === 'completed' ? { completedAt: new Date() } : {}), updatedAt: new Date() })
+        .where(and(eq(attachmentUploads.userId, userId), eq(attachmentUploads.objectKey, objectKey), eq(attachmentUploads.status, 'pending')));
+}
+
+/**
+ * 签发预签名直传地址。每次签发都会在台账里登记一行并按声明大小预留配额：
+ * 地址一旦签发，客户端就能直接往桶里写数据，不预留的话「只签发、不登记」就能绕过配额把桶写满。
+ */
 export async function handlePostAttachmentsPresign(c: ApiContext) {
-    await requireUser(c);
+    const session = await requireUser(c);
+    const limited = await rateLimit(`attach-presign:${session.user.id}`, 30, 60_000);
+    if (!limited.ok) {
+        throw createApiError({ statusCode: 429, statusMessage: `请求过于频繁，请 ${limited.retryAfterSec} 秒后再试` });
+    }
     const body = (await readCappedJsonBody<Record<string, unknown>>(c)) ?? {};
     const filename = sanitizeFilename(String(body?.filename ?? 'file'));
     const mimeType = normalizeMimeType(body?.mimeType);
     const category = normalizeAttachmentCategory(body?.category);
-    const size = Number(body?.size) || 0;
-    const mode = body?.mode === 'post' ? 'post' : 'put';
+    // 声明大小必填：台账按它预留配额，缺失或非法就直接拒绝
+    const declaredSize = Number(body?.size);
+    if (!Number.isInteger(declaredSize) || declaredSize < 0) {
+        throw createApiError({ statusCode: 400, statusMessage: 'size 必填且必须是非负整数（字节数）' });
+    }
+    const mode = body?.mode === 'put' ? 'put' : 'post';
 
     const config = await resolveStorageConfig(null);
-    if (size > 0) assertFileSize(config, size);
+    if (declaredSize > 0) assertFileSize(config, declaredSize);
     if (!isMimeAllowed(config, mimeType)) {
         throw createApiError({ statusCode: 400, statusMessage: `该存储不允许上传 ${mimeType} 类型文件` });
     }
 
     const objectKey = buildObjectKey(config, filename, category);
-    if (mode === 'post') {
+    await reserveUploadLedger({
+        id: crypto.randomUUID(),
+        userId: session.user.id,
+        storageConfigId: config.id,
+        objectKey,
+        filename,
+        mimeType,
+        category,
+        declaredSize,
+        status: 'pending',
+        expiresAt: new Date(Date.now() + UPLOAD_LEDGER_TTL_MS),
+    });
+
+    try {
+        // 默认走 POST policy：它带 content-length-range，对象存储会在写入前拒绝超限上传；
+        // PUT 预签名做不到这一点（只能等登记时再删），只在客户端明确要求时才签发
+        if (mode === 'put') {
+            const uploadUrl = await presignUpload(config, objectKey, mimeType);
+            return c.json({ mode: 'put', uploadUrl, objectKey, expiresIn: 900, maxFileSizeMb: config.maxFileSizeMb });
+        }
         const post = await presignUploadPolicy(config, objectKey, mimeType);
         return c.json({ mode: 'post', ...post, objectKey, maxFileSizeMb: config.maxFileSizeMb });
+    } catch (error) {
+        // 地址没签出来，预留的配额要立刻还回去
+        await setUploadLedgerStatus(session.user.id, objectKey, 'abandoned').catch(() => undefined);
+        warnPresignFailure(config.id, objectKey, error);
+        throw createApiError({ statusCode: 502, statusMessage: '暂时无法生成上传地址，请稍后重试' });
     }
-
-    const uploadUrl = await presignUpload(config, objectKey, mimeType);
-    return c.json({ mode: 'put', uploadUrl, objectKey, expiresIn: 900, maxFileSizeMb: config.maxFileSizeMb });
 }
 
 export async function handlePostAttachmentsComplete(c: ApiContext) {
@@ -283,27 +337,36 @@ export async function handlePostAttachmentsComplete(c: ApiContext) {
     if (!objectKey) throw createApiError({ statusCode: 400, statusMessage: 'objectKey 必填' });
     if (objectKey.length > 512) throw createApiError({ statusCode: 400, statusMessage: 'objectKey 过长' });
 
-    const declaredSize = Number(body.size);
-    const size = Number.isInteger(declaredSize) && declaredSize > 0 ? declaredSize : 0;
-    const filename = sanitizeFilename(String(body.filename ?? 'file'));
-    const mimeType = normalizeMimeType(body.mimeType);
-    const category = normalizeAttachmentCategory(body.category);
-
-    const config = await resolveStorageConfig(null);
-    const prefix = (config.prefix || 'uploads').replace(/^\/+|\/+$/g, '');
-    if (!objectKey.startsWith(`${prefix}/`)) {
-        throw createApiError({ statusCode: 400, statusMessage: 'objectKey 不属于当前存储配置的目录' });
-    }
-    if (objectKey.includes('..')) {
-        throw createApiError({ statusCode: 400, statusMessage: 'objectKey 非法' });
-    }
-    if (size > 0) assertFileSize(config, size);
-    if (!isMimeAllowed(config, mimeType)) {
-        throw createApiError({ statusCode: 400, statusMessage: `该存储不允许上传 ${mimeType} 类型文件` });
+    // 登记过的对象重放 complete（响应丢失后的重试）直接幂等返回
+    const [existing] = await db
+        .select()
+        .from(attachments)
+        .where(and(eq(attachments.userId, session.user.id), eq(attachments.objectKey, objectKey)))
+        .limit(1);
+    if (existing) {
+        const existingConfig = await resolveStoredStorageConfig(existing.storageConfigId);
+        return c.json(await registrationResponse(existingConfig, existing));
     }
 
-    let actualSize = size;
-    let actualMime = mimeType;
+    // 只认台账里属于当前用户、仍在有效期内的预签名记录：objectKey 由服务端在签发时生成，
+    // 此前只校验「前缀对得上」，任何知道 key 规则的人都能把别的途径写进桶里的对象登记到自己名下
+    const [ledger] = await db
+        .select()
+        .from(attachmentUploads)
+        .where(and(eq(attachmentUploads.userId, session.user.id), eq(attachmentUploads.objectKey, objectKey)))
+        .limit(1);
+    if (!ledger || ledger.status !== 'pending') {
+        throw createApiError({ statusCode: 404, statusMessage: '上传记录不存在或已完成，请重新发起上传' });
+    }
+    if (ledger.expiresAt.getTime() <= Date.now()) {
+        throw createApiError({ statusCode: 400, statusMessage: '上传记录已过期，请重新发起上传' });
+    }
+    const config = await resolveStoredStorageConfig(ledger.storageConfigId);
+    const filename = ledger.filename;
+    const category = ledger.category;
+
+    let actualSize = ledger.declaredSize;
+    let actualMime = ledger.mimeType;
     try {
         const head = await headObject(config, objectKey);
         const contentLength = Number(head.ContentLength ?? 0);
@@ -318,26 +381,17 @@ export async function handlePostAttachmentsComplete(c: ApiContext) {
         }
     }
 
+    // PUT 预签名地址无法限制体积，超限对象只能在这里发现：立即删除并作废台账记录
     if (actualSize > 0) {
         try {
             assertFileSize(config, actualSize);
         } catch (error) {
-            try {
-                await deleteObject(config, objectKey);
-            } catch (cleanupError) {
-                logger.warn('attachments.cleanup_oversized_object_failed', { objectKey, ...errorLogFields(cleanupError) });
-            }
+            await setUploadLedgerStatus(session.user.id, objectKey, 'abandoned').catch(() => undefined);
+            await deleteObject(config, objectKey).catch((cleanupError) =>
+                logger.warn('attachments.cleanup_oversized_object_failed', { objectKey, ...errorLogFields(cleanupError) }),
+            );
             throw error;
         }
-    }
-
-    const [existing] = await db
-        .select()
-        .from(attachments)
-        .where(and(eq(attachments.userId, session.user.id), eq(attachments.objectKey, objectKey)))
-        .limit(1);
-    if (existing) {
-        return c.json(await registrationResponse(config, existing));
     }
 
     const id = crypto.randomUUID();
@@ -346,7 +400,7 @@ export async function handlePostAttachmentsComplete(c: ApiContext) {
         registered = await registerAttachmentWithinQuota({
             id,
             userId: session.user.id,
-            storageConfigId: config.id,
+            storageConfigId: ledger.storageConfigId,
             objectKey,
             filename,
             mimeType: actualMime,
@@ -354,13 +408,21 @@ export async function handlePostAttachmentsComplete(c: ApiContext) {
             category,
         });
     } catch (error) {
-        try {
-            await deleteObject(config, objectKey);
-        } catch (cleanupError) {
-            logger.warn('attachments.cleanup_rejected_object_failed', { objectKey, ...errorLogFields(cleanupError) });
+        // 只有「容量超限」才删对象：那是用户侧必须撤销的上传。
+        // 数据库抖动之类的失败不能删——客户端重试 complete 时对象已经不在了，只能从头再传一遍
+        if ((error as { statusCode?: number }).statusCode === 413) {
+            await setUploadLedgerStatus(session.user.id, objectKey, 'abandoned').catch(() => undefined);
+            await deleteObject(config, objectKey).catch((cleanupError) =>
+                logger.warn('attachments.cleanup_rejected_object_failed', { objectKey, ...errorLogFields(cleanupError) }),
+            );
         }
         throw error;
     }
+
+    await setUploadLedgerStatus(session.user.id, objectKey, 'completed').catch((error) => {
+        // 台账没标成完成只会让预留配额晚一点释放（到期由清理任务回收），不影响已登记的附件
+        logger.warn('attachments.upload_ledger_update_failed', { objectKey, ...errorLogFields(error) });
+    });
 
     if (registered.duplicateOf) {
         return c.json(await registrationResponse(config, registered.duplicateOf));

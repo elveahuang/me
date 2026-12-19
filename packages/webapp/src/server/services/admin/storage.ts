@@ -13,8 +13,10 @@ import {
     buildPublicUrl,
     deleteObject,
     deleteStorageObjectsByKeys,
+    deleteUserStorageObjects,
     invalidateStorageConfigCache,
     MAX_FILE_SIZE_MB_LIMIT,
+    normalizePublicBaseUrl,
     normalizeStorageEndpoint,
     resolveStorageConfig,
     resolveStoredStorageConfig,
@@ -38,6 +40,10 @@ function buildStorageCreatePatch(body: Record<string, unknown>): Record<string, 
         if (body[key] === undefined) continue;
         if (key === 'endpoint') {
             patch.endpoint = normalizeStorageEndpoint(body.endpoint);
+            continue;
+        }
+        if (key === 'publicBaseUrl') {
+            patch.publicBaseUrl = normalizePublicBaseUrl(body.publicBaseUrl);
             continue;
         }
         if (key === 'prefix') {
@@ -145,6 +151,10 @@ export async function handlePatchAdminStorageId(c: ApiContext) {
     const patch: Record<string, unknown> = { updatedAt: new Date() };
     for (const key of STORAGE_PATCH_STRING_FIELDS) {
         if (body[key] !== undefined) {
+            if (key === 'publicBaseUrl') {
+                patch.publicBaseUrl = normalizePublicBaseUrl(body.publicBaseUrl);
+                continue;
+            }
             const value = body[key] === null ? '' : String(body[key]);
             if (key === 'prefix') patch.prefix = value.replace(/^\/+|\/+$/g, '') || 'uploads';
             else patch[key] = value;
@@ -170,6 +180,25 @@ export async function handlePatchAdminStorageId(c: ApiContext) {
     }
     if (patch.bucket !== undefined && !String(patch.bucket).trim()) {
         throw createApiError({ statusCode: 400, statusMessage: 'bucket 不能为空' });
+    }
+
+    // 已有附件的对象落在这个配置当前的 endpoint / bucket / prefix 下：改动任何一项都会让历史附件
+    // 全部无法访问（读错桶），删除附件时还会拿新配置去删另一个桶里的同名对象。要迁移就新建配置再切默认存储。
+    const relocating = (['endpoint', 'bucket', 'prefix'] as const).filter((key) => patch[key] !== undefined);
+    if (relocating.length) {
+        const changed = relocating.some((key) => {
+            const next = key === 'bucket' || key === 'endpoint' ? String(patch[key]) : String(patch[key]);
+            return next !== existing[key];
+        });
+        if (changed) {
+            const [used] = await db.select({ id: attachments.id }).from(attachments).where(eq(attachments.storageConfigId, id)).limit(1);
+            if (used) {
+                throw createApiError({
+                    statusCode: 409,
+                    statusMessage: '该存储下仍有附件，不能修改 endpoint / bucket / prefix（历史附件会无法访问）；请新建配置并切换默认存储',
+                });
+            }
+        }
     }
 
     await db.transaction(async (tx) => {
@@ -521,15 +550,29 @@ export async function handleDeleteAdminUsersId(c: ApiContext) {
     await requireAdmin(c);
     const userId = assertUserId(c.req.param('id'));
 
-    const [paid] = await db
-        .select({ n: count() })
+    // 任意状态的订单都拦：paid/refunded 是营收与退款凭证，pending/closed 也记录着这位用户用过哪个套餐与价格。
+    // 级联删除会把这些连同会员记录一并清掉且不可恢复，需要停用账号请改用封禁。
+    const [orderStats] = await db
+        .select({
+            total: count(),
+            paid: sql<number>`count(*) filter (where ${orders.status} = 'paid')::int`,
+            refunded: sql<number>`count(*) filter (where ${orders.status} = 'refunded')::int`,
+        })
         .from(orders)
-        .where(and(eq(orders.userId, userId), eq(orders.status, 'paid')));
-    const paidCount = Number(paid?.n ?? 0);
-    if (paidCount > 0) {
-        throw createApiError({ statusCode: 409, statusMessage: `该用户有 ${paidCount} 笔已支付订单，删除会连带清除营收与会员记录，请改用封禁` });
+        .where(eq(orders.userId, userId));
+    const orderCount = Number(orderStats?.total ?? 0);
+    if (orderCount > 0) {
+        const paidCount = Number(orderStats?.paid ?? 0) + Number(orderStats?.refunded ?? 0);
+        throw createApiError({
+            statusCode: 409,
+            statusMessage: paidCount
+                ? `该用户有 ${paidCount} 笔已支付/已退款订单，删除会连带清除营收与会员记录，请改用封禁`
+                : `该用户有 ${orderCount} 笔订单记录，删除会连带清除订单与会员记录，请改用封禁`,
+        });
     }
 
+    // 级联删除只带走附件元数据；对象要在这里显式清理，否则永远留在桶里且无从访问
+    await deleteUserStorageObjects(userId);
     await removeAuthUser(c.req.raw.headers, userId);
     return c.json({ ok: true });
 }

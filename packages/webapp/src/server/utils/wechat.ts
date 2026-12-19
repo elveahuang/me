@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { account, session, user } from '../db/schema';
 import { auth } from './auth';
 import { db } from './db';
+import { readEnv } from './env';
 
 /**
  * 微信公众号集成：
@@ -12,7 +13,7 @@ import { db } from './db';
  * 凭据通过环境变量注入（见 .env.example）：
  * - WECHAT_OAUTH_APP_ID / WECHAT_OAUTH_APP_SECRET（公众号 appid/secret）
  * - WECHAT_OAUTH_REDIRECT_URL（可选，默认 {BETTER_AUTH_URL}/api/auth/wechat/callback）
- * - MOBILE_APP_URL（可选，配置后回调可跳回移动端并附带会话 token）
+ * - MOBILE_APP_URL（可选，配置后回调可跳回移动端并附带会话 token；token 与客户端 state 只放在 URL 片段里）
  */
 
 const WECHAT_AUTHORIZE_URL = 'https://open.weixin.qq.com/connect/oauth2/authorize';
@@ -23,7 +24,7 @@ const SESSION_MAX_AGE_SEC = 7 * 24 * 60 * 60; // 7 天
 const WECHAT_FETCH_TIMEOUT_MS = 10_000;
 
 export function isWechatOAuthConfigured(): boolean {
-    return Boolean(process.env.WECHAT_OAUTH_APP_ID && process.env.WECHAT_OAUTH_APP_SECRET);
+    return Boolean(readEnv('WECHAT_OAUTH_APP_ID') && readEnv('WECHAT_OAUTH_APP_SECRET'));
 }
 
 export function isWechatInBrowser(userAgent: string): boolean {
@@ -175,7 +176,7 @@ export type WechatRedirectTarget = { kind: 'web'; path: string } | { kind: 'mobi
 
 export function resolveWechatRedirect(raw: string | null): WechatRedirectTarget {
     const value = raw ?? '/chat';
-    const mobileBase = process.env.MOBILE_APP_URL;
+    const mobileBase = readEnv('MOBILE_APP_URL');
     if (mobileBase && /^https?:\/\//i.test(value)) {
         try {
             if (new URL(value).origin === new URL(mobileBase).origin) return { kind: 'mobile', url: value };

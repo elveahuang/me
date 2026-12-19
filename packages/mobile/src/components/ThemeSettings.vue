@@ -34,7 +34,7 @@ const presetText = (item: PresetItem) => localePresetText(item, locale.value);
             </div>
         </div>
 
-        <!-- 四色主题 -->
+        <!-- 品牌配色：名称取自契约 BRAND_PRESETS（六色），经 presetText 按当前语言输出，不在此处硬编码文案 -->
         <div class="app-border-line app-bg-surface-2 flex items-center justify-between rounded-xl border p-3.5">
             <div>
                 <p class="text-xs font-bold">{{ t('profile.brandColor') }}</p>

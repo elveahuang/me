@@ -4,13 +4,19 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { tanstackStart } from '@tanstack/vue-start/plugin/vite';
 import vue from '@vitejs/plugin-vue';
 import vueJsx from '@vitejs/plugin-vue-jsx';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pathOf = (rel) => fileURLToPath(new URL(rel, import.meta.url)).replace(/\\/g, '/');
+const appVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 export default defineConfig({
+    // 构建期注入包版本号，前端展示/排障时与服务端版本对应
+    define: {
+        __APP_VERSION__: JSON.stringify(appVersion),
+    },
     plugins: [
         tanstackStart(),
         ui({

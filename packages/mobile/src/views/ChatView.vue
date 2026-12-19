@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Markdown } from '@comark/vue';
 import jsonRender from '@comark/vue/plugins/json-render';
+import { secureMarkdownPlugins } from '@commons/markdown-security';
 import {
     extractApiError,
     formatBytes,
@@ -27,6 +28,8 @@ import { uiComponents } from '../components/json-ui';
 import { useDialog } from '../composables/useDialog';
 import { useTheme } from '../composables/useTheme';
 import { isNativeShell, pickFiles, uploadAttachment } from '../composables/useUpload';
+import { renderableMediaUrl } from '../utils/media-url';
+import { safeExternalUrl } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
 const { t, locale } = useI18n();
@@ -45,6 +48,11 @@ const conversations = ref<ConversationSummary[]>([]);
 const convModalOpen = ref(false);
 const sending = ref(false);
 const loadError = ref('');
+/**
+ * 组件卸载标记：onUnmounted 之后仍在途的异步续体（建会话、解析附件、拉取会话、发送、上传）
+ * 发现已卸载就直接返回，不再写状态或继续发送。chatToken 只覆盖「会话被换掉」，覆盖不了卸载。
+ */
+let unmounted = false;
 
 /** 可切换智能体列表：切换走路由参数变化由 watch(route.params.agentId) 触发 initForAgent() */
 const agents = ref<AgentSummary[]>([]);
@@ -63,12 +71,15 @@ async function loadAgentOptions() {
     agentsLoading.value = true;
     agentsError.value = '';
     try {
-        agents.value = await api<AgentSummary[]>('/api/agents');
+        const list = await api<AgentSummary[]>('/api/agents');
+        if (unmounted) return;
+        agents.value = list;
     } catch (e) {
+        if (unmounted) return;
         agents.value = [];
         agentsError.value = extractApiError(e, t('common.error'));
     } finally {
-        agentsLoading.value = false;
+        if (!unmounted) agentsLoading.value = false;
     }
 }
 
@@ -122,7 +133,7 @@ async function resolveMedia(id: string) {
         // 附件 id 来自消息 part（模型/历史内容可控），不编进单段就会让
         // `..%2F..%2Fapi%2Fadmin` 这类取值把请求改写到别的路径上
         const res = await api<{ url?: string }>(`/api/attachments/${encodeURIComponent(id)}/url`);
-        if (res.url) mediaUrls.value.set(id, res.url);
+        if (res.url && !unmounted) mediaUrls.value.set(id, res.url);
     } catch {
         // 换不到预签名地址时维持站内路径，不额外打扰用户
     } finally {
@@ -137,6 +148,29 @@ function mediaUrl(seg: Extract<ChatSegment, { kind: 'file' }>): string {
     // 兜底只放行附件 raw 地址：seg.url 来自模型/历史可控的消息 part，未校验就交给 apiUrl
     // 会让原生壳带着用户凭证去 GET 任意同源路径（如 /api/admin/...）。形状不符则不渲染该段。
     return attachmentIdOf(seg.url) ? apiUrl(seg.url) : '';
+}
+
+type FileSegment = Extract<ChatSegment, { kind: 'file' }>;
+
+/**
+ * 媒体负缓存（按附件标识）。图片加载失败后 <img> 的 src 不会变，但每次重渲染都会重新触发一次加载，
+ * 预签名地址过期或网络不通时就是「越失败越请求」；记入后直接显示占位。buildChat（切换会话的汇聚点）里清空。
+ */
+const failedMedia = ref(new Set<string>());
+
+function mediaKey(seg: FileSegment): string {
+    return seg.attachmentId ?? attachmentIdOf(seg.url) ?? seg.url;
+}
+
+function isMediaFailed(seg: FileSegment): boolean {
+    return failedMedia.value.has(mediaKey(seg));
+}
+
+function markMediaFailed(seg: FileSegment): void {
+    failedMedia.value.add(mediaKey(seg));
+    // 预签名地址会过期：换掉缓存，下次进入会话（负缓存已清空）时重新换取
+    const id = seg.attachmentId ?? attachmentIdOf(seg.url);
+    if (id) mediaUrls.value.delete(id);
 }
 
 const asText = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -199,8 +233,9 @@ const toolNamesOf = (message: UIMessage) =>
         ),
     ] as string[];
 
-// json-render 插件：把 Markdown 中的 ```json-render 代码块渲染成生成式 UI 组件
-const plugins = [jsonRender()];
+// security 插件移除原始 HTML 中的危险标签（聊天文本来自用户与模型输出，不可信）；
+// json-render 插件把 Markdown 中的 ```json-render 代码块渲染成生成式 UI 组件
+const plugins = secureMarkdownPlugins(jsonRender());
 
 const segments = computed(() =>
     chat.value ? chat.value.messages.map((m: UIMessage) => ({ m, segs: segmentsOf(m), tools: toolNamesOf(m), isUser: m.role === 'user' })) : [],
@@ -248,6 +283,8 @@ type OwnedChatState = {
 };
 
 function buildChat(convId: string | null, history: UIMessage[] = []): OwnedChatState {
+    // 草稿 / 新会话 / 历史会话都经这里换 Chat 实例：换会话就清掉媒体负缓存，重新给图片一次加载机会
+    failedMedia.value = new Set();
     const client = new ChatClient({
         threadId: convId ?? `draft-${crypto.randomUUID()}`,
         ...(history.length ? { initialMessages: history } : {}),
@@ -324,6 +361,7 @@ async function loadAgentInfo() {
 
 /** 加载会话列表；返回是否成功，失败不弹出错误只由调用方决定如何呈现（发送后的静默刷新不该打扰） */
 async function loadConversations(): Promise<boolean> {
+    if (unmounted) return false;
     const token = chatToken;
     try {
         const list = await api<ConversationSummary[]>(`/api/conversations?agentId=${encodeURIComponent(agentId.value)}`);
@@ -335,7 +373,10 @@ async function loadConversations(): Promise<boolean> {
     }
 }
 
-/** 快速切换会话时的过期响应护栏：迟到的响应不得覆盖用户当前选中的会话 */
+/**
+ * 快速切换会话时的过期响应护栏：迟到的响应不得覆盖用户当前选中的会话。
+ * onUnmounted 同样会递增它，让所有以它为准的续体在卸载后一并失效。
+ */
 let chatToken = 0;
 
 /** 释放旧实例：先停流再 detach/dispose，避免旧 SSE 继续消费 */
@@ -350,6 +391,7 @@ function disposeChat(instance: OwnedChatState | null) {
 }
 
 async function switchConversation(conv: ConversationSummary) {
+    if (unmounted) return;
     const token = ++chatToken;
     // 换掉旧 Chat 前先停掉在途流：否则旧会话的流会继续消费响应并写回已被替换的对象
     disposeChat(chat.value);
@@ -391,6 +433,7 @@ function resetToDraft() {
 }
 
 async function startNewConversation() {
+    if (unmounted) return;
     const token = ++chatToken;
     disposeChat(chat.value);
     chat.value = null;
@@ -413,8 +456,11 @@ async function startNewConversation() {
 async function deleteConv(id: string, event: Event) {
     event.stopPropagation();
     if (!(await confirmDialog(t('chat.deleteConfirm')))) return;
+    // 确认框打开期间页面可能已卸载：不再继续刷新列表 / 切换会话
+    if (unmounted) return;
     try {
         await api(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (unmounted) return;
         await loadConversations();
         if (conversationId.value === id) {
             if (conversations.value.length > 0) {
@@ -424,26 +470,29 @@ async function deleteConv(id: string, event: Event) {
             }
         }
     } catch (e) {
-        toast(extractApiError(e, t('common.error')));
+        if (!unmounted) toast(extractApiError(e, t('common.error')));
     }
 }
 
 async function renameConv(conv: ConversationSummary, event: Event) {
     event.stopPropagation();
     const title = await promptDialog(t('chat.renameConversation'), conv.title ?? '', t('chat.renamePlaceholder'));
+    // 输入框关闭期间页面可能已卸载：不再提交重命名
+    if (unmounted) return;
     if (!title || title === conv.title) return;
     try {
         const updated = await api<{ title?: string }>(`/api/conversations/${encodeURIComponent(conv.id)}`, {
             method: 'PATCH',
             body: JSON.stringify({ title }),
         });
+        if (unmounted) return;
         const nextTitle = typeof updated?.title === 'string' && updated.title ? updated.title : title;
         conversations.value = conversations.value.map((item) =>
             item.id === conv.id ? { ...item, title: nextTitle, updatedAt: new Date().toISOString() } : item,
         );
-        toast(t('profile.saved'));
+        if (!unmounted) toast(t('profile.saved'));
     } catch (e) {
-        toast(extractApiError(e, t('common.error')));
+        if (!unmounted) toast(extractApiError(e, t('common.error')));
     }
 }
 
@@ -461,6 +510,10 @@ const copyFailedId = ref<string | null>(null);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 onUnmounted(() => {
     if (copiedTimer) clearTimeout(copiedTimer);
+    // 先立卸载标记并作废在途代次，再释放 Chat：此后返回的异步续体一律直接返回，
+    // 不会把消息发进已销毁的会话，也不会再 buildChat 留下一个无人回收的实例
+    unmounted = true;
+    chatToken += 1;
     // 卸载同样要停在途流：否则离开页面后旧 Chat 仍在消费响应且无法被回收
     disposeChat(chat.value);
     chat.value = null;
@@ -514,10 +567,13 @@ async function copyMessage(m: UIMessage) {
     if (!content) return;
     try {
         await navigator.clipboard.writeText(content);
+        // 剪贴板写入期间页面可能已卸载：不再写「已复制」状态，也不必再起复位定时器
+        if (unmounted) return;
         flashCopy(m.id, true);
     } catch {
         // 原生 WebView 里 clipboard 可能因权限或非安全上下文直接 reject。
         // 静默吞掉的界面表现是「点了完全没反应」，用户只会反复点，所以失败也要回一声。
+        if (unmounted) return;
         flashCopy(m.id, false);
     }
 }
@@ -630,6 +686,8 @@ async function handleSubmit(overrideText?: string) {
     try {
         if (!conversationId.value || !chat.value) {
             await startNewConversation();
+            // 建会话期间页面可能已卸载：不再往下发送
+            if (unmounted) return;
             /**
              * 真正的护栏是 conversationId。原先只判 chat.value，而它在 resetToDraft() 里
              * 就已经被 buildChat(null) 置为非空，等于建会话失败也照样往下发：消息带着空的
@@ -644,6 +702,8 @@ async function handleSubmit(overrideText?: string) {
         const target = chat.value;
         const targetConversationId = conversationId.value;
         const files = await resolveChatParts(pendingAttachments.value);
+        // 解析附件期间页面可能已卸载：此时 chat.value 已被置空，显式返回比依赖下方的实例比对更清楚
+        if (unmounted) return;
         /**
          * 预检 await 期间用户可以从会话列表切走或开新对话：那两步都会换掉 chat.value
          * 与 conversationId。原样往下发就会把在 A 里敲的消息塞进 B（新实例的 transport 带的是
@@ -665,9 +725,9 @@ async function handleSubmit(overrideText?: string) {
             if (chat.value === target) loadError.value = extractApiError(e, t('common.error'));
         }
         await loadConversations();
-        nextTick(() => scrollToBottom());
+        if (!unmounted) nextTick(() => scrollToBottom());
     } catch (e) {
-        loadError.value = extractApiError(e, t('common.error'));
+        if (!unmounted) loadError.value = extractApiError(e, t('common.error'));
     } finally {
         sending.value = false;
     }
@@ -680,14 +740,21 @@ async function attachFromDevice(source: 'file' | 'photo') {
         return;
     }
     attachError.value = '';
+    /**
+     * 记下发起时的会话代次：选文件 / 上传可能持续很久，期间用户可以切走会话、删除当前会话或开新对话
+     * （它们都会递增 chatToken）。不比对的话，上传完成的附件会被写回已经换掉甚至已删除的会话上下文。
+     */
+    const token = chatToken;
     try {
         const picked = source === 'photo' ? await pickFiles({ source: 'photo', accept: 'image/*' }) : await pickFiles({ accept: '*/*' });
         const file = picked[0];
         if (!file) return;
         attachUploading.value = true;
         const created = await uploadAttachment(file, 'chat');
+        if (unmounted || token !== chatToken) return;
         pendingAttachments.value.push(created);
     } catch (e) {
+        if (unmounted || token !== chatToken) return;
         attachError.value = extractApiError(e, t('common.error'));
     } finally {
         attachUploading.value = false;
@@ -705,11 +772,13 @@ async function openAttachPicker() {
     attachError.value = '';
     try {
         const res = await api<AttachmentsResponse>('/api/attachments?pageSize=25');
+        if (unmounted) return;
         attachOptions.value = res.attachments;
     } catch (e) {
+        if (unmounted) return;
         attachError.value = extractApiError(e, t('common.error'));
     } finally {
-        attachLoading.value = false;
+        if (!unmounted) attachLoading.value = false;
     }
 }
 
@@ -765,9 +834,9 @@ async function copyConversationMarkdown() {
 
     try {
         await navigator.clipboard.writeText(md);
-        toast(t('common.copied'));
+        if (!unmounted) toast(t('common.copied'));
     } catch {
-        toast(t('common.error'));
+        if (!unmounted) toast(t('common.error'));
     }
 }
 </script>
@@ -776,21 +845,23 @@ async function copyConversationMarkdown() {
     <PageShell>
         <ion-header class="ion-no-border">
             <ion-toolbar>
-                <ion-buttons slot="start">
-                    <ion-back-button default-href="/tabs/home" text="" />
+                <ion-buttons slot="start" class="shrink-0">
+                    <ion-back-button default-href="/tabs/home" text="" :aria-label="t('common.back')" />
                 </ion-buttons>
-                <ion-title class="text-sm font-black">
+                <!-- 标题芯片显式约束收缩：Ionic 的 .toolbar-title 自带 nowrap + 省略号，但按钮里是 flex 子项，
+                     不给 min-w-0 就按内容宽度撑开，长名称会把 end 侧的操作按钮挤掉 -->
+                <ion-title class="min-w-0 text-sm font-black">
                     <button
                         v-if="switchable"
                         type="button"
-                        class="inline-flex max-w-full items-center gap-1 align-middle"
+                        class="inline-flex max-w-full min-w-0 items-center gap-1 align-middle"
                         :title="t('chat.switchAgent')"
                         :aria-label="t('chat.switchAgent')"
                         @click="openAgentPicker"
                     >
-                        <span>{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</span>
-                        <span class="truncate">{{ agentInfo?.name || t('nav.chat') }}</span>
-                        <span class="app-text-faint text-xs">▾</span>
+                        <span class="shrink-0">{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</span>
+                        <span class="min-w-0 truncate">{{ agentInfo?.name || t('nav.chat') }}</span>
+                        <span class="app-text-faint shrink-0 text-xs">▾</span>
                     </button>
                     <template v-else>
                         <span class="mr-1">{{ agentInfo?.emoji || agentInfo?.avatar || '🤖' }}</span>
@@ -803,7 +874,7 @@ async function copyConversationMarkdown() {
                     <ion-chip v-if="agentInfo.knowledgeBases?.length" class="text-xxs">📚 {{ agentInfo.knowledgeBases.length }}</ion-chip>
                     <ion-chip v-if="agentInfo.mcpServers?.length" class="text-xxs">🔌 {{ agentInfo.mcpServers.length }}</ion-chip>
                 </div>
-                <ion-buttons slot="end">
+                <ion-buttons slot="end" class="shrink-0">
                     <ion-button
                         color="medium"
                         fill="clear"
@@ -815,7 +886,15 @@ async function copyConversationMarkdown() {
                     >
                         🌓
                     </ion-button>
-                    <ion-button color="medium" fill="clear" type="button" class="px-2" :title="t('chat.exportMarkdown')" @click="copyConversationMarkdown">
+                    <ion-button
+                        color="medium"
+                        fill="clear"
+                        type="button"
+                        class="px-2"
+                        :title="t('chat.exportMarkdown')"
+                        :aria-label="t('chat.exportMarkdown')"
+                        @click="copyConversationMarkdown"
+                    >
                         📋
                     </ion-button>
                     <ion-button
@@ -862,17 +941,26 @@ async function copyConversationMarkdown() {
                                     <!-- 附件：图片可点开大图，其他文件给下载入口；
                                          url 解析不出（非附件 raw 形状且换不到预签名）时整块不渲染 -->
                                     <div v-else-if="seg.kind === 'file' && mediaUrl(seg)" class="my-1 flex flex-wrap gap-2">
+                                        <!-- 图片加载失败后走负缓存：直接显示占位，不再随每次重渲染重新请求同一个地址 -->
                                         <button
-                                            v-if="seg.isImage"
+                                            v-if="seg.isImage && !isMediaFailed(seg)"
                                             type="button"
                                             class="app-border-line overflow-hidden rounded-xl border"
+                                            :aria-label="t('attachments.preview')"
                                             @click="previewImage = mediaUrl(seg)"
                                         >
-                                            <img :src="mediaUrl(seg)" :alt="seg.value" class="max-h-44 object-cover" />
+                                            <img :src="mediaUrl(seg)" :alt="seg.value" class="max-h-44 object-cover" @error="markMediaFailed(seg)" />
                                         </button>
+                                        <span
+                                            v-else-if="seg.isImage"
+                                            class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex max-w-[14rem] items-center gap-1 rounded-full border px-2 py-1.5 leading-normal font-semibold"
+                                            :title="seg.value"
+                                        >
+                                            <span class="truncate">🖼️ {{ t('chat.imageLoadFailed') }}</span>
+                                        </span>
                                         <a
                                             v-else
-                                            :href="mediaUrl(seg)"
+                                            :href="safeExternalUrl(mediaUrl(seg)) ?? undefined"
                                             target="_blank"
                                             rel="noopener"
                                             class="text-xxs app-bg-surface-3 app-border-line app-text-soft inline-flex max-w-[14rem] items-center gap-1 rounded-full border px-2 py-1.5 leading-normal font-semibold"
@@ -882,8 +970,9 @@ async function copyConversationMarkdown() {
                                             <span class="app-text-faint text-xxs">{{ t('chat.downloadFile') }}</span>
                                         </a>
                                     </div>
-                                    <Suspense v-else>
-                                        <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="markdown-body" />
+                                    <!-- 只有文本分段才交给 Markdown：原先的 v-else 会把任何未识别的分段都当文本渲染 -->
+                                    <Suspense v-else-if="seg.kind === 'text'">
+                                        <Markdown :value="seg.value" :plugins="plugins" :components="uiComponents" class="markdown-body" />
                                         <template #fallback>
                                             <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                                         </template>
@@ -911,34 +1000,6 @@ async function copyConversationMarkdown() {
                                 </button>
                             </div>
                         </div>
-
-                        <div v-if="chat.status === 'submitted' || chat.status === 'streaming'" class="app-text-faint flex items-center gap-2 py-2 text-xs">
-                            <span class="inline-block animate-spin">🌀</span>
-                            <span>{{ t('chat.thinking') }}</span>
-                        </div>
-
-                        <!-- 配额 / 错误 -->
-                        <div
-                            v-if="chat.error"
-                            :class="[
-                                'rounded-2xl p-3.5 text-xs',
-                                isQuotaExceeded
-                                    ? 'app-bg-warning-soft app-border-warning-soft app-text-warning flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed'
-                                    : 'app-bg-danger-soft app-border-danger-soft app-text-danger flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed',
-                            ]"
-                        >
-                            <template v-if="isQuotaExceeded">
-                                <p class="text-sm font-bold">👑 {{ t('chat.quotaExceeded') }}</p>
-                                <p class="mt-1 text-xs opacity-90">{{ t('billing.subtitle') }}</p>
-                                <ion-button color="primary" fill="solid" class="mt-3" @click="router.push('/membership')">{{
-                                    t('chat.upgradeNow')
-                                }}</ion-button>
-                            </template>
-                            <template v-else>
-                                <p>{{ errorText }}</p>
-                                <button class="mt-2 font-bold underline" @click="handleRegenerate">{{ t('common.retry') }}</button>
-                            </template>
-                        </div>
                     </template>
 
                     <!-- 冷启动引导 -->
@@ -962,12 +1023,44 @@ async function copyConversationMarkdown() {
                                     type="button"
                                     class="app-text-faint app-hover-text-brand ml-2 shrink-0 p-1 text-xs"
                                     :title="t('chat.usePrompt')"
+                                    :aria-label="t('chat.usePrompt')"
                                     @click="fillPrompt(prompt)"
                                 >
                                     ✏️
                                 </button>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- 等待首条回复：放在消息数分支之外，首轮失败、会话里还没有任何消息时也要能看到「正在等待」 -->
+                    <div
+                        v-if="chat && (chat.status === 'submitted' || chat.status === 'streaming')"
+                        class="app-text-faint flex items-center gap-2 py-2 text-xs"
+                    >
+                        <span class="inline-block animate-spin" aria-hidden="true">🌀</span>
+                        <span>{{ t('chat.thinking') }}</span>
+                    </div>
+
+                    <!-- 配额 / 错误：同样放在分支之外——只在「有消息」时渲染的话，首轮失败（会话刚建好、流就出错、
+                         还没有任何消息）的界面毫无反馈。纵向排列：子元素的 mt-* 本来就是按纵向间距写的 -->
+                    <div
+                        v-if="chat?.error"
+                        :class="[
+                            'flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed',
+                            isQuotaExceeded
+                                ? 'app-bg-warning-soft app-border-warning-soft app-text-warning'
+                                : 'app-bg-danger-soft app-border-danger-soft app-text-danger',
+                        ]"
+                    >
+                        <template v-if="isQuotaExceeded">
+                            <p class="text-sm font-bold">👑 {{ t('chat.quotaExceeded') }}</p>
+                            <p class="mt-1 text-xs opacity-90">{{ t('billing.subtitle') }}</p>
+                            <ion-button color="primary" fill="solid" class="mt-3" @click="router.push('/membership')">{{ t('chat.upgradeNow') }}</ion-button>
+                        </template>
+                        <template v-else>
+                            <p>{{ errorText }}</p>
+                            <button type="button" class="mt-2 font-bold underline" @click="handleRegenerate">{{ t('common.retry') }}</button>
+                        </template>
                     </div>
                 </div>
 
@@ -1008,6 +1101,7 @@ async function copyConversationMarkdown() {
                             type="button"
                             class="h-9 w-9 shrink-0 [--padding-end:0] [--padding-start:0]"
                             :title="t('chat.attach')"
+                            :aria-label="t('chat.attach')"
                             :disabled="attachUploading"
                             @click="openAttachPicker"
                         >
@@ -1092,7 +1186,13 @@ async function copyConversationMarkdown() {
                         @click="pickAttachment(item)"
                     >
                         <span class="app-bg-surface-3 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg">
-                            <img v-if="item.isImage && item.url" :src="item.url" :alt="item.filename" class="h-full w-full object-cover" />
+                            <!-- 缩略图走媒体白名单：列表里的相对地址在原生壳解析到 capacitor://localhost 必裂图，守卫返回空串时回退占位图标 -->
+                            <img
+                                v-if="item.isImage && renderableMediaUrl(item.url)"
+                                :src="renderableMediaUrl(item.url)"
+                                :alt="item.filename"
+                                class="h-full w-full object-cover"
+                            />
                             <span v-else class="text-sm">📄</span>
                         </span>
                         <span class="min-w-0 flex-1">
@@ -1171,7 +1271,13 @@ async function copyConversationMarkdown() {
                     </ion-buttons>
                 </ion-toolbar>
                 <ion-toolbar class="px-2">
-                    <ion-searchbar v-model="agentSearch" :placeholder="t('chat.searchAgent')" :debounce="150" class="p-0 text-xs" />
+                    <ion-searchbar
+                        v-model="agentSearch"
+                        :placeholder="t('chat.searchAgent')"
+                        :aria-label="t('chat.searchAgent')"
+                        :debounce="150"
+                        class="p-0 text-xs"
+                    />
                 </ion-toolbar>
             </ion-header>
             <ion-content class="ion-padding">

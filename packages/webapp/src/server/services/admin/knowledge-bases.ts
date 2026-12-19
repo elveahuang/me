@@ -98,10 +98,25 @@ export async function handlePatchAdminKnowledgeBasesKbId(c: ApiContext) {
     }
     if (body.embeddingProviderId !== undefined) patch.embeddingProviderId = await assertProviderExists(body.embeddingProviderId, '向量模型供应商');
 
+    const [before] = await db.select().from(knowledgeBases).where(eq(knowledgeBases.id, id));
+    if (!before) throw createApiError({ statusCode: 404, statusMessage: '知识库不存在' });
     await db.update(knowledgeBases).set(patch).where(eq(knowledgeBases.id, id));
     const [row] = await db.select().from(knowledgeBases).where(eq(knowledgeBases.id, id));
-    if (!row) throw createApiError({ statusCode: 404, statusMessage: '知识库不存在' });
-    return c.json(row);
+
+    // 向量模型或供应商变了，已有向量与新模型的维度/语义空间不再匹配：自动排队重建索引，
+    // 否则库里会长期混着两套向量，检索结果看似正常实际按维度被部分索引排除
+    let reindexJobId: string | null = null;
+    if (row && (row.embeddingModel !== before.embeddingModel || row.embeddingProviderId !== before.embeddingProviderId)) {
+        const [chunkRow] = await db
+            .select({ n: sql<number>`count(*)::int` })
+            .from(kbChunks)
+            .where(eq(kbChunks.kbId, id));
+        const provider = await resolveKbEmbeddingProvider(row);
+        if (Number(chunkRow?.n ?? 0) > 0 && provider?.apiKey) {
+            reindexJobId = await enqueueReindexJob(id);
+        }
+    }
+    return c.json({ ...row, reindexJobId });
 }
 
 export async function handleDeleteAdminKnowledgeBasesKbId(c: ApiContext) {
@@ -175,7 +190,8 @@ export async function handlePostAdminKnowledgeBasesKbIdDocuments(c: ApiContext) 
     const chunkEntries = chunkTexts.map((chunkContent) => ({ id: crypto.randomUUID(), content: chunkContent }));
     const providerName = provider?.apiKey ? provider.name : '离线 Bigram 索引';
     const useAsync = Boolean(provider?.apiKey) && chunkEntries.length > EMBED_BATCH_SIZE && c.req.query('sync') !== '1';
-    const initialStatus = useAsync ? 'processing' : 'ready';
+    // 需要向量化的文档先落 processing，嵌入完成（或失败）后才进入终态；离线 Bigram 索引无需嵌入，直接 ready
+    const initialStatus = provider?.apiKey ? 'processing' : 'ready';
 
     const docId = crypto.randomUUID();
     await db.transaction(async (tx) => {
@@ -209,7 +225,11 @@ export async function handlePostAdminKnowledgeBasesKbIdDocuments(c: ApiContext) 
         } else {
             // 小文档同步嵌入（仍走同一条嵌入实现，不额外开请求上下文）
             const { embedDocumentChunks } = await import('../../utils/knowledge-jobs');
-            await embedDocumentChunks(docId, kbId, kb.embeddingModel, provider, chunkEntries);
+            const res = await embedDocumentChunks(docId, kbId, kb.embeddingModel, provider, chunkEntries);
+            // 同步路径没有重试机会：有分块没拿到向量就直接标 failed（文档与分块已落库，可稍后重建索引）
+            if (!res.leaseLost && res.failed > 0) {
+                await db.update(kbDocuments).set({ status: 'failed' }).where(eq(kbDocuments.id, docId));
+            }
         }
     }
 

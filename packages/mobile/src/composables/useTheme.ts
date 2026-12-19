@@ -1,7 +1,9 @@
 import {
     DEFAULT_BRAND,
     DEFAULT_MODE,
+    LEGACY_THEME_STORAGE_KEY,
     parseTheme,
+    readStoredTheme,
     resolveDarkClass,
     serializeTheme,
     THEME_STORAGE_KEY,
@@ -54,13 +56,34 @@ function persist() {
     }
 }
 
+/**
+ * 读取本地主题偏好。存储键已从 ee_theme 改名为 me_theme（与 index.html 的内联脚本同一规则）：
+ * 新键不存在而旧键存在时，把规范化后的值写回新键并删除旧键，之后的读取不再经过回退。
+ */
 function readStored(): { mode: ThemeMode; brand: ThemeBrand } {
+    let raw: string | null = null;
+    let migrated = false;
     try {
-        return parseTheme(localStorage.getItem(THEME_STORAGE_KEY));
+        const stored = readStoredTheme((key) => localStorage.getItem(key));
+        raw = stored.value;
+        migrated = stored.migrated;
     } catch {
         return { mode: DEFAULT_MODE, brand: DEFAULT_BRAND };
     }
+    const parsed = parseTheme(raw);
+    if (migrated) {
+        try {
+            localStorage.setItem(THEME_STORAGE_KEY, serializeTheme(parsed));
+            localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
+        } catch {
+            // 存储不可用时跳过迁移：本次会话内主题已生效，只是下次仍从旧键读
+        }
+    }
+    return parsed;
 }
+
+/** initTheme 只挂一次系统深浅色监听：每次调用都会 addEventListener，重复调用会叠加多份 */
+let listenerInstalled = false;
 
 /** 在应用挂载前调用，读取本地设置并立即上色，避免首屏闪烁 */
 export function initTheme() {
@@ -69,6 +92,8 @@ export function initTheme() {
     brand.value = stored.brand;
     paint();
 
+    if (listenerInstalled) return;
+    listenerInstalled = true;
     mediaQuery()?.addEventListener?.('change', () => {
         if (mode.value === 'system') paint();
     });

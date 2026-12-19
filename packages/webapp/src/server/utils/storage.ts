@@ -9,8 +9,8 @@ import {
     S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { and, desc, eq, sql } from 'drizzle-orm';
-import { attachments, storageConfigs, type StorageConfig } from '../db/schema';
+import { and, desc, eq, gt, inArray, lt, lte, sql } from 'drizzle-orm';
+import { attachmentUploads, attachments, storageConfigs, type StorageConfig } from '../db/schema';
 import { db } from './db';
 import { createApiError as createError } from './errors';
 import { errorLogFields, logger } from './logger';
@@ -291,6 +291,28 @@ export function sanitizeFilename(filename: string): string {
     return safe.slice(0, 120) || 'file';
 }
 
+/**
+ * publicBaseUrl 归一：留空表示私有桶；否则必须是 http(s) 绝对地址，不带凭据、查询串或片段，并去掉尾部斜杠。
+ * 它会被原样拼进每一条附件地址下发到客户端，写成 javascript: 或带用户名密码的地址会直接外泄。
+ */
+export function normalizePublicBaseUrl(raw: unknown): string {
+    const value = String(raw ?? '').trim();
+    if (!value) return '';
+    let parsed: URL;
+    try {
+        parsed = new URL(value);
+    } catch {
+        throw createError({ statusCode: 400, statusMessage: 'publicBaseUrl 不是合法 URL' });
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+        throw createError({ statusCode: 400, statusMessage: 'publicBaseUrl 仅允许 http/https 协议' });
+    }
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+        throw createError({ statusCode: 400, statusMessage: 'publicBaseUrl 不能包含凭据、查询串或片段' });
+    }
+    return value.replace(/\/+$/, '');
+}
+
 /** 拼接公共访问地址（仅当配置了 publicBaseUrl） */
 export function buildPublicUrl(config: Pick<StorageConfig, 'publicBaseUrl' | 'endpoint' | 'bucket' | 'forcePathStyle'>, key: string): string | null {
     if (!config.publicBaseUrl) return null;
@@ -545,14 +567,139 @@ export async function assertUserStorageQuota(userId: string, incomingBytes: numb
 }
 
 /** 闸门文案复用，避免预检与登记两条路径给出不同的 413 说明 */
-function checkUserStorageQuota(incomingBytes: number, usedText: string | undefined): void {
+function checkUserStorageQuota(incomingBytes: number, usedText: string | undefined, reservedText?: string): void {
     const used = Number(usedText ?? '0');
-    if (used + incomingBytes > USER_STORAGE_QUOTA_BYTES) {
+    // 未完成的预签名直传按签发时的声明大小计入：对象可能已经在桶里，只是还没来登记
+    const reserved = Number(reservedText ?? '0');
+    if (used + reserved + incomingBytes > USER_STORAGE_QUOTA_BYTES) {
         throw createError({
             statusCode: 413,
             statusMessage: `附件总容量已达上限（${Math.round(USER_STORAGE_QUOTA_BYTES / 1024 / 1024 / 1024)}GB），请清理历史附件后重试`,
         });
     }
+}
+
+/**
+ * 预签名上传台账的有效期。预签名地址本身 15 分钟就过期，但客户端在上传完成后可能隔一段时间才来登记，
+ * 给到 24 小时；超过仍未登记的由清理任务删除对象并释放预留。
+ */
+export const UPLOAD_LEDGER_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 为一次预签名直传登记台账：在用户级 advisory lock 内校验「已登记容量 + 未完成预留」并写入 pending 行。
+ *
+ * 预签名地址一旦签发，客户端就能直接往桶里写数据。不预留的话，反复签发而不登记（complete）
+ * 就能绕过 2GB 配额把桶写满，而且这些对象没有任何元数据记录，永远无人回收。
+ */
+export async function reserveUploadLedger(row: typeof attachmentUploads.$inferInsert & { id: string; declaredSize: number }): Promise<void> {
+    const userId = row.userId!;
+    await db.transaction(async (tx) => {
+        // 与附件登记同一把用户级锁：预留与登记看到的是同一个容量快照
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'attachments:' + userId}, 0))`);
+        const [usage] = await tx
+            .select({
+                used: sql<string>`coalesce(sum(${attachments.size}), 0)::text`,
+            })
+            .from(attachments)
+            .where(eq(attachments.userId, userId));
+        const [reserved] = await tx
+            .select({ bytes: sql<string>`coalesce(sum(${attachmentUploads.declaredSize}), 0)::text` })
+            .from(attachmentUploads)
+            .where(and(eq(attachmentUploads.userId, userId), eq(attachmentUploads.status, 'pending'), gt(attachmentUploads.expiresAt, new Date())));
+        checkUserStorageQuota(row.declaredSize, usage?.used, reserved?.bytes);
+        await tx.insert(attachmentUploads).values(row);
+    });
+}
+
+/**
+ * 清理过期的预签名台账，返回回收的记录数。
+ *
+ * 两段式：先在短事务里用 FOR UPDATE SKIP LOCKED 把过期行原子地认领为 abandoned（多实例不会重复处理同一行），
+ * 再在事务外删除对象；删除失败的行改回 pending，下一轮继续重试，不会留下无人认领的孤儿对象。
+ */
+export async function purgeExpiredUploadLedger(): Promise<number> {
+    const now = new Date();
+    const claimed = await db.transaction(async (tx) => {
+        const stale = await tx
+            .select({ id: attachmentUploads.id })
+            .from(attachmentUploads)
+            .where(and(eq(attachmentUploads.status, 'pending'), lte(attachmentUploads.expiresAt, now)))
+            .limit(100)
+            .for('update', { skipLocked: true });
+        if (!stale.length) return [];
+        return tx
+            .update(attachmentUploads)
+            .set({ status: 'abandoned', updatedAt: now })
+            .where(
+                inArray(
+                    attachmentUploads.id,
+                    stale.map((row) => row.id),
+                ),
+            )
+            .returning({
+                id: attachmentUploads.id,
+                objectKey: attachmentUploads.objectKey,
+                storageConfigId: attachmentUploads.storageConfigId,
+            });
+    });
+    if (!claimed.length) return 0;
+
+    const failedIds: string[] = [];
+    const configs = new Map<string, StorageConfig | null>();
+    for (const row of claimed) {
+        if (!configs.has(row.storageConfigId ?? '')) {
+            configs.set(row.storageConfigId ?? '', await resolveStoredStorageConfig(row.storageConfigId).catch(() => null));
+        }
+        const config = configs.get(row.storageConfigId ?? '')!;
+        if (!config) continue; // 配置已被删除：对象本身已无法访问，直接放弃台账记录
+        try {
+            await deleteObject(config, row.objectKey);
+        } catch (error) {
+            failedIds.push(row.id);
+            logger.warn('storage.expired_upload_cleanup_failed', { objectKey: row.objectKey, ...errorLogFields(error) });
+        }
+    }
+    if (failedIds.length) {
+        await db.update(attachmentUploads).set({ status: 'pending', updatedAt: new Date() }).where(inArray(attachmentUploads.id, failedIds));
+    }
+    // 已放弃的记录保留 7 天便于排查，之后删除
+    await db
+        .delete(attachmentUploads)
+        .where(and(eq(attachmentUploads.status, 'abandoned'), lt(attachmentUploads.updatedAt, new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000))));
+    return claimed.length - failedIds.length;
+}
+
+/**
+ * 删除用户前的对象清理：级联删除只会带走附件元数据，对象会留在桶里成为永远无法访问的孤儿。
+ * 按各自的存储配置批量删除；某个配置已不存在时跳过（对象本就不可达），不阻塞用户删除。
+ */
+export async function deleteUserStorageObjects(userId: string): Promise<{ deletedCount: number }> {
+    const [registered, pending] = await Promise.all([
+        db.select({ objectKey: attachments.objectKey, storageConfigId: attachments.storageConfigId }).from(attachments).where(eq(attachments.userId, userId)),
+        db
+            .select({ objectKey: attachmentUploads.objectKey, storageConfigId: attachmentUploads.storageConfigId })
+            .from(attachmentUploads)
+            .where(and(eq(attachmentUploads.userId, userId), eq(attachmentUploads.status, 'pending'))),
+    ]);
+    const byConfig = new Map<string, string[]>();
+    for (const row of [...registered, ...pending]) {
+        const key = row.storageConfigId ?? '';
+        if (!key) continue; // 历史数据没有配置归属，无法确定对象在哪个桶
+        const list = byConfig.get(key) ?? [];
+        list.push(row.objectKey);
+        byConfig.set(key, list);
+    }
+    let deletedCount = 0;
+    for (const [configId, keys] of byConfig) {
+        try {
+            const config = await resolveStoredStorageConfig(configId);
+            deletedCount += (await deleteStorageObjectsByKeys(config, keys)).deletedCount;
+        } catch (error) {
+            // 删除用户不应因为对象存储暂时不可用而失败；残留对象记日志，由运维按 key 清理
+            logger.error('storage.delete_user_objects_failed', { userId, storageConfigId: configId, count: keys.length, ...errorLogFields(error) });
+        }
+    }
+    return { deletedCount };
 }
 
 /**
