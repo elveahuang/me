@@ -109,15 +109,15 @@ Stylelint / Icons check / 类型检查 / 数据库迁移 / 冒烟测试 / webapp
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | 供应商     | OpenAI 兼容协议（DeepSeek/通义/OpenAI/自建网关），填 Base URL + Key，「测试连接」自动拉取模型列表                               | /admin/providers |
 | Skill      | **可复用的指令块（不可执行）**。挂载到智能体后其 `instructions` 注入系统提示词，支持 `{{user_name}}` 等模版变量                 | /admin/skills    |
-| Tool       | **可执行的 AI SDK 工具**。`builtin_time`（内置查询时间）或 `http`（后台配置 URL/方法/参数 schema，无需写代码）                  | /admin/tools     |
+| Tool       | **可执行的 TanStack AI 工具**。`builtin_time`（内置查询时间）或 `http`（后台配置 URL/方法/参数 schema，无需写代码）             | /admin/tools     |
 | MCP Server | 通过 Model Context Protocol（Streamable HTTP/SSE）接入外部工具集，工具命名空间化为 `mcp_<server>_<tool>`                        | /admin/mcp       |
 | 知识库     | 文档分块 + 向量化（/embeddings），对话时余弦检索 top-5 注入 system prompt                                                       | /admin/knowledge |
 | 自治配置   | 开启后智能体获得 `self-config` 工具：自主查看/切换模型、绑定解绑 Skill / Tool / MCP 服务器                                      | 智能体编辑页     |
 | 生成式 UI  | **提示词驱动**：`catalog.prompt()` 教模型在 Markdown 里输出 `json-render` 代码块，Comark 插件渲染成 Card / Stat / Badge / Alert | —                |
-| ReAct      | 服务端 `streamText` + `stopWhen(maxSteps)` 自动回灌工具结果多步推理；客户端 UIMessage 协议续轮                                  | —                |
+| ReAct      | 服务端 TanStack AI `chat()` + `maxIterations(maxSteps)` 自动回灌工具结果多步推理；客户端 UIMessage（AG-UI SSE）续轮             | —                |
 
 ## 技术栈
 
 TanStack Start + Vue 3 / Nuxt UI 4 / Vite 8 · drizzle-orm + PostgreSQL · better-auth（admin/bearer 插件）·
-AI SDK v7（@ai-sdk/openai chat-completions + @ai-sdk/mcp）· @comark/vue（markdown）·
+TanStack AI（@tanstack/ai + @tanstack/ai-vue + @tanstack/ai-openai + @tanstack/ai-mcp）· @comark/vue（markdown）·
 @json-render/vue（生成式 UI）· Ionic 9 + Capacitor 8

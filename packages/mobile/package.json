@@ -10,7 +10,6 @@
         "typecheck": "vue-tsc --noEmit"
     },
     "dependencies": {
-        "@ai-sdk/vue": "^4.0.204",
         "@capacitor/camera": "^9.0.1",
         "@capacitor/core": "^9.2.0",
         "@comark/vue": "^0.10.1",
@@ -19,13 +18,14 @@
         "@ionic/vue-router": "^9.1.1",
         "@repo/commons": "workspace:*",
         "@repo/config": "workspace:*",
-        "ai": "^7.1.14",
-        "better-auth": "^1.7.30",
+        "@tanstack/ai": "1.15.0",
+        "@tanstack/ai-vue": "1.5.0",
+        "better-auth": "^1.7.31",
         "ionicons": "^8.1.1",
         "qrcode": "^1.5.4",
         "vue": "^3.5.48",
         "vue-i18n": "^11.5.2",
-        "vue-router": "^5.7.5"
+        "vue-router": "^5.7.6"
     },
     "devDependencies": {
         "@capacitor/cli": "9.2.0",

@@ -1,11 +1,11 @@
-import { tool, type ToolSet } from 'ai';
+import { toolDefinition, type AnyServerTool } from '@tanstack/ai';
 import * as zod from 'zod';
 import type { Tool } from '../db/schema';
 import { errorLogFields, logger } from './logger';
 import { fillAndPinOrigin, fillUrlTemplate, safeOutboundFetch } from './outbound';
 
 /**
- * Tool = 智能体可调用的 AI SDK tool。
+ * Tool = 智能体可调用的 TanStack AI 服务端工具。
  * - builtin_time：内置工具，返回当前时间
  * - http：完全由后台配置的 HTTP 端点（URL / 方法 / 参数 schema 来自 tools.config）
  *
@@ -147,20 +147,22 @@ async function executeHttpTool(config: HttpToolConfig, input: Record<string, unk
 }
 
 /**
- * 把管理端配置的工具行转换为 AI SDK 工具集。
+ * 把管理端配置的工具行转换为 TanStack AI 服务端工具数组。
  * 单个工具构建失败只跳过该工具，不影响整体对话。
  */
-export function buildToolSet(rows: Tool[]): ToolSet {
-    const set: Record<string, unknown> = {};
+export function buildToolSet(rows: Tool[]): AnyServerTool[] {
+    const tools: AnyServerTool[] = [];
     for (const row of rows) {
         if (!row.enabled) continue;
         try {
             if (row.type === 'builtin_time') {
-                set[`tool_${row.id}`] = tool({
-                    description: row.description || row.name,
-                    inputSchema: zod.object({}),
-                    execute: async () => `当前时间（UTC ISO）：${new Date().toISOString()}`,
-                });
+                tools.push(
+                    toolDefinition({
+                        name: `tool_${row.id}`,
+                        description: row.description || row.name,
+                        inputSchema: zod.object({}),
+                    }).server(async () => `当前时间（UTC ISO）：${new Date().toISOString()}`),
+                );
                 continue;
             }
 
@@ -168,15 +170,17 @@ export function buildToolSet(rows: Tool[]): ToolSet {
                 const config = (row.config ?? {}) as unknown as HttpToolConfig;
                 if (!config.url) continue;
                 const configRef = config;
-                set[`tool_${row.id}`] = tool({
-                    description: row.description || row.name,
-                    inputSchema: buildInputSchema(configRef),
-                    execute: async (input) => executeHttpTool(configRef, (input ?? {}) as Record<string, unknown>),
-                });
+                tools.push(
+                    toolDefinition({
+                        name: `tool_${row.id}`,
+                        description: row.description || row.name,
+                        inputSchema: buildInputSchema(configRef),
+                    }).server(async (input) => executeHttpTool(configRef, (input ?? {}) as Record<string, unknown>)),
+                );
             }
         } catch (error) {
             logger.error('tools.build_failed', { toolId: row.id, name: row.name, ...errorLogFields(error) });
         }
     }
-    return set as ToolSet;
+    return tools;
 }

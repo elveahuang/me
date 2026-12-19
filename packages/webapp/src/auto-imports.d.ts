@@ -12,16 +12,19 @@ declare global {
   const EffectScope: typeof import('vue').EffectScope
   const MAX_CHAT_ATTACHMENTS: typeof import('./composables/useChatAttachments').MAX_CHAT_ATTACHMENTS
   const authClient: typeof import('./utils/auth-client').authClient
+  const buildSendContent: typeof import('./composables/useTanStackChat').buildSendContent
   const computed: typeof import('vue').computed
   const createApp: typeof import('vue').createApp
+  const createChatClient: typeof import('./composables/useTanStackChat').createChatClient
+  const createChatState: typeof import('./composables/useTanStackChat').createChatState
   const customRef: typeof import('vue').customRef
   const defineAsyncComponent: typeof import('vue').defineAsyncComponent
   const defineComponent: typeof import('vue').defineComponent
-  const defineLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').defineLocale
-  const defineShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').defineShortcuts
+  const defineLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').defineLocale
+  const defineShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').defineShortcuts
   const effectScope: typeof import('vue').effectScope
-  const extendLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').extendLocale
-  const extractShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').extractShortcuts
+  const extendLocale: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale').extendLocale
+  const extractShortcuts: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts').extractShortcuts
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
@@ -33,6 +36,7 @@ declare global {
   const isRef: typeof import('vue').isRef
   const isShallow: typeof import('vue').isShallow
   const markRaw: typeof import('vue').markRaw
+  const messageText: typeof import('./composables/useTanStackChat').messageText
   const nextTick: typeof import('vue').nextTick
   const onActivated: typeof import('vue').onActivated
   const onBeforeMount: typeof import('vue').onBeforeMount
@@ -56,42 +60,44 @@ declare global {
   const shallowReactive: typeof import('vue').shallowReactive
   const shallowReadonly: typeof import('vue').shallowReadonly
   const shallowRef: typeof import('vue').shallowRef
+  const toClientMessages: typeof import('./composables/useTanStackChat').toClientMessages
+  const toExportMessages: typeof import('./composables/useTanStackChat').toExportMessages
   const toRaw: typeof import('vue').toRaw
   const toRef: typeof import('vue').toRef
   const toRefs: typeof import('vue').toRefs
   const toValue: typeof import('vue').toValue
   const triggerRef: typeof import('vue').triggerRef
   const unref: typeof import('vue').unref
-  const useAppConfig: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js').useAppConfig
+  const useAppConfig: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js').useAppConfig
   const useAppLocale: typeof import('./composables/useAppLocale').useAppLocale
   const useAppState: typeof import('./lib/app-state').useAppState
   const useAttrs: typeof import('vue').useAttrs
   const useChatAttachments: typeof import('./composables/useChatAttachments').useChatAttachments
   const useCloseDrawerOnWide: typeof import('./composables/useCloseDrawerOnWide').useCloseDrawerOnWide
   const useConfirm: typeof import('./composables/useConfirm').useConfirm
-  const useContentSearch: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch').useContentSearch
+  const useContentSearch: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch').useContentSearch
   const useCssModule: typeof import('vue').useCssModule
   const useCssVars: typeof import('vue').useCssVars
-  const useFileUpload: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload').useFileUpload
+  const useFileUpload: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload').useFileUpload
   const useFlashSuccess: typeof import('./composables/useFlashSuccess').useFlashSuccess
-  const useFormField: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useFormField').useFormField
+  const useFormField: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useFormField').useFormField
   const useId: typeof import('vue').useId
-  const useKbd: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useKbd').useKbd
+  const useKbd: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useKbd').useKbd
   const useModel: typeof import('vue').useModel
-  const useOverlay: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay').useOverlay
+  const useOverlay: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay').useOverlay
   const usePageData: typeof import('./lib/page-data').usePageData
   const useProfileData: typeof import('./lib/profile-data').useProfileData
-  const useResizable: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useResizable').useResizable
-  const useScrollShadow: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow').useScrollShadow
-  const useScrollspy: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy').useScrollspy
+  const useResizable: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useResizable').useResizable
+  const useScrollShadow: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow').useScrollShadow
+  const useScrollspy: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy').useScrollspy
   const useSession: typeof import('./lib/app-state').useSession
   const useSiteSettings: typeof import('./lib/app-state').useSiteSettings
   const useSlots: typeof import('vue').useSlots
   const useState: typeof import('./lib/app-state').useState
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useTheme: typeof import('./lib/theme').useTheme
-  const useToast: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useToast').useToast
-  const useTour: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useTour').useTour
+  const useToast: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useToast').useToast
+  const useTour: typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useTour').useTour
   const useTransientError: typeof import('./composables/useTransientError').useTransientError
   const watch: typeof import('vue').watch
   const watchEffect: typeof import('vue').watchEffect
@@ -106,6 +112,9 @@ declare global {
   // @ts-ignore
   export type { ConfirmDialogOptions, PromptDialogOptions } from './composables/useConfirm'
   import('./composables/useConfirm')
+  // @ts-ignore
+  export type { ChatConnectionInput, ChatState } from './composables/useTanStackChat'
+  import('./composables/useTanStackChat')
 }
 
 // for vue template auto import
@@ -117,16 +126,19 @@ declare module 'vue' {
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
     readonly MAX_CHAT_ATTACHMENTS: UnwrapRef<typeof import('./composables/useChatAttachments')['MAX_CHAT_ATTACHMENTS']>
     readonly authClient: UnwrapRef<typeof import('./utils/auth-client')['authClient']>
+    readonly buildSendContent: UnwrapRef<typeof import('./composables/useTanStackChat')['buildSendContent']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly createApp: UnwrapRef<typeof import('vue')['createApp']>
+    readonly createChatClient: UnwrapRef<typeof import('./composables/useTanStackChat')['createChatClient']>
+    readonly createChatState: UnwrapRef<typeof import('./composables/useTanStackChat')['createChatState']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
-    readonly defineLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['defineLocale']>
-    readonly defineShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['defineShortcuts']>
+    readonly defineLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['defineLocale']>
+    readonly defineShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['defineShortcuts']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
-    readonly extendLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['extendLocale']>
-    readonly extractShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['extractShortcuts']>
+    readonly extendLocale: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineLocale')['extendLocale']>
+    readonly extractShortcuts: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/defineShortcuts')['extractShortcuts']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
     readonly getCurrentScope: UnwrapRef<typeof import('vue')['getCurrentScope']>
     readonly getCurrentWatcher: UnwrapRef<typeof import('vue')['getCurrentWatcher']>
@@ -161,41 +173,43 @@ declare module 'vue' {
     readonly shallowReactive: UnwrapRef<typeof import('vue')['shallowReactive']>
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
     readonly shallowRef: UnwrapRef<typeof import('vue')['shallowRef']>
+    readonly toClientMessages: UnwrapRef<typeof import('./composables/useTanStackChat')['toClientMessages']>
+    readonly toExportMessages: UnwrapRef<typeof import('./composables/useTanStackChat')['toExportMessages']>
     readonly toRaw: UnwrapRef<typeof import('vue')['toRaw']>
     readonly toRef: UnwrapRef<typeof import('vue')['toRef']>
     readonly toRefs: UnwrapRef<typeof import('vue')['toRefs']>
     readonly toValue: UnwrapRef<typeof import('vue')['toValue']>
     readonly triggerRef: UnwrapRef<typeof import('vue')['triggerRef']>
     readonly unref: UnwrapRef<typeof import('vue')['unref']>
-    readonly useAppConfig: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js')['useAppConfig']>
+    readonly useAppConfig: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/vue/composables/useAppConfig.js')['useAppConfig']>
     readonly useAppLocale: UnwrapRef<typeof import('./composables/useAppLocale')['useAppLocale']>
     readonly useAppState: UnwrapRef<typeof import('./lib/app-state')['useAppState']>
     readonly useAttrs: UnwrapRef<typeof import('vue')['useAttrs']>
     readonly useChatAttachments: UnwrapRef<typeof import('./composables/useChatAttachments')['useChatAttachments']>
     readonly useCloseDrawerOnWide: UnwrapRef<typeof import('./composables/useCloseDrawerOnWide')['useCloseDrawerOnWide']>
     readonly useConfirm: UnwrapRef<typeof import('./composables/useConfirm')['useConfirm']>
-    readonly useContentSearch: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch')['useContentSearch']>
+    readonly useContentSearch: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useContentSearch')['useContentSearch']>
     readonly useCssModule: UnwrapRef<typeof import('vue')['useCssModule']>
     readonly useCssVars: UnwrapRef<typeof import('vue')['useCssVars']>
-    readonly useFileUpload: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload')['useFileUpload']>
+    readonly useFileUpload: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useFileUpload')['useFileUpload']>
     readonly useFlashSuccess: UnwrapRef<typeof import('./composables/useFlashSuccess')['useFlashSuccess']>
-    readonly useFormField: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useFormField')['useFormField']>
+    readonly useFormField: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useFormField')['useFormField']>
     readonly useId: UnwrapRef<typeof import('vue')['useId']>
-    readonly useKbd: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useKbd')['useKbd']>
+    readonly useKbd: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useKbd')['useKbd']>
     readonly useModel: UnwrapRef<typeof import('vue')['useModel']>
-    readonly useOverlay: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay')['useOverlay']>
+    readonly useOverlay: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useOverlay')['useOverlay']>
     readonly useProfileData: UnwrapRef<typeof import('./lib/profile-data')['useProfileData']>
-    readonly useResizable: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useResizable')['useResizable']>
-    readonly useScrollShadow: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow')['useScrollShadow']>
-    readonly useScrollspy: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy')['useScrollspy']>
+    readonly useResizable: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useResizable')['useResizable']>
+    readonly useScrollShadow: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useScrollShadow')['useScrollShadow']>
+    readonly useScrollspy: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useScrollspy')['useScrollspy']>
     readonly useSession: UnwrapRef<typeof import('./lib/app-state')['useSession']>
     readonly useSiteSettings: UnwrapRef<typeof import('./lib/app-state')['useSiteSettings']>
     readonly useSlots: UnwrapRef<typeof import('vue')['useSlots']>
     readonly useState: UnwrapRef<typeof import('./lib/app-state')['useState']>
     readonly useTemplateRef: UnwrapRef<typeof import('vue')['useTemplateRef']>
     readonly useTheme: UnwrapRef<typeof import('./lib/theme')['useTheme']>
-    readonly useToast: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useToast')['useToast']>
-    readonly useTour: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_435d7bed8b13fade4f81a596640bd9ef/node_modules/@nuxt/ui/dist/runtime/composables/useTour')['useTour']>
+    readonly useToast: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useToast')['useToast']>
+    readonly useTour: UnwrapRef<typeof import('../../../node_modules/.pnpm/@nuxt+ui@4.13.3_0e7ad81ebb54f71940feef5eab178c88/node_modules/@nuxt/ui/dist/runtime/composables/useTour')['useTour']>
     readonly useTransientError: UnwrapRef<typeof import('./composables/useTransientError')['useTransientError']>
     readonly watch: UnwrapRef<typeof import('vue')['watch']>
     readonly watchEffect: UnwrapRef<typeof import('vue')['watchEffect']>

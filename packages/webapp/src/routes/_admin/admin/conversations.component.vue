@@ -17,7 +17,7 @@ interface ConversationRow {
 interface MessageRow {
     id: string;
     role: string;
-    parts: { type: string; text?: string }[];
+    parts: { type: string; content?: string; source?: { value?: string }; metadata?: { filename?: string }; name?: string; output?: unknown }[];
 }
 type ConversationDetail = { conversation: ConversationRow; messages: MessageRow[] };
 
@@ -99,8 +99,11 @@ async function remove(id: string) {
 
 function textOf(parts: MessageRow['parts']) {
     return (parts ?? [])
-        .filter((p) => p.type === 'text')
-        .map((p) => p.text)
+        .map((p) => {
+            if (p.type === 'text') return typeof p.content === 'string' ? p.content : '';
+            if (p.type === 'image' || p.type === 'document') return `[${p.metadata?.filename || '附件'}]`;
+            return '';
+        })
         .join('');
 }
 </script>

@@ -373,7 +373,7 @@ export default {
         kbSearchEmpty: 'No results',
         toolTitle: 'Tools',
         toolSubtitle:
-            'Tools are executable AI SDK functions used in the ReAct loop. Built-in tools work out of the box; HTTP tools have configurable URL, method and parameters.',
+            'Tools are executable TanStack AI tools used in the ReAct loop. Built-in tools work out of the box; HTTP tools have configurable URL, method and parameters.',
         toolNew: 'New Tool',
         toolNamePlaceholder: 'Name, e.g. Current time',
         toolTypeBuiltin: 'Built-in: current time',

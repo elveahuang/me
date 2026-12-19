@@ -150,7 +150,7 @@ export const agentSkills = pgTable(
     (table) => [primaryKey({ columns: [table.agentId, table.skillId] })],
 );
 
-// Tool：AI SDK tool calling 工具。
+// Tool：TanStack AI tool calling 工具。
 // builtin_time = 内置查询当前时间；http = 后台配置的自定义 HTTP 端点。
 export const tools = pgTable('tools', {
     id: text('id').primaryKey(),

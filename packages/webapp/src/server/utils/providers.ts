@@ -1,4 +1,4 @@
-import { createOpenAI } from '@ai-sdk/openai';
+import { openaiCompatibleText } from '@tanstack/ai-openai/compatible';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Provider } from '../db/schema';
 import { providers } from '../db/schema';
@@ -121,8 +121,15 @@ export async function resolveModel(providerId?: string | null, modelId?: string 
         throw createError({ statusCode: 400, statusMessage: `供应商「${provider.name}」未配置 API Key` });
     }
 
-    const openai = createOpenAI({ baseURL: provider.baseUrl, apiKey: provider.apiKey });
-    // 第三方 OpenAI 兼容端点普遍只实现 chat/completions，明确走 .chat 而非默认的 responses API
+    // 第三方 OpenAI 兼容端点普遍只实现 chat/completions，显式走 chat-completions 适配器。
+    // replayReasoningAs 让 DeepSeek 等推理模型在工具调用后的续写中带回 reasoning_content。
     const resolvedModelId = modelId || 'deepseek-chat';
-    return { provider, modelId: resolvedModelId, model: openai.chat(resolvedModelId) };
+    const adapter = openaiCompatibleText(resolvedModelId, {
+        name: provider.name,
+        baseURL: provider.baseUrl,
+        apiKey: provider.apiKey,
+        api: 'chat-completions',
+        replayReasoningAs: 'reasoning_content',
+    });
+    return { provider, modelId: resolvedModelId, adapter };
 }

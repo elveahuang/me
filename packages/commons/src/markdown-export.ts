@@ -1,9 +1,12 @@
 export interface ExportMessagePart {
     type: string;
-    text?: string;
-    reasoning?: string;
+    content?: unknown;
+    source?: { type?: string; value?: string; mimeType?: string };
+    metadata?: { filename?: string };
     output?: unknown;
-    toolName?: string;
+    name?: string;
+    toolCallId?: string;
+    input?: unknown;
     [key: string]: unknown;
 }
 
@@ -117,10 +120,9 @@ export function formatConversationMarkdown(options: ExportConversationOptions): 
 
         if (Array.isArray(msg.parts) && msg.parts.length > 0) {
             for (const part of msg.parts) {
-                // part 来自聊天客户端状态（未经服务端 schema 约束），text/reasoning 未必是字符串
-                const partText = typeof part.text === 'string' ? part.text : '';
-                if (part.type === 'reasoning') {
-                    const reasoningText = (typeof part.reasoning === 'string' ? part.reasoning : partText).trim();
+                // part 来自聊天客户端状态（未经服务端 schema 约束），按 TanStack AI UIMessage parts 读取
+                if (part.type === 'thinking') {
+                    const reasoningText = (typeof part.content === 'string' ? part.content : '').trim();
                     if (reasoningText) {
                         lines.push(`> 💭 **${labels.reasoning}**:`);
                         for (const rLine of reasoningText.split('\n')) {
@@ -129,22 +131,24 @@ export function formatConversationMarkdown(options: ExportConversationOptions): 
                         lines.push('');
                     }
                 } else if (part.type === 'text') {
+                    const partText = typeof part.content === 'string' ? part.content : '';
                     if (partText.trim()) {
                         lines.push(partText.trim());
                         lines.push('');
                     }
-                } else if (part.type === 'file' || part.type === 'image') {
+                } else if (part.type === 'image' || part.type === 'document' || part.type === 'audio' || part.type === 'video') {
                     // 附件在导出里保留可点击链接，否则导出的记录会丢失用户发过的文件；
                     // 链接目标不可信时只留文件名，宁缺链也不把可执行/超长地址写进文档
-                    const filePart = part as { url?: unknown; filename?: unknown };
-                    const rawUrl = typeof filePart.url === 'string' ? filePart.url.trim() : '';
+                    const rawUrl = typeof part.source?.value === 'string' ? part.source.value.trim() : '';
                     if (!rawUrl) continue;
-                    const name = inlineCode(toInlineText(filePart.filename) || labels.attachment);
+                    const filename = typeof part.metadata?.filename === 'string' ? part.metadata.filename : '';
+                    const name = inlineCode(toInlineText(filename) || labels.attachment);
                     const href = safeLinkHref(rawUrl);
                     lines.push(href ? `📎 **${name}**: [${labels.open}](${href})` : `📎 **${name}**`);
                     lines.push('');
-                } else if (typeof part.type === 'string' && part.type.startsWith('tool-')) {
-                    const toolName = toInlineText(part.toolName) || toInlineText(part.type.slice('tool-'.length));
+                } else if (part.type === 'tool-call') {
+                    // tool-result 与 tool-call 成对出现，导出只输出一次工具调用块，避免重复
+                    const toolName = toInlineText(part.name) || labels.toolCall;
                     lines.push(`> 🛠️ **${labels.toolCall}** (${inlineCode(toolName)}):`);
                     if (part.output) {
                         const jsonStr = typeof part.output === 'string' ? part.output : JSON.stringify(part.output, null, 2);

@@ -1,5 +1,5 @@
-import { createMCPClient, type MCPClient } from '@ai-sdk/mcp';
-import type { ToolSet } from 'ai';
+import type { AnyServerTool, ServerTool } from '@tanstack/ai';
+import { createMCPClient, type MCPClient, type McpServerTool } from '@tanstack/ai-mcp';
 import { and, eq, inArray } from 'drizzle-orm';
 import { mcpServers } from '../db/schema';
 import { db } from './db';
@@ -8,15 +8,15 @@ import { errorLogFields, logger } from './logger';
 
 /**
  * MCP 工具接入：把后台配置的 MCP Server（http/sse）连接起来，
- * 将其工具命名空间化（mcp_<server>_<tool>）后并入智能体的工具集。
- * 调用方必须在对话结束后调用 close() 释放连接。
+ * 将其工具命名空间化（mcp_<server>_<tool>）后并入智能体的工具数组。
+ * 调用方必须在对话结束后调用 closeMcpConnections 释放连接。
  */
 
 export interface McpConnection {
     serverId: string;
     serverName: string;
     client: MCPClient;
-    tools: ToolSet;
+    tools: AnyServerTool[];
 }
 
 /** 建连总预算（握手 + 工具发现），与 HTTP 工具的 15 秒超时同档 */
@@ -29,9 +29,9 @@ const MCP_CONNECT_BUDGET_MS = 15_000;
 export const MCP_TOOL_LIST_BUDGET_MS = 15_000;
 
 /**
- * @ai-sdk/mcp 只有显式传 initializationOptions 才会给握手设超时，`tools()` 更是完全没有预算：
+ * @tanstack/ai-mcp 的连接握手只在显式传 signal 时有预算，`tools()` 的 tools/list 同样需要自带预算：
  * 一台接受 TCP 却迟迟不回包的 MCP 服务器会把请求挂在「已扣额度 → 加载能力绑定」这一步，
- * 最长要等到 undici 的默认上限（实测约 300 秒：不回响应头在 +304.7s 抛 HeadersTimeoutError）才会自己解开。
+ * 最长要等到 undici 的默认上限（约 300 秒）才会自己解开。
  * signal 打断 SDK 认识的请求，竞速兜住在途的 tools/list。
  */
 async function withinBudget<T>(work: Promise<T>, deadline: AbortSignal, serverName: string): Promise<T> {
@@ -60,31 +60,29 @@ export async function connectMcpServer(server: {
 }): Promise<McpConnection> {
     const deadline = AbortSignal.timeout(MCP_CONNECT_BUDGET_MS);
     const client = await createMCPClient({
-        transport: {
-            type: server.transport === 'sse' ? 'sse' : 'http',
-            url: server.url,
-            headers: server.headers,
-        } as never,
-        // 兼容标准 initialize 握手的服务端
-        protocolVersionDiscovery: false,
-        initializationOptions: { signal: deadline },
-        onUncaughtError: (error) => logger.error('mcp.uncaught_error', { server: server.name, ...errorLogFields(error) }),
+        transport:
+            server.transport === 'sse' ? { type: 'sse', url: server.url, headers: server.headers } : { type: 'http', url: server.url, headers: server.headers },
+        // 客户端前缀让工具名为 mcp_<server>_<tool>，元数据保留服务端原始名
+        prefix: prefixOf(server.name),
+        signal: deadline,
+        requestOptions: { timeout: MCP_TOOL_LIST_BUDGET_MS },
+        onClose: () => logger.warn('mcp.connection_closed', { server: server.name }),
+        onToolListChanged: () => logger.info('mcp.tool_list_changed', { server: server.name }),
     });
     try {
-        const toolSet = await withinBudget(client.tools(), deadline, server.name);
-        // 命名空间化，避免多服务器工具重名
-        const namespaced: ToolSet = {};
-        const prefix = `mcp_${server.name.replace(/[^\w]/g, '_')}_`;
-        for (const [name, t] of Object.entries(toolSet)) {
-            namespaced[prefix + name] = t as never;
-        }
-        return { serverId: server.id, serverName: server.name, client, tools: namespaced };
+        const tools = await withinBudget(client.tools({ signal: deadline }), deadline, server.name);
+        return { serverId: server.id, serverName: server.name, client, tools };
     } catch (error) {
         // 客户端已经握手成功，tools/资源发现才失败；不关掉就把这条连接永久漏在进程里，
         // 而上层（connectEnabledMcpServers）只会收到 rejected Promise，拿不到 client 句柄。
         await client.close().catch((closeError) => logger.error('mcp.close_partial_connection_failed', { server: server.name, ...errorLogFields(closeError) }));
         throw error;
     }
+}
+
+/** 服务器名转工具名前缀（与旧版 mcp_<name>_ 命名保持一致） */
+export function prefixOf(serverName: string): string {
+    return `mcp_${serverName.replace(/[^\w]/g, '_')}`;
 }
 
 export async function connectEnabledMcpServers(serverIds: string[]) {
@@ -107,12 +105,8 @@ export async function connectEnabledMcpServers(serverIds: string[]) {
     return connections;
 }
 
-export function mergeMcpTools(base: ToolSet, connections: McpConnection[]): ToolSet {
-    const merged: ToolSet = { ...base };
-    for (const c of connections) {
-        Object.assign(merged, c.tools);
-    }
-    return merged;
+export function mergeMcpTools(base: AnyServerTool[], connections: McpConnection[]): AnyServerTool[] {
+    return [...base, ...connections.flatMap((c) => c.tools)];
 }
 
 export async function closeMcpConnections(connections: McpConnection[]) {
@@ -123,6 +117,28 @@ export async function closeMcpConnections(connections: McpConnection[]) {
             logger.error('mcp.close_connection_failed', { server: c.serverName, ...errorLogFields(error) });
         }
     }
+}
+
+/** 管理端「查看工具」的响应工具项（保持既有前端结构） */
+export function describeMcpTools(serverName: string, tools: McpServerTool[] | Array<ServerTool | Record<string, unknown>>) {
+    const prefix = prefixOf(serverName);
+    return tools.map((raw) => {
+        const t = raw as unknown as {
+            name?: unknown;
+            description?: unknown;
+            inputSchema?: unknown;
+            metadata?: { mcp?: { serverToolName?: unknown; title?: unknown } };
+        };
+        const originalName = typeof t.metadata?.mcp?.serverToolName === 'string' ? t.metadata.mcp.serverToolName : typeof t.name === 'string' ? t.name : '';
+        const displayName = typeof t.name === 'string' && t.name ? t.name : `${prefix}_${originalName}`;
+        const title = typeof t.metadata?.mcp?.title === 'string' ? t.metadata.mcp.title : '';
+        return {
+            name: displayName,
+            originalName,
+            description: typeof t.description === 'string' && t.description ? t.description : title,
+            inputSchema: t.inputSchema ?? null,
+        };
+    });
 }
 
 /** 敏感 header 的掩码值（MCP 配置里常放 API Key，列表接口不应明文回显） */

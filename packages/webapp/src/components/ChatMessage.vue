@@ -28,13 +28,15 @@ const asText = (v: unknown) => (typeof v === 'string' ? v : '');
 
 interface RawMessagePart {
     type?: unknown;
-    text?: unknown;
-    reasoning?: unknown;
-    url?: unknown;
-    mediaType?: unknown;
-    filename?: unknown;
-    toolName?: unknown;
+    /** TanStack AI TextPart / ThinkingPart */
+    content?: unknown;
+    /** TanStack AI ImagePart / DocumentPart */
+    source?: { type?: unknown; value?: unknown; mimeType?: unknown };
+    /** TanStack AI ToolCallPart */
+    name?: unknown;
+    id?: unknown;
     state?: unknown;
+    metadata?: { filename?: unknown; attachmentId?: unknown };
 }
 
 const segments = computed<Segment[]>(() => {
@@ -44,27 +46,32 @@ const segments = computed<Segment[]>(() => {
         const part = rawPart as RawMessagePart;
         const type = typeof part.type === 'string' ? part.type : '';
         if (type === 'text') {
-            const text = asText(part.text);
+            const text = asText(part.content);
             if (text.trim()) out.push({ kind: 'text', value: text });
-        } else if (type === 'reasoning') {
-            const text = asText(part.reasoning) || asText(part.text);
+        } else if (type === 'thinking') {
+            const text = asText(part.content);
             if (text.trim()) out.push({ kind: 'reasoning', value: text });
-        } else if (type === 'file' || type === 'image') {
+        } else if (type === 'image' || type === 'document' || type === 'audio' || type === 'video') {
             // 用户发送的附件：历史里存的是稳定地址（公开桶公网地址或站内下载路径）。
-            // 此前不处理 file/image，附件消息会渲染成空白。
-            const url = typeof part.url === 'string' ? part.url : '';
+            const url = asText(part.source?.value);
             if (!url) continue;
-            const mediaType = typeof part.mediaType === 'string' ? part.mediaType : 'application/octet-stream';
+            const mediaType =
+                typeof part.source?.mimeType === 'string' && part.source.mimeType
+                    ? part.source.mimeType
+                    : type === 'image'
+                      ? 'image/*'
+                      : 'application/octet-stream';
+            const filename = typeof part.metadata?.filename === 'string' ? part.metadata.filename : '';
             out.push({
                 kind: 'file',
-                value: typeof part.filename === 'string' && part.filename ? part.filename : t('chat.attachedFile'),
+                value: filename || t('chat.attachedFile'),
                 url,
                 mediaType,
-                isImage: mediaType.startsWith('image/'),
+                isImage: mediaType.startsWith('image/') || type === 'image',
             });
-        } else if (type.startsWith('tool-')) {
-            const name = typeof part.toolName === 'string' && part.toolName ? part.toolName : type.slice(5);
-            const failed = part.state === 'output-error' || part.state === 'error';
+        } else if (type === 'tool-call') {
+            const name = asText(part.name) || t('chat.toolCall');
+            const failed = part.state === 'error' || part.state === 'output-error';
             out.push({ kind: 'tool', value: failed ? t('chat.toolFailed', { name }) : name });
         }
     }

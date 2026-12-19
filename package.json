@@ -38,5 +38,5 @@
         "stylelint": "^18.2.0",
         "typescript": "6.0.3"
     },
-    "packageManager": "pnpm@12.29.0"
+    "packageManager": "pnpm@12.30.1"
 }

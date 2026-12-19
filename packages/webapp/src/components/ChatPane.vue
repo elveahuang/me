@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Chat } from '@ai-sdk/vue';
-import { extractApiError, formatBytes, formatDateTime, isQuotaError } from '@commons/contract';
+import { extractApiError, formatBytes, formatDateTime, isQuotaError, type ChatMessage } from '@commons/contract';
 import type { AgentDetail, AgentSummary } from '@commons/contract';
-import { DefaultChatTransport, type UIMessage } from 'ai';
+import type { UIMessage } from '@tanstack/ai-vue';
 import { useI18n } from 'vue-i18n';
-import { downloadMarkdownFile, formatConversationMarkdown, type ExportMessage } from '@commons/markdown-export';
+import { downloadMarkdownFile, formatConversationMarkdown } from '@commons/markdown-export';
 import { useChatAttachments } from '~/composables/useChatAttachments';
+import { buildSendContent, createChatClient, createChatState, toClientMessages, toExportMessages, type ChatState } from '~/composables/useTanStackChat';
 import { Link } from '@tanstack/vue-router';
 
 /**
@@ -67,7 +67,7 @@ const {
 } = useChatAttachments();
 
 const agent = ref<AgentDetail | null>(props.initialAgent);
-const chat = shallowRef<Chat<UIMessage> | null>(null);
+const chat = shallowRef<ChatState | null>(null);
 /** 已加载的会话 id：用于避免父级同步回同一个 id 时重复拉历史 */
 const loadedConversationId = ref<string | null>(null);
 const conversationTitle = ref('');
@@ -87,7 +87,7 @@ const scrollRef = ref<HTMLElement | null>(null);
  * 与 submitError 必须在 resetLocal 之前声明：下面的 immediate watcher 会调用 resetLocal。
  */
 const submitting = ref(false);
-/** 发送前的本地错误（如建会话失败）。独立于 chat.error，避免被 AI SDK 的流状态覆盖。 */
+/** 发送前的本地错误（如建会话失败）。独立于 chat.error，避免被 ChatClient 的流状态覆盖。 */
 const submitError = ref('');
 
 const currentSummary = computed(() => props.agentList.find((item) => item.id === props.agentId) ?? null);
@@ -130,38 +130,41 @@ const failedConversationId = ref<string | null>(null);
 /** 已载入会话所属的智能体：换人后同一个会话 id 也要重新按新归属处理 */
 const loadedAgentId = ref<string | null>(null);
 
-function buildChat(conversationId: string, agentId: string, history: UIMessage[] = []) {
-    return new Chat<UIMessage>({
-        id: conversationId,
-        messages: history,
-        transport: new DefaultChatTransport({
-            api: '/api/chat',
-            body: { agentId, conversationId },
-        }),
+function buildChat(conversationId: string, agentId: string, history: UIMessage[] = []): ChatState {
+    const client = createChatClient({
+        url: '/api/chat',
+        agentId,
+        conversationId,
+        initialMessages: history,
     });
+    return createChatState(client);
 }
 
 /**
- * 丢弃 Chat 实例前必须中断在途流。
+ * 丢弃 Chat 实例前必须中断在途流并释放订阅。
  *
- * 实例是 shallowRef，换会话/新建对话/卸载只是把引用换掉，AI SDK 的 SSE 是 fetch reader，
+ * 实例是 shallowRef，换会话/新建对话/卸载只是把引用换掉，TanStack ChatClient 的 SSE 是 fetch reader，
  * 没有 GC 会替它收尾：老会话的生成会一直跑到自然结束，并与新会话的流并发。
  */
-function stopActiveStream() {
-    const current = chat.value;
-    if (current && (current.status === 'streaming' || current.status === 'submitted')) current.stop();
+function disposeChat(instance: ChatState | null) {
+    if (!instance) return;
+    try {
+        instance.stop();
+    } catch {
+        // 已结束的流 stop 是幂等空操作
+    }
+    instance.dispose();
 }
 
 /**
- * 错误横幅上的「重试」走 SDK 的 regenerate，完全绕开 handleSubmit 里那套并发护栏，
+ * 错误横幅上的「重试」走 SDK 的 reload，完全绕开 handleSubmit 里那套并发护栏，
  * 所以自己必须把同样的门补上：活动流期间点它会并发发出第二个 /api/chat——
  * 两条流交错写同一个 Chat 实例，额度多扣一次，而 stop() 只切得断最后那一条。
- * 判据与 handleSubmit 一致用 status !== 'ready'（实测 submitted/streaming 全程成立）。
  */
 function handleRegenerate() {
     const current = chat.value;
-    if (submitting.value || !current || current.status !== 'ready') return;
-    void current.regenerate();
+    if (submitting.value || !current || current.status === 'streaming' || current.status === 'submitted') return;
+    void current.reload();
 }
 
 async function loadConversation(id: string) {
@@ -170,16 +173,17 @@ async function loadConversation(id: string) {
     if (import.meta.env.SSR) return;
     const agentId = props.agentId;
     if (!agentId) return;
-    stopActiveStream();
+    disposeChat(chat.value);
+    chat.value = null;
     const token = ++loadToken;
     loadError.value = '';
     submitError.value = '';
     try {
-        const res = await $fetch<{ conversation?: { title?: string }; messages: UIMessage[] }>(`/api/conversations/${encodeURIComponent(id)}`);
+        const res = await $fetch<{ conversation?: { title?: string }; messages: ChatMessage[] }>(`/api/conversations/${encodeURIComponent(id)}`);
         // 迟到的响应可能覆盖用户随后点击的会话，只有最新一次切换可以写入状态
         if (token !== loadToken) return;
         failedConversationId.value = null;
-        chat.value = buildChat(id, agentId, res.messages as UIMessage[]);
+        chat.value = buildChat(id, agentId, toClientMessages(res.messages ?? []));
         loadedConversationId.value = id;
         loadedAgentId.value = agentId;
         conversationTitle.value = res.conversation?.title || '';
@@ -193,7 +197,7 @@ async function loadConversation(id: string) {
 
 /** 复位成全新对话：不预建会话，等首次发送时再落库（避免误点产生空会话） */
 function resetLocal() {
-    stopActiveStream();
+    disposeChat(chat.value);
     loadToken += 1;
     failedConversationId.value = null;
     chat.value = null;
@@ -253,13 +257,11 @@ async function handleSubmit(overrideText?: string) {
     /**
      * 生成期间不再发第二条。输入框在 <form @submit.prevent> 里，回车始终会提交表单，
      * 而 sending 之类的预检标记只覆盖「建会话/解析附件」那几毫秒——流一旦跑起来就复位了。
-     * ai@7 的 Chat 对并发 sendMessage 没有任何去重（实测第二次照样发真实请求）：
-     * 于是同一段会话会并行跑出两个 /api/chat，各扣一次额度、各存一条 assistant 消息，
-     * 两条流还往同一个 Chat 实例交错写；此时界面上只有「停止」，而 stop() 只中止最后一条
-     * 活动响应，前一条继续跑。判据用 status !== 'ready'（实测 submitted/streaming 全程成立）。
+     * ChatClient 在活动流期间应拒绝新发送：同一段会话并行跑出两个 /api/chat，各扣一次额度、
+     * 各存一条 assistant 消息，两条流还交错写同一个实例；此时界面上只有「停止」。
      * 这里直接忽略而不是清空输入：用户的文字要留着，等本轮结束再发。
      */
-    if (chat.value && chat.value.status !== 'ready') return;
+    if (chat.value && (chat.value.status === 'streaming' || chat.value.status === 'submitted')) return;
 
     const agentId = props.agentId;
     if (!agentId) {
@@ -292,8 +294,7 @@ async function handleSubmit(overrideText?: string) {
         /**
          * 建会话与解析附件这两次 await 期间，用户可能点侧栏换到别的会话、或点「新对话」。
          * 那时 chat.value 已被换成（或清成）另一个实例，而 current 是被丢弃的那个 ——
-         * AI SDK 不会替被丢弃的实例收尾，在它上面 sendMessage 照样发出真实请求，
-         * 于是变成一次「看不见的发送」：额度已扣、消息落进用户已经离开的那段会话，
+         * 在它上面 send 照样发出真实请求，于是变成一次「看不见的发送」：额度已扣、消息落进用户已经离开的那段会话，
          * 界面却停在别处，而输入框马上要被清空。所以清空之前先确认面板没被换走；
          * 换走就放弃这一次，文字与附件都留在输入区，用户看得见、也不需要重敲。
          */
@@ -301,8 +302,10 @@ async function handleSubmit(overrideText?: string) {
         input.value = '';
         clearPending();
         submitError.value = '';
-        // AI SDK 的 sendMessage 支持 { text, files }：files 会作为 file part 进入消息
-        current.sendMessage(files.length ? { text, files } : { text });
+        // TanStack ChatClient 的多模态发送：{ content: [...content parts] }
+        void current.send(buildSendContent(text, files)).catch((error) => {
+            if (chat.value === current) submitError.value = extractApiError(error, t('common.error'));
+        });
         nextTick(scrollToBottom);
     } finally {
         submitting.value = false;
@@ -311,7 +314,7 @@ async function handleSubmit(overrideText?: string) {
 
 const isQuotaExceeded = computed(() => isQuotaError(chat.value?.error));
 
-/** 统一的错误文案（h3 / AI SDK 的错误对象结构差异较大，交给契约层归一化）；401/402/429 兜底文案按当前语言传入 */
+/** 统一的错误文案（ChatClient / 服务端错误对象结构差异较大，交给契约层归一化）；401/402/429 兜底文案按当前语言传入 */
 const errorText = computed(() =>
     extractApiError(chat.value?.error, t('common.error'), {
         unauthorized: t('common.errorUnauthorized'),
@@ -334,14 +337,20 @@ watch(
 watch(
     () => chat.value?.status,
     (status, previous) => {
-        // 流结束后服务端已按首条用户消息回填标题，通知父级刷新侧栏
+        // 兼容旧行为：状态回到 ready 流结束后通知侧栏刷新（createChatState 已同步触发）
         if (status === 'ready' && (previous === 'streaming' || previous === 'submitted')) emit('conversation-list-stale');
     },
 );
 
 // 路由切走即销毁面板：本地状态随之消失，但在途的 SSE 不会因为组件销毁而停，
 // 不中断的话用户「离开聊天页」后浏览器仍在接收上一轮的流。
-onBeforeUnmount(stopActiveStream);
+onBeforeUnmount(() => {
+    const current = chat.value;
+    if (current) {
+        disposeChat(current);
+        chat.value = null;
+    }
+});
 
 /* ---------------- 滚动 ---------------- */
 
@@ -391,18 +400,6 @@ function selectAgent(id: string) {
     agentPickerOpen.value = false;
     if (id === props.agentId) return;
     emit('update:agentId', id);
-}
-
-/** 把 AI SDK 的 UIMessage 映射成导出契约结构，避免把整组消息强转成 any */
-function toExportMessages(messages: UIMessage[]): ExportMessage[] {
-    return messages.map((message) => ({
-        id: message.id,
-        role: message.role,
-        parts: (message.parts ?? []).map((part) => {
-            const raw = part as unknown as Record<string, unknown>;
-            return { ...raw, type: typeof raw.type === 'string' ? raw.type : '' };
-        }),
-    }));
 }
 
 // 导出当前对话为 Markdown 文件

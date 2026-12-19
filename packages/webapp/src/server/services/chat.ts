@@ -1,12 +1,23 @@
-import { createDeepSeek } from '@ai-sdk/deepseek';
-import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, type UIMessage } from 'ai';
+import {
+    chat,
+    chatParamsFromRequestBody,
+    combineStrategies,
+    maxIterations,
+    StreamProcessor,
+    toServerSentEventsResponse,
+    untilFinishReason,
+    type AnyServerTool,
+    type StreamChunk,
+    type UIMessage,
+} from '@tanstack/ai';
+import { openaiCompatibleText } from '@tanstack/ai-openai/compatible';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
     agentKnowledgeBases,
     agentMcpServers,
+    agents,
     agentSkills,
     agentTools,
-    agents,
     attachments as attachmentsTable,
     conversations,
     messages as messagesTable,
@@ -34,7 +45,6 @@ const MAX_CONTEXT_MESSAGES = 24;
 const TOOL_TIMEOUT_MS = 30_000;
 const FIRST_CHUNK_TIMEOUT_MS = 60_000;
 const CHUNK_TIMEOUT_MS = 60_000;
-const USER_PART_TYPES = new Set(['text', 'file', 'image', 'data']);
 const INTERNAL_ATTACHMENT_PATH = /^\/api\/attachments\/[0-9a-f-]{36}\/raw$/i;
 const MAX_ATTACHMENT_REFS = 500;
 /** 单次请求只接受最近至多 20 条用户消息；历史一律以服务端库为准 */
@@ -49,6 +59,7 @@ const MAX_MODEL_DOC_BYTES = 2 * 1024 * 1024;
 const MAX_MODEL_DOC_CHARS = 12_000;
 const MAX_ATTACHMENT_TOTAL_BYTES = 8 * 1024 * 1024;
 const DOCUMENT_EXT_RE = /\.(txt|md|markdown|csv|tsv|json|html|htm|docx|pdf)$/i;
+const GENERIC_CHAT_ERROR = '生成回复时出错，请稍后重试';
 
 function isExtractableDocument(filename: string, mimeType: string): boolean {
     if (DOCUMENT_EXT_RE.test(filename)) return true;
@@ -64,46 +75,110 @@ function isExtractableDocument(filename: string, mimeType: string): boolean {
 const PROMPT_MAX_CHARS = 8_000;
 const MAX_OUTPUT_TOKENS = 2_048;
 
-function internalAttachmentId(url: string): string | null {
-    const match = url.match(/^\/api\/attachments\/([0-9a-f-]{36})\/raw$/i);
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function internalAttachmentId(value: string): string | null {
+    const match = value.match(/^\/api\/attachments\/([0-9a-f-]{36})\/raw$/i);
     return match ? match[1]! : null;
+}
+
+function cleanAttachmentMetadata(raw: unknown): Record<string, unknown> | undefined {
+    if (!isRecord(raw)) return undefined;
+    const out: Record<string, unknown> = {};
+    if (typeof raw.filename === 'string' && raw.filename.trim()) out.filename = raw.filename.trim().slice(0, 255);
+    if (typeof raw.attachmentId === 'string' && UUID_RE.test(raw.attachmentId)) out.attachmentId = raw.attachmentId;
+    return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * 把 AG-UI wire 用户消息（string 或 wire content parts）转为 TanStack UIMessage parts。
+ * 客户端通过 uiMessagesToWire 序列化：
+ * - 纯文本：content 为 string
+ * - 多模态：content 为 [{ type:'text', text } | { type:'image'|'document', source, metadata }]
+ */
+function wireUserPartsToUiParts(content: unknown): unknown[] {
+    if (typeof content === 'string') return content ? [{ type: 'text', content }] : [];
+    if (!Array.isArray(content)) return [];
+    const out: unknown[] = [];
+    for (const raw of content) {
+        if (!isRecord(raw)) continue;
+        if (raw.type === 'text' && typeof raw.text === 'string') {
+            if (raw.text) out.push({ type: 'text', content: raw.text });
+            continue;
+        }
+        if ((raw.type === 'image' || raw.type === 'document') && isRecord(raw.source)) {
+            const source = raw.source;
+            if (typeof source.value !== 'string' || !source.value) continue;
+            const sourceType = source.type === 'data' ? 'data' : source.type === 'url' ? 'url' : null;
+            if (!sourceType) continue;
+            out.push({
+                type: raw.type,
+                source: {
+                    type: sourceType,
+                    value: source.value,
+                    ...(typeof source.mimeType === 'string' && source.mimeType ? { mimeType: source.mimeType } : {}),
+                },
+                ...(cleanAttachmentMetadata(raw.metadata) ? { metadata: cleanAttachmentMetadata(raw.metadata) } : {}),
+            });
+        }
+    }
+    return out;
 }
 
 function sanitizeUserParts(parts: unknown): unknown[] {
     if (!Array.isArray(parts)) return [];
-    return parts.filter((part) => {
-        if (!part || typeof part !== 'object') return false;
-        const candidate = part as { type?: unknown; text?: unknown; url?: unknown; mediaType?: unknown };
-        if (typeof candidate.type !== 'string' || !USER_PART_TYPES.has(candidate.type)) return false;
-
-        if (candidate.type === 'text') {
-            return typeof candidate.text === 'string';
+    const out: unknown[] = [];
+    for (const raw of parts) {
+        if (!isRecord(raw)) continue;
+        if (raw.type === 'text') {
+            if (typeof raw.content !== 'string') continue;
+            out.push({ type: 'text', content: raw.content });
+            continue;
         }
-        if (candidate.type === 'file' || candidate.type === 'image') {
-            if (typeof candidate.url !== 'string' || !candidate.url) return false;
-            if (typeof candidate.mediaType !== 'string' || !candidate.mediaType) return false;
-            if (candidate.url.startsWith('/')) {
-                return INTERNAL_ATTACHMENT_PATH.test(candidate.url);
+        if (raw.type !== 'image' && raw.type !== 'document') continue;
+        if (!isRecord(raw.source)) continue;
+        const source = raw.source;
+        if (typeof source.value !== 'string' || !source.value) continue;
+        if (source.type === 'url') {
+            if (source.value.startsWith('/')) {
+                if (!INTERNAL_ATTACHMENT_PATH.test(source.value)) continue;
+            } else {
+                try {
+                    const parsed = new URL(source.value);
+                    if (!['http:', 'https:', 'data:'].includes(parsed.protocol)) continue;
+                } catch {
+                    continue;
+                }
             }
-            try {
-                const parsed = new URL(candidate.url);
-                return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'data:';
-            } catch {
-                return false;
-            }
+        } else if (source.type === 'data') {
+            if (typeof source.mimeType !== 'string' || !source.mimeType) continue;
+        } else {
+            continue;
         }
-        return true;
-    });
+        const metadata = cleanAttachmentMetadata(raw.metadata);
+        out.push({
+            type: raw.type,
+            source: {
+                type: source.type,
+                value: source.value,
+                ...(typeof source.mimeType === 'string' && source.mimeType ? { mimeType: source.mimeType } : {}),
+            },
+            ...(metadata ? { metadata } : {}),
+        });
+    }
+    return out;
 }
 
 function collectInternalAttachmentIds(parts: unknown[]): string[] {
     const ids: string[] = [];
-    for (const p of parts) {
-        const url = (p as { url?: unknown })?.url;
-        if (typeof url === 'string' && url.startsWith('/')) {
-            const id = internalAttachmentId(url);
-            if (id) ids.push(id);
-        }
+    for (const raw of parts) {
+        if (!isRecord(raw) || (raw.type !== 'image' && raw.type !== 'document')) continue;
+        const source = raw.source;
+        if (!isRecord(source) || typeof source.value !== 'string' || !source.value.startsWith('/')) continue;
+        const id = internalAttachmentId(source.value);
+        if (id) ids.push(id);
     }
     return ids;
 }
@@ -119,36 +194,33 @@ async function ownedAttachmentIds(ids: string[], userId: string): Promise<Set<st
 }
 
 function dropUnownedAttachmentRefs(parts: unknown[], owned: Set<string>): unknown[] {
-    return parts.filter((p) => {
-        const url = (p as { url?: unknown })?.url;
-        if (typeof url !== 'string' || !url.startsWith('/')) return true;
-        const id = internalAttachmentId(url);
+    return parts.filter((raw) => {
+        if (!isRecord(raw) || (raw.type !== 'image' && raw.type !== 'document')) return true;
+        const source = raw.source;
+        if (!isRecord(source) || typeof source.value !== 'string' || !source.value.startsWith('/')) return true;
+        const id = internalAttachmentId(source.value);
         return id ? owned.has(id) : false;
-    });
-}
-
-function normalizeIncomingMessages(value: unknown): UIMessage[] {
-    if (!Array.isArray(value)) return [];
-    return value.filter((m): m is UIMessage => {
-        if (!m || typeof m !== 'object') return false;
-        const candidate = m as { role?: unknown; parts?: unknown };
-        return typeof candidate.role === 'string' && Array.isArray(candidate.parts);
     });
 }
 
 function partsToText(parts: unknown): string {
     if (!Array.isArray(parts)) return '';
     return parts
-        .filter(
-            (p): p is { type: 'text'; text: string } => !!p && (p as { type?: unknown }).type === 'text' && typeof (p as { text?: unknown }).text === 'string',
-        )
-        .map((p) => p.text)
+        .filter((part): part is { type: 'text'; content: string } => isRecord(part) && part.type === 'text' && typeof part.content === 'string')
+        .map((part) => part.content)
         .join('');
 }
 
 function deepseekApiKey(): string {
     const raw = (process.env.NUXT_DEEPSEEK_API_KEY || process.env.DEEPSEEK_API_KEY || '').trim();
     return raw && !raw.includes('xxxx') ? raw : '';
+}
+
+function attachmentPlaceholder(part: { filename?: string; mimeType?: string }) {
+    return {
+        type: 'text' as const,
+        content: `[用户附带了文件：${part.filename || '未命名'}（${part.mimeType || '未知类型'}）]`,
+    };
 }
 
 /**
@@ -187,11 +259,6 @@ async function resolveWindowModelParts(windowMessages: { role: string; parts: un
     const resolvedCache = new Map<string, unknown>();
     const pendingIds = new Set<string>();
 
-    const placeholderOf = (p: { filename?: string; mediaType?: string }) => ({
-        type: 'text' as const,
-        text: `[用户附带了文件：${p.filename || '未命名'}（${p.mediaType || '未知类型'}）]`,
-    });
-
     const resolveAttachment = async (attachId: string): Promise<unknown> => {
         if (resolvedCache.has(attachId)) return resolvedCache.get(attachId)!;
         if (pendingIds.has(attachId)) return null;
@@ -207,10 +274,12 @@ async function resolveWindowModelParts(windowMessages: { role: string; parts: un
                 if (!read || !read.buffer.byteLength) return null;
                 remainingBudget -= read.buffer.byteLength;
                 const imagePart = {
-                    type: 'file' as const,
-                    mediaType: mimeType,
-                    filename: row.filename,
-                    url: `data:${mimeType};base64,${read.buffer.toString('base64')}`,
+                    type: 'image' as const,
+                    source: {
+                        type: 'data' as const,
+                        value: read.buffer.toString('base64'),
+                        mimeType,
+                    },
                 };
                 resolvedCache.set(attachId, imagePart);
                 return imagePart;
@@ -223,7 +292,7 @@ async function resolveWindowModelParts(windowMessages: { role: string; parts: un
                         const parsed = extractDocumentText(read.buffer, { filename: row.filename, mimeType });
                         const textBody = parsed.text.trim().slice(0, MAX_MODEL_DOC_CHARS);
                         if (textBody) {
-                            const docPart = { type: 'text' as const, text: `[附件 ${row.filename} 内容]\n${textBody}` };
+                            const docPart = { type: 'text' as const, content: `[附件 ${row.filename} 内容]\n${textBody}` };
                             resolvedCache.set(attachId, docPart);
                             return docPart;
                         }
@@ -242,17 +311,24 @@ async function resolveWindowModelParts(windowMessages: { role: string; parts: un
     };
 
     const resolveSinglePart = async (part: unknown, isLatestUserMessage: boolean): Promise<unknown> => {
-        const p = part as { type?: string; url?: string; filename?: string; mediaType?: string };
-        if ((p?.type !== 'file' && p?.type !== 'image') || typeof p.url !== 'string' || !p.url.startsWith('/api/')) {
+        if (!isRecord(part) || (part.type !== 'image' && part.type !== 'document')) return part;
+        const source = part.source;
+        if (!isRecord(source) || typeof source.value !== 'string') return part;
+        const metadata = isRecord(part.metadata) ? part.metadata : {};
+        const filename = typeof metadata.filename === 'string' ? metadata.filename : undefined;
+        const mimeType = typeof source.mimeType === 'string' ? source.mimeType : undefined;
+        if (!source.value.startsWith('/api/')) {
+            // 外部 URL / 内联 data：图片可由 OpenAI 兼容端点直接消费，文档一律转占位避免云端适配器抛错
+            if (part.type === 'document') return attachmentPlaceholder({ filename, mimeType });
             return part;
         }
-        const attachId = internalAttachmentId(p.url);
-        if (!attachId) return placeholderOf(p);
+        const attachId = internalAttachmentId(source.value);
+        if (!attachId) return attachmentPlaceholder({ filename, mimeType });
         // 历史消息附件一律转文本占位：不读取并发中的 resolvedCache（否则同一附件是否内联取决于解析完成时序）
-        if (!isLatestUserMessage) return placeholderOf(p);
+        if (!isLatestUserMessage) return attachmentPlaceholder({ filename, mimeType });
         const resolved = await resolveAttachment(attachId);
         if (resolved) return resolved;
-        return placeholderOf(p);
+        return attachmentPlaceholder({ filename, mimeType });
     };
 
     return Promise.all(
@@ -262,6 +338,110 @@ async function resolveWindowModelParts(windowMessages: { role: string; parts: un
             return Promise.all(rawParts.map((part) => resolveSinglePart(part, isLatestUserMessage)));
         }),
     );
+}
+
+/** 为服务端工具统一加 30 秒执行预算（并联动请求/运行 abortSignal） */
+function withToolTimeout(tool: AnyServerTool): AnyServerTool {
+    const execute = tool.execute;
+    if (typeof execute !== 'function') return tool;
+    return {
+        ...tool,
+        execute: async (args: unknown, context?: { abortSignal?: AbortSignal } & Record<string, unknown>) => {
+            const controller = new AbortController();
+            const timeoutError = Object.assign(new Error('工具执行超时，请稍后重试'), { name: 'TimeoutError' });
+            const timer = setTimeout(() => controller.abort(timeoutError), TOOL_TIMEOUT_MS);
+            const parentSignal = context?.abortSignal;
+            const onParentAbort = () => controller.abort(parentSignal?.reason);
+            if (parentSignal) {
+                if (parentSignal.aborted) controller.abort(parentSignal.reason);
+                else parentSignal.addEventListener('abort', onParentAbort, { once: true });
+            }
+            const abortPromise = new Promise<never>((_, reject) => {
+                const fail = () => {
+                    const reason = controller.signal.reason;
+                    reject(reason instanceof Error ? reason : new Error('工具执行已取消'));
+                };
+                if (controller.signal.aborted) fail();
+                else controller.signal.addEventListener('abort', fail, { once: true });
+            });
+            // 竞速落败后底层 promise 仍可能 reject，先接住避免 unhandledRejection
+            abortPromise.catch(() => undefined);
+            try {
+                return await Promise.race([Promise.resolve(execute(args, { ...(context ?? {}), abortSignal: controller.signal })), abortPromise]);
+            } finally {
+                clearTimeout(timer);
+                parentSignal?.removeEventListener('abort', onParentAbort);
+            }
+        },
+    } as AnyServerTool;
+}
+
+/** 把外部请求的 AbortSignal 联动到内部 controller；返回清理函数 */
+function linkRequestAbort(request: Request, controller: AbortController): () => void {
+    const onAbort = () => controller.abort(request.signal.reason);
+    if (request.signal.aborted) controller.abort(request.signal.reason);
+    else request.signal.addEventListener('abort', onAbort, { once: true });
+    return () => request.signal.removeEventListener('abort', onAbort);
+}
+
+/**
+ * 给 chat() 流加首块/块间超时与安全错误拦截：
+ * - 首块前/相邻块等待超过预算即 abort 底层运行并抛出 TimeoutError；
+ * - 上游 RUN_ERROR 的原始错误细节不直接下发客户端；
+ * - 任何模型/引擎异常统一记录日志并转为 RUN_ERROR 事件，保证 SSE 正常收尾。
+ */
+async function* guardChatStream(
+    source: AsyncIterable<StreamChunk>,
+    abortController: AbortController,
+    logFields: Record<string, unknown>,
+): AsyncGenerator<StreamChunk> {
+    const iterator = source[Symbol.asyncIterator]();
+    let first = true;
+    try {
+        for (;;) {
+            const timeoutMs = first ? FIRST_CHUNK_TIMEOUT_MS : CHUNK_TIMEOUT_MS;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const timeoutPromise = new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                    const error = Object.assign(new Error('模型响应超时，请稍后重试'), { name: 'TimeoutError' });
+                    abortController.abort(error);
+                    reject(error);
+                }, timeoutMs);
+            });
+            timeoutPromise.catch(() => undefined);
+            let result: IteratorResult<StreamChunk>;
+            try {
+                result = await Promise.race([iterator.next(), timeoutPromise]);
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+            if (result.done) break;
+            first = false;
+            const chunk = result.value;
+            if (chunk.type === 'RUN_ERROR') {
+                logger.error('chat.generate_failed', { ...logFields, ...errorLogFields(new Error(chunk.message || 'RUN_ERROR')) });
+                yield {
+                    ...chunk,
+                    message: GENERIC_CHAT_ERROR,
+                    error: { message: GENERIC_CHAT_ERROR },
+                } as StreamChunk;
+                return;
+            }
+            yield chunk;
+        }
+    } catch (error) {
+        const timeout = (error as { name?: string })?.name === 'TimeoutError';
+        const message = timeout && error instanceof Error ? error.message : GENERIC_CHAT_ERROR;
+        logger.error('chat.generate_failed', { ...logFields, ...errorLogFields(error) });
+        yield {
+            type: 'RUN_ERROR',
+            message,
+            timestamp: Date.now(),
+            error: { message },
+        } as StreamChunk;
+    } finally {
+        await Promise.resolve(iterator.return?.()).catch(() => undefined);
+    }
 }
 
 export async function handlePostChat(c: ApiContext) {
@@ -278,10 +458,16 @@ export async function handlePostChat(c: ApiContext) {
         throw createApiError({ statusCode: 413, statusMessage: '请求体过大（上限 512KB 消息内容）' });
     }
 
-    const body = await readCappedJsonBody<{ messages: unknown; conversationId?: unknown; agentId?: unknown }>(c, MAX_CHAT_BODY_BYTES);
-    const incoming = normalizeIncomingMessages(body?.messages);
-    const agentId = typeof body?.agentId === 'string' ? body.agentId : '';
-    const conversationId = typeof body?.conversationId === 'string' ? body.conversationId : '';
+    const rawBody = await readCappedJsonBody<unknown>(c, MAX_CHAT_BODY_BYTES);
+    let params: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
+    try {
+        params = await chatParamsFromRequestBody(rawBody);
+    } catch {
+        throw createApiError({ statusCode: 400, statusMessage: '请求格式无效，请刷新页面后重试' });
+    }
+    const forwarded = params.forwardedProps ?? {};
+    const agentId = typeof forwarded.agentId === 'string' ? forwarded.agentId : '';
+    const conversationId = typeof forwarded.conversationId === 'string' ? forwarded.conversationId : '';
 
     if (!agentId) {
         throw createApiError({ statusCode: 400, statusMessage: 'agentId 与 messages 必填' });
@@ -290,17 +476,28 @@ export async function handlePostChat(c: ApiContext) {
         throw createApiError({ statusCode: 400, statusMessage: 'conversationId 非法' });
     }
 
-    // 输入边界：仅采信客户端最近至多 MAX_MESSAGES_PER_REQUEST 条用户消息；
-    // 消息主键一律由服务端生成，客户端 id 仅作为会话内幂等键（合法格式才保留）。
-    const candidateMessages = incoming
-        .filter((m) => m.role === 'user')
-        .slice(-MAX_MESSAGES_PER_REQUEST)
+    // 输入边界：仅采信本轮用户输入（最后一条非用户消息之后）；客户端回传的整段历史一律以服务端库为准，
+    // 避免历史消息被当作新消息重复落库。消息主键一律由服务端生成，客户端 id 仅作为会话内幂等键。
+    let lastNonUserIndex = -1;
+    for (let i = params.messages.length - 1; i >= 0; i -= 1) {
+        if (params.messages[i]?.role !== 'user') {
+            lastNonUserIndex = i;
+            break;
+        }
+    }
+    const trailingUsers = params.messages.slice(lastNonUserIndex + 1).filter((m) => m.role === 'user');
+    const incomingUsers = (lastNonUserIndex === -1 ? trailingUsers.slice(-1) : trailingUsers).slice(-MAX_MESSAGES_PER_REQUEST) as unknown as Array<{
+        id?: unknown;
+        content?: unknown;
+    }>;
+    const candidateMessages = incomingUsers
         .map((m) => {
             const rawId = typeof m.id === 'string' ? m.id.trim() : '';
             return {
                 id: crypto.randomUUID(),
+                wireId: rawId || null,
                 clientMessageId: rawId && CLIENT_MESSAGE_ID_RE.test(rawId) ? rawId : null,
-                parts: sanitizeUserParts(m.parts),
+                parts: sanitizeUserParts(wireUserPartsToUiParts(m.content)),
             };
         })
         .filter((m) => m.parts.length);
@@ -310,7 +507,12 @@ export async function handlePostChat(c: ApiContext) {
         session.user.id,
     );
     const userMessages = candidateMessages
-        .map((m) => ({ id: m.id, clientMessageId: m.clientMessageId, parts: dropUnownedAttachmentRefs(m.parts, owned) }))
+        .map((m) => ({
+            id: m.id,
+            wireId: m.wireId,
+            clientMessageId: m.clientMessageId,
+            parts: dropUnownedAttachmentRefs(m.parts, owned),
+        }))
         .filter((m) => m.parts.length);
 
     if (!userMessages.length) {
@@ -336,7 +538,19 @@ export async function handlePostChat(c: ApiContext) {
             throw createApiError({ statusCode: 400, statusMessage: 'conversationId 与 agentId 不匹配，请新建会话后再切换智能体' });
         }
     }
-    const { model } = await resolveModel(agent.providerId, agent.model);
+    // 重放/重试时最后一条用户消息可能已入库：保持其作为本轮模型输入，但落库阶段不再重复插入。
+    const existingMessageIds = new Set<string>();
+    if (existingConv) {
+        const wireIds = userMessages.map((m) => m.wireId).filter((id): id is string => Boolean(id));
+        if (wireIds.length) {
+            const existingRows = await db
+                .select({ id: messagesTable.id })
+                .from(messagesTable)
+                .where(and(eq(messagesTable.conversationId, existingConv.id), inArray(messagesTable.id, wireIds)));
+            for (const r of existingRows) existingMessageIds.add(r.id);
+        }
+    }
+    const { adapter } = await resolveModel(agent.providerId, agent.model);
 
     // 4. 原子消耗当日对话配额（超限直接抛出 402）
     await consumeChatQuota(session.user.id);
@@ -384,23 +598,25 @@ export async function handlePostChat(c: ApiContext) {
     }
     const conversation = row!;
 
-    // 7. 落库用户消息（按 clientMessageId 幂等）并推进会话活跃时间
-    const rowsToInsert = userMessages.map((m) => ({
-        id: m.id,
-        conversationId: conversation.id,
-        role: 'user' as const,
-        parts: m.parts,
-        clientMessageId: m.clientMessageId,
-    }));
+    // 7. 落库用户消息（按 clientMessageId 幂等；已存在于库中的历史消息不重复插入）并推进会话活跃时间
+    const rowsToInsert = userMessages
+        .filter((m) => !m.wireId || !existingMessageIds.has(m.wireId))
+        .map((m) => ({
+            id: m.id,
+            conversationId: conversation.id,
+            role: 'user' as const,
+            parts: m.parts,
+            clientMessageId: m.clientMessageId,
+        }));
     await db.transaction(async (tx) => {
-        await tx.insert(messagesTable).values(rowsToInsert).onConflictDoNothing();
+        if (rowsToInsert.length) await tx.insert(messagesTable).values(rowsToInsert).onConflictDoNothing();
         await tx.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversation.id));
     });
 
     // 8. 构建上下文窗口并压缩早期工具结果
     const windowed = (
         await db
-            .select({ role: messagesTable.role, parts: messagesTable.parts })
+            .select({ id: messagesTable.id, role: messagesTable.role, parts: messagesTable.parts })
             .from(messagesTable)
             .where(eq(messagesTable.conversationId, conversation.id))
             .orderBy(desc(messagesTable.seq))
@@ -418,14 +634,12 @@ export async function handlePostChat(c: ApiContext) {
     const optimizedWindow = trimmedWindow.map((m, idx) => {
         if (idx >= historyLength - 2) return m;
         const parts = (m.parts as unknown[] | undefined)?.map((part) => {
-            if (part && typeof part === 'object' && 'type' in part && typeof part.type === 'string' && part.type.startsWith('tool-')) {
-                const toolPart = part as { output?: unknown };
-                if (typeof toolPart.output === 'string' && toolPart.output.length > MAX_HISTORICAL_TOOL_OUTPUT) {
-                    return {
-                        ...part,
-                        output: toolPart.output.slice(0, MAX_HISTORICAL_TOOL_OUTPUT) + '\n...[早期工具结果已压缩]',
-                    };
-                }
+            if (!isRecord(part)) return part;
+            if (part.type === 'tool-call' && typeof part.output === 'string' && part.output.length > MAX_HISTORICAL_TOOL_OUTPUT) {
+                return { ...part, output: part.output.slice(0, MAX_HISTORICAL_TOOL_OUTPUT) + '\n...[早期工具结果已压缩]' };
+            }
+            if (part.type === 'tool-result' && typeof part.content === 'string' && part.content.length > MAX_HISTORICAL_TOOL_OUTPUT) {
+                return { ...part, content: part.content.slice(0, MAX_HISTORICAL_TOOL_OUTPUT) + '\n...[早期工具结果已压缩]' };
             }
             return part;
         });
@@ -459,9 +673,9 @@ export async function handlePostChat(c: ApiContext) {
     }
 
     // 10. 工具集与 MCP 连接
-    let toolSet = buildToolSet(boundTools.map((r) => r.tool));
+    let allTools: AnyServerTool[] = buildToolSet(boundTools.map((r) => r.tool));
     if (agent.selfConfig) {
-        toolSet['self-config'] = buildSelfConfigTool(agentId);
+        allTools.push(buildSelfConfigTool(agentId));
     }
     const mcpConnections = await connectEnabledMcpServers(boundMcpIds);
 
@@ -472,10 +686,14 @@ export async function handlePostChat(c: ApiContext) {
         return closeMcpConnections(mcpConnections);
     };
 
+    const abortController = new AbortController();
+    const unlinkRequestAbort = linkRequestAbort(c.req.raw, abortController);
+
     try {
         if (mcpConnections.length) {
-            toolSet = mergeMcpTools(toolSet, mcpConnections);
+            allTools = mergeMcpTools(allTools, mcpConnections);
         }
+        allTools = allTools.map(withToolTimeout);
 
         const toolSummary = [
             ...boundTools.map((r) => `- ${r.tool.name}（${r.tool.type === 'http' ? 'HTTP 工具' : '内置工具'}）：${r.tool.description}`),
@@ -488,51 +706,61 @@ export async function handlePostChat(c: ApiContext) {
         });
 
         const modelPartsByMessage = await resolveWindowModelParts(optimizedWindow, session.user.id);
-        const modelMessages = await convertToModelMessages(
-            optimizedWindow.map((m, idx) => ({
-                id: '',
-                role: m.role as UIMessage['role'],
-                parts: (modelPartsByMessage[idx] ?? []) as UIMessage['parts'],
-            })),
-            { ignoreIncompleteToolCalls: true },
-        );
+        const modelUiMessages: UIMessage[] = optimizedWindow.map((m, idx) => ({
+            id: m.id,
+            role: m.role === 'assistant' ? 'assistant' : 'user',
+            parts: (modelPartsByMessage[idx] ?? []) as UIMessage['parts'],
+        }));
         const maxSteps = agent.maxSteps ?? 6;
+        const modelOptions: Record<string, unknown> = {};
+        if (agent.temperature !== null && agent.temperature !== undefined) modelOptions.temperature = agent.temperature;
+        if (agent.maxTokens !== null && agent.maxTokens !== undefined) modelOptions.max_tokens = agent.maxTokens;
 
-        const result = streamText({
-            model,
-            system: system || undefined,
-            messages: modelMessages,
-            tools: toolSet,
-            temperature: agent.temperature ?? undefined,
-            maxOutputTokens: agent.maxTokens ?? undefined,
-            stopWhen: stepCountIs(maxSteps),
-            timeout: { toolMs: TOOL_TIMEOUT_MS, firstChunkMs: FIRST_CHUNK_TIMEOUT_MS, chunkMs: CHUNK_TIMEOUT_MS },
-            abortSignal: c.req.raw.signal,
+        const rawStream = chat({
+            adapter,
+            messages: modelUiMessages,
+            systemPrompts: system ? [system] : undefined,
+            tools: allTools,
+            agentLoopStrategy: combineStrategies([maxIterations(maxSteps), untilFinishReason(['length'])]),
+            threadId: conversation.id,
+            modelOptions,
+            abortController,
         });
 
-        const responseStream = createUIMessageStream({
-            execute: ({ writer }) => {
-                writer.merge(result.toUIMessageStream({ sendStart: false, sendReasoning: true }));
-            },
-            onError: (error) => {
-                void closeMcpOnce();
-                logger.error('chat.generate_failed', { conversationId: conversation.id, ...errorLogFields(error) });
-                return '生成回复时出错，请稍后重试';
-            },
-            onFinish: async ({ messages: responseMessages, isAborted }) => {
+        const guarded = guardChatStream(rawStream, abortController, { conversationId: conversation.id });
+
+        // 边转发边用 StreamProcessor 累积本轮生成的 assistant UIMessage（含工具调用与最终回答，完整 parts 不丢数据），
+        // 将 messagesForSend 的原文带于 context 供后续需要时使用并不影响流式协议；流结束/中止/断开时统一落库并释放 MCP 连接。
+        const processor = new StreamProcessor();
+        const persistedStream = async function* (): AsyncGenerator<StreamChunk> {
+            try {
+                for await (const chunk of guarded) {
+                    processor.processChunk(chunk);
+                    yield chunk;
+                }
+            } finally {
+                unlinkRequestAbort();
                 try {
-                    const assistantMessage = [...responseMessages].reverse().find((m) => m.role === 'assistant' && m.parts?.length);
-                    if (assistantMessage) {
+                    try {
+                        processor.finalizeStream();
+                    } catch {
+                        // 流已中止时 finalize 只用于补齐内部状态，失败不影响已累积 parts 的落库
+                    }
+                    const produced = processor.getMessages().filter((m) => m.role === 'assistant' && Array.isArray(m.parts) && m.parts.length > 0);
+                    if (produced.length) {
                         await db
                             .insert(messagesTable)
-                            .values({
-                                id: assistantMessage.id || crypto.randomUUID(),
-                                conversationId: conversation.id,
-                                role: 'assistant',
-                                parts: assistantMessage.parts,
-                            })
+                            .values(
+                                produced.map((m) => ({
+                                    id: crypto.randomUUID(),
+                                    conversationId: conversation.id,
+                                    role: 'assistant' as const,
+                                    parts: m.parts as unknown[],
+                                })),
+                            )
                             .onConflictDoNothing();
-                        if (isAborted) {
+                        await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, conversation.id));
+                        if (abortController.signal.aborted) {
                             logger.info('chat.aborted_partial_saved', { conversationId: conversation.id });
                         }
                     }
@@ -541,14 +769,15 @@ export async function handlePostChat(c: ApiContext) {
                 } finally {
                     await closeMcpOnce();
                 }
-            },
-        });
+            }
+        };
 
-        return createUIMessageStreamResponse({
-            stream: responseStream,
+        return toServerSentEventsResponse(persistedStream(), {
             headers: { 'x-conversation-id': conversation.id },
+            abortController,
         });
     } catch (error) {
+        unlinkRequestAbort();
         await closeMcpOnce();
         throw error;
     }
@@ -573,12 +802,29 @@ export async function handlePostCompletion(c: ApiContext) {
     }
 
     await consumeChatQuota(session.user.id);
-    const deepSeek = createDeepSeek({ apiKey: key });
-    const result = streamText({
-        model: deepSeek('deepseek-chat'),
-        prompt: prompt.slice(0, PROMPT_MAX_CHARS),
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-        timeout: { firstChunkMs: FIRST_CHUNK_TIMEOUT_MS, chunkMs: CHUNK_TIMEOUT_MS },
+    const adapter = openaiCompatibleText('deepseek-chat', {
+        name: 'deepseek',
+        baseURL: 'https://api.deepseek.com/v1',
+        apiKey: key,
+        api: 'chat-completions',
+        replayReasoningAs: 'reasoning_content',
     });
-    return result.toUIMessageStreamResponse();
+    const abortController = new AbortController();
+    const unlinkRequestAbort = linkRequestAbort(c.req.raw, abortController);
+    const rawStream = chat({
+        adapter,
+        messages: [{ role: 'user', content: prompt.slice(0, PROMPT_MAX_CHARS) }],
+        threadId: crypto.randomUUID(),
+        modelOptions: { max_tokens: MAX_OUTPUT_TOKENS },
+        abortController,
+    });
+    const guarded = guardChatStream(rawStream, abortController, { endpoint: 'completion', userId: session.user.id });
+    const stream = async function* (): AsyncGenerator<StreamChunk> {
+        try {
+            yield* guarded;
+        } finally {
+            unlinkRequestAbort();
+        }
+    };
+    return toServerSentEventsResponse(stream(), { abortController });
 }

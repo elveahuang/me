@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Chat } from '@ai-sdk/vue';
 import { Markdown } from '@comark/vue';
 import jsonRender from '@comark/vue/plugins/json-render';
 import {
@@ -13,12 +12,13 @@ import {
     type AttachmentRecord,
     type AttachmentsResponse,
     type ChatMessage,
+    type ChatPart,
     type ConversationSummary,
 } from '@commons/contract';
-import { formatConversationMarkdown, type ExportMessage } from '@commons/markdown-export';
-import { DefaultChatTransport, type UIMessage } from 'ai';
+import { formatConversationMarkdown } from '@commons/markdown-export';
+import { ChatClient, fetchServerSentEvents, type UIMessage } from '@tanstack/ai-vue';
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonModal, IonSearchbar, IonTitle, IonToolbar } from '@ionic/vue';
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { computed, markRaw, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { api, apiUrl, getToken } from '../api/auth';
@@ -38,7 +38,7 @@ const router = useRouter();
 const agentId = ref(route.params.agentId as string);
 
 const agentInfo = ref<AgentDetail | null>(null);
-const chat = shallowRef<OwnedChat | null>(null);
+const chat = shallowRef<OwnedChatState | null>(null);
 const input = ref('');
 const conversationId = ref<string | null>(null);
 const conversations = ref<ConversationSummary[]>([]);
@@ -142,7 +142,14 @@ function mediaUrl(seg: Extract<ChatSegment, { kind: 'file' }>): string {
 const asText = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** UIMessage 的 part 字段在不同版本/来源间结构不稳，统一按 unknown 读取 */
-type LooseMessagePart = { type?: unknown; text?: unknown; reasoning?: unknown; url?: unknown; filename?: unknown; mediaType?: unknown; attachmentId?: unknown };
+type LooseMessagePart = {
+    type?: unknown;
+    content?: unknown;
+    source?: { type?: unknown; value?: unknown; mimeType?: unknown };
+    name?: unknown;
+    state?: unknown;
+    metadata?: { filename?: unknown; attachmentId?: unknown };
+};
 
 const segmentsOf = (message: UIMessage): ChatSegment[] => {
     const out: ChatSegment[] = [];
@@ -150,27 +157,29 @@ const segmentsOf = (message: UIMessage): ChatSegment[] => {
         const part = rawPart as unknown as LooseMessagePart;
         const type = typeof part.type === 'string' ? part.type : '';
         if (type === 'text') {
-            const text = asText(part.text);
+            const text = asText(part.content);
             if (text.trim()) out.push({ kind: 'text', value: text });
-        } else if (type === 'reasoning') {
-            const rText = asText(part.reasoning) || asText(part.text);
+        } else if (type === 'thinking') {
+            const rText = asText(part.content);
             if (rText.trim()) {
                 out.push({ kind: 'reasoning', value: rText });
             }
-        } else if (type === 'file') {
-            // AI SDK 7 里图片也走 file part（靠 mediaType 区分），没有独立 image 类型。
-            // 此前不处理 file，只发附件的消息会渲染成空白。
-            const filePart = part;
-            const url = typeof filePart.url === 'string' ? filePart.url : '';
+        } else if (type === 'image' || type === 'document' || type === 'audio' || type === 'video') {
+            const url = asText(part.source?.value);
             if (!url) continue;
-            const mediaType = typeof filePart.mediaType === 'string' ? filePart.mediaType : 'application/octet-stream';
+            const mediaType =
+                typeof part.source?.mimeType === 'string' && part.source.mimeType
+                    ? part.source.mimeType
+                    : type === 'image'
+                      ? 'image/*'
+                      : 'application/octet-stream';
             out.push({
                 kind: 'file',
-                value: typeof filePart.filename === 'string' && filePart.filename ? filePart.filename : t('chat.attachedFile'),
+                value: typeof part.metadata?.filename === 'string' && part.metadata.filename ? part.metadata.filename : t('chat.attachedFile'),
                 url,
                 mediaType,
-                isImage: mediaType.startsWith('image/'),
-                attachmentId: typeof filePart.attachmentId === 'string' ? filePart.attachmentId : undefined,
+                isImage: mediaType.startsWith('image/') || type === 'image',
+                attachmentId: typeof part.metadata?.attachmentId === 'string' ? part.metadata.attachmentId : undefined,
             });
         }
     }
@@ -182,9 +191,11 @@ const toolNamesOf = (message: UIMessage) =>
     [
         ...new Set(
             (message.parts ?? [])
-                .map((part) => (part as unknown as LooseMessagePart).type)
-                .filter((type): type is string => typeof type === 'string' && type.startsWith('tool-'))
-                .map((type) => type.slice(5)),
+                .map((part) => {
+                    const raw = part as unknown as LooseMessagePart;
+                    return raw.type === 'tool-call' && typeof raw.name === 'string' && raw.name ? raw.name : '';
+                })
+                .filter((name) => name.length > 0),
         ),
     ] as string[];
 
@@ -220,30 +231,83 @@ const errorText = computed(() =>
 );
 
 /**
- * Chat 实例的「归属」标记。
+ * Mobile 端 TanStack ChatClient 响应式包装。
  *
- * transport 里的 conversationId 是 buildChat 那一次调用的闭包值，Chat 自身没有可用来比对的字段，
- * 所以「界面已经切到 B、手里这个实例还是 A」只能靠这个标记查出来——见 handleSubmit 里的第三道比对。
+ * `__convId` 与 Web 端同语义：标记实例归属的会话 id，供 handleSubmit 的发送前归属比对。
+ * `client` 保留原始 ChatClient 引用。
  */
-type OwnedChat = Chat<UIMessage> & { __convId: string | null };
+type OwnedChatState = {
+    readonly __convId: string | null;
+    messages: ReadonlyArray<UIMessage>;
+    status: 'ready' | 'submitted' | 'streaming' | 'error';
+    error: Error | undefined;
+    stop: () => void;
+    reload: () => Promise<void>;
+    send: (content: string | { content: ChatPart[] }) => Promise<void>;
+    dispose: () => void;
+};
 
-function buildChat(convId: string | null, history: UIMessage[] = []): OwnedChat {
-    const chat = new Chat<UIMessage>({
-        id: convId ?? undefined,
-        messages: history,
-        transport: new DefaultChatTransport({
-            api: apiUrl('/api/chat'),
-            headers: (): Record<string, string> => {
-                const token = getToken();
-                return token ? { Authorization: `Bearer ${token}` } : {};
-            },
-            prepareSendMessagesRequest: ({ messages }) => ({
-                body: { agentId: agentId.value, conversationId: convId ?? undefined, messages },
-            }),
+function buildChat(convId: string | null, history: UIMessage[] = []): OwnedChatState {
+    const client = new ChatClient({
+        threadId: convId ?? `draft-${crypto.randomUUID()}`,
+        ...(history.length ? { initialMessages: history } : {}),
+        connection: fetchServerSentEvents(apiUrl('/api/chat'), () => {
+            const token = getToken();
+            const requestHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+            const wrappedFetch: typeof fetch = async (resource, init) => {
+                const response = await fetch(resource, init);
+                if (response.ok) return response;
+                let payload: unknown = null;
+                try {
+                    payload = await response.clone().json();
+                } catch {
+                    payload = null;
+                }
+                const statusMessage = extractApiError({ data: payload, status: response.status }, '', {});
+                return new Response(
+                    `data: ${JSON.stringify({
+                        type: 'RUN_ERROR',
+                        message: statusMessage || `HTTP ${response.status}`,
+                        status: response.status,
+                        timestamp: Date.now(),
+                    })}\n\n`,
+                    { status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' } },
+                );
+            };
+            return {
+                headers: requestHeaders,
+                body: { agentId: agentId.value, conversationId: convId ?? undefined },
+                fetchClient: wrappedFetch,
+                credentials: 'include',
+            };
         }),
-    }) as OwnedChat;
-    chat.__convId = convId;
-    return chat;
+    });
+    const raw = markRaw(client);
+    let unsub: (() => void) | null = null;
+    const state = reactive<OwnedChatState>({
+        __convId: convId,
+        messages: [],
+        status: 'ready',
+        error: undefined,
+        stop: () => raw.stop(),
+        reload: () => raw.reload(),
+        send: (content) => raw.sendMessage(content as unknown as Parameters<ChatClient['sendMessage']>[0]),
+        dispose: () => {
+            unsub?.();
+            raw.detach();
+            raw.dispose();
+        },
+    });
+    const apply = () => {
+        const snapshot = raw.getSnapshot();
+        state.messages = snapshot.messages;
+        state.status = snapshot.status;
+        state.error = snapshot.error;
+    };
+    unsub = raw.subscribeSnapshot(apply);
+    apply();
+    raw.attach();
+    return state;
 }
 
 async function loadAgentInfo() {
@@ -274,15 +338,34 @@ async function loadConversations(): Promise<boolean> {
 /** 快速切换会话时的过期响应护栏：迟到的响应不得覆盖用户当前选中的会话 */
 let chatToken = 0;
 
+/** 释放旧实例：先停流再 detach/dispose，避免旧 SSE 继续消费 */
+function disposeChat(instance: OwnedChatState | null) {
+    if (!instance) return;
+    try {
+        instance.stop();
+    } catch {
+        // 已结束
+    }
+    instance.dispose();
+}
+
 async function switchConversation(conv: ConversationSummary) {
     const token = ++chatToken;
     // 换掉旧 Chat 前先停掉在途流：否则旧会话的流会继续消费响应并写回已被替换的对象
-    chat.value?.stop();
+    disposeChat(chat.value);
+    chat.value = null;
     conversationId.value = conv.id;
     try {
         const res = await api<{ messages: ChatMessage[] }>(`/api/conversations/${encodeURIComponent(conv.id)}`);
         if (token !== chatToken) return;
-        chat.value = buildChat(conv.id, (res.messages ?? []) as unknown as UIMessage[]);
+        chat.value = buildChat(
+            conv.id,
+            (res.messages ?? []).map((message) => ({
+                id: message.id,
+                role: message.role,
+                parts: (Array.isArray(message.parts) ? message.parts : []) as UIMessage['parts'],
+            })),
+        );
         // 成功切到另一条会话要清掉上一次的历史加载错误，否则错误横幅会残留到新会话
         loadError.value = '';
     } catch (e) {
@@ -300,7 +383,7 @@ async function switchConversation(conv: ConversationSummary) {
  */
 function resetToDraft() {
     ++chatToken;
-    chat.value?.stop();
+    disposeChat(chat.value);
     conversationId.value = null;
     chat.value = buildChat(null);
     loadError.value = '';
@@ -309,7 +392,8 @@ function resetToDraft() {
 
 async function startNewConversation() {
     const token = ++chatToken;
-    chat.value?.stop();
+    disposeChat(chat.value);
+    chat.value = null;
     try {
         const res = await api<{ id: string }>('/api/conversations', {
             method: 'POST',
@@ -378,7 +462,8 @@ let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 onUnmounted(() => {
     if (copiedTimer) clearTimeout(copiedTimer);
     // 卸载同样要停在途流：否则离开页面后旧 Chat 仍在消费响应且无法被回收
-    chat.value?.stop();
+    disposeChat(chat.value);
+    chat.value = null;
 });
 
 function onScroll(event: Event) {
@@ -421,7 +506,7 @@ async function copyMessage(m: UIMessage) {
     for (const rawPart of m.parts ?? []) {
         const p = rawPart as unknown as LooseMessagePart;
         if (p.type === 'text') {
-            const text = asText(p.text);
+            const text = asText(p.content);
             if (text) texts.push(text);
         }
     }
@@ -485,15 +570,14 @@ watch(
 );
 
 /**
- * 把待发送附件解析成 file part（与 Web ChatPane 的 resolveChatParts 同语义）。
+ * 把待发送附件解析成 TanStack AI 媒体 parts（与 Web 端 resolveChatParts 同语义）。
  * 优先走服务端 chat-parts（私有桶回稳定站内路径、公开桶回公共地址）；
  * 接口异常或空返回时回退站内 /raw 路径——虽不如服务端权威，但不会写入会过期的签名地址。
  */
-async function resolveChatParts(items: AttachmentRecord[]): Promise<{ type: 'file'; mediaType: string; filename: string; url: string }[]> {
+async function resolveChatParts(items: AttachmentRecord[]): Promise<ChatPart[]> {
     if (!items.length) return [];
-    type ChatFilePart = { type: 'file'; mediaType: string; filename: string; url: string };
     try {
-        const res = await api<{ parts: ChatFilePart[] }>('/api/attachments/chat-parts', {
+        const res = await api<{ parts: ChatPart[] }>('/api/attachments/chat-parts', {
             method: 'POST',
             body: JSON.stringify({ ids: items.map((a) => a.id) }),
         });
@@ -501,24 +585,29 @@ async function resolveChatParts(items: AttachmentRecord[]): Promise<{ type: 'fil
     } catch {
         // 失败静默回退，不让附件解析阻塞发送
     }
-    return items.map((item) => ({
-        type: 'file' as const,
-        mediaType: item.mimeType || 'application/octet-stream',
-        filename: item.filename,
-        url: `/api/attachments/${encodeURIComponent(item.id)}/raw`,
-    }));
+    return items.map((item) => {
+        const mediaType = item.mimeType || 'application/octet-stream';
+        return {
+            type: mediaType.startsWith('image/') ? ('image' as const) : ('document' as const),
+            source: {
+                type: 'url' as const,
+                value: `/api/attachments/${encodeURIComponent(item.id)}/raw`,
+                mimeType: mediaType,
+            },
+            metadata: { filename: item.filename, attachmentId: item.id },
+        };
+    });
 }
 
 /**
- * 错误横幅上的「重试」直接调 SDK 的 regenerate，绕开了 handleSubmit 的 sending 护栏，
+ * 错误横幅上的「重试」直接调 ChatClient.reload，绕开了 handleSubmit 的 sending 护栏，
  * 所以自己要把同样的门补上：活动流期间连点会并发发出第二个 /api/chat，两条流交错写同一个
  * Chat 实例、额度多扣一次，而 stop() 只切得断最后那一条。
- * 判据与 Web 端一致用 status !== 'ready'（实测 submitted/streaming 全程成立）。
  */
 function handleRegenerate() {
     const current = chat.value;
-    if (sending.value || !current || current.status !== 'ready') return;
-    void current.regenerate();
+    if (sending.value || !current || current.status === 'streaming' || current.status === 'submitted') return;
+    void current.reload();
 }
 
 /**
@@ -568,7 +657,13 @@ async function handleSubmit(overrideText?: string) {
 
         input.value = '';
         pendingAttachments.value = [];
-        await target.sendMessage(files.length ? { text, files } : { text });
+        const content: string | { content: ChatPart[] } =
+            files.length > 0 ? { content: [...(text ? [{ type: 'text' as const, content: text }] : []), ...files] } : text;
+        try {
+            await target.send(content);
+        } catch (e) {
+            if (chat.value === target) loadError.value = extractApiError(e, t('common.error'));
+        }
         await loadConversations();
         nextTick(() => scrollToBottom());
     } catch (e) {
@@ -644,7 +739,7 @@ async function copyConversationMarkdown() {
         agentName: agentInfo.value?.name || t('chat.welcomeTitle'),
         model: agentInfo.value?.model || 'default',
         exportTime: formatDateTime(new Date().toISOString(), locale.value),
-        messages: chat.value.messages.map((message): ExportMessage => ({
+        messages: chat.value.messages.map((message) => ({
             id: message.id,
             role: message.role,
             parts: (message.parts ?? []).map((part) => {

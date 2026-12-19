@@ -16,8 +16,8 @@
     "devDependencies": {
         "@repo/config": "workspace:*",
         "@types/node": "^26.6.12",
-        "@x18n/cli": "^0.1.15",
-        "@x18n/core": "^0.2.0",
+        "@x18n/cli": "^0.3.0",
+        "@x18n/core": "^0.3.0",
         "tsx": "^4.23.16",
         "typescript": "6.0.3"
     }

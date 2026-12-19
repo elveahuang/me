@@ -400,12 +400,17 @@ export async function handlePostAttachmentsChatParts(c: ApiContext) {
         .map((row) => {
             const config = pickStorageConfig(configMap, row.storageConfigId);
             const publicUrl = config ? buildPublicUrl(config, row.objectKey) : null;
+            const mediaType = row.mimeType || 'application/octet-stream';
+            // TanStack AI UIMessage 媒体 part：图片用 image，其余文档类用 document；
+            // metadata 保留原文件名与附件 id，供前端渲染下载/预览与历史附件归属校验。
             return {
-                type: 'file' as const,
-                mediaType: row.mimeType || 'application/octet-stream',
-                filename: row.filename,
-                url: publicUrl ?? `/api/attachments/${row.id}/raw`,
-                attachmentId: row.id,
+                type: mediaType.startsWith('image/') ? ('image' as const) : ('document' as const),
+                source: {
+                    type: 'url' as const,
+                    value: publicUrl ?? `/api/attachments/${row.id}/raw`,
+                    mimeType: mediaType,
+                },
+                metadata: { filename: row.filename, attachmentId: row.id },
             };
         });
 

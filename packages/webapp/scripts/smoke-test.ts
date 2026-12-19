@@ -93,13 +93,13 @@ async function runSmokeTests() {
             toolCall: '工具调用',
         },
         messages: [
-            { role: 'user', parts: [{ type: 'text', text: '请介绍一下项目的架构' }] },
+            { role: 'user', parts: [{ type: 'text', content: '请介绍一下项目的架构' }] },
             {
                 role: 'assistant',
                 parts: [
-                    { type: 'reasoning', reasoning: '首先分析 Nuxt 4 服务端与 Ionic 移动端' },
-                    { type: 'text', text: '该项目采用现代化全栈架构。' },
-                    { type: 'tool-weather', toolName: 'weather', output: { city: '深圳', temp: 26 } },
+                    { type: 'thinking', content: '首先分析 Nuxt 4 服务端与 Ionic 移动端' },
+                    { type: 'text', content: '该项目采用现代化全栈架构。' },
+                    { type: 'tool-call', id: 'tc-1', name: 'weather', arguments: '{"city":"深圳"}', output: { city: '深圳', temp: 26 }, state: 'complete' },
                 ],
             },
         ],

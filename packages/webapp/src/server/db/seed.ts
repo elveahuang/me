@@ -141,7 +141,7 @@ async function main() {
         }
     }
 
-    // 3.5 内置 Tool（可执行的 AI SDK 工具）
+    // 3.5 内置 Tool（可执行的 TanStack AI 工具）
     const toolSeeds = [
         {
             name: '当前时间',

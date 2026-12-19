@@ -1,4 +1,4 @@
-import { generateText } from 'ai';
+import { chat } from '@tanstack/ai';
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { agentKnowledgeBases, agentMcpServers, agentSkills, agentTools, agents, knowledgeBases, mcpServers, providers, skills, tools } from '../../db/schema';
@@ -21,9 +21,9 @@ import { db } from '../../utils/db';
 import { createApiError } from '../../utils/errors';
 import { requireAdmin } from '../../utils/guard';
 import {
-    MCP_TOOL_LIST_BUDGET_MS,
     closeMcpConnections,
     connectMcpServer,
+    describeMcpTools,
     maskHeaders,
     mergeHeaders,
     normalizeMcpHeaders,
@@ -132,7 +132,7 @@ export async function handlePostAdminAgentsAutoConfig(c: ApiContext) {
     }
 
     const options = await loadAutoConfigOptions();
-    const { model } = await resolveModel();
+    const { adapter } = await resolveModel();
 
     const system = [
         '你是智能体平台的配置助手。根据用户描述，为平台生成一个智能体配置草案。',
@@ -165,19 +165,25 @@ export async function handlePostAdminAgentsAutoConfig(c: ApiContext) {
     ].join('\n');
 
     let modelText: string;
+    const abortController = new AbortController();
+    const timeoutTimer = setTimeout(() => abortController.abort(Object.assign(new Error('AI 生成配置超时'), { name: 'TimeoutError' })), AUTO_CONFIG_TIMEOUT_MS);
     try {
-        const result = await generateText({
-            model,
-            system,
-            prompt: promptUser,
-            timeout: AUTO_CONFIG_TIMEOUT_MS,
+        const result = await chat({
+            adapter,
+            messages: [{ role: 'user', content: promptUser }],
+            systemPrompts: [system],
+            threadId: crypto.randomUUID(),
+            stream: false,
+            abortController,
         });
         modelText = result.text;
     } catch (error) {
-        if ((error as { name?: string })?.name === 'TimeoutError' || (error as { name?: string })?.name === 'AbortError') {
+        if (abortController.signal.aborted || (error as { name?: string })?.name === 'TimeoutError' || (error as { name?: string })?.name === 'AbortError') {
             throw createApiError({ statusCode: 504, statusMessage: 'AI 生成配置超时，请稍后重试或简化描述' });
         }
         throw error;
+    } finally {
+        clearTimeout(timeoutTimer);
     }
 
     const raw = modelText
@@ -618,25 +624,11 @@ export async function handleGetAdminMcpServersIdTools(c: ApiContext) {
     }
 
     try {
-        let listed: Awaited<ReturnType<typeof connection.client.listTools>>;
-        try {
-            listed = await connection.client.listTools({ options: { timeout: MCP_TOOL_LIST_BUDGET_MS } });
-        } catch (error) {
-            return c.json({
-                ok: false,
-                message: `拉取工具列表失败：${error instanceof Error ? error.message : String(error)}`,
-                tools: [],
-            });
-        }
+        // connectMcpServer 已完成握手与 tools/list 发现，直接复用连接上已发现的工具（含元数据）
         return c.json({
             ok: true,
-            serverInfo: connection.client.serverInfo,
-            tools: (listed.tools ?? []).map((t: { name: string; description?: string; inputSchema?: unknown }) => ({
-                name: `mcp_${server.name.replace(/[^\w]/g, '_')}_${t.name}`,
-                originalName: t.name,
-                description: t.description ?? '',
-                inputSchema: t.inputSchema ?? null,
-            })),
+            serverInfo: { name: server.name },
+            tools: describeMcpTools(server.name, connection.tools),
         });
     } finally {
         await closeMcpConnections([connection]);

@@ -375,7 +375,7 @@ export default {
         kbSearchEmpty: '无结果',
         // Tool 页
         toolTitle: 'Tool 管理',
-        toolSubtitle: 'Tool 是可执行的 AI SDK 工具，挂载到智能体后进入 ReAct 循环。内置工具开箱即用，HTTP 工具的 URL / 方法 / 参数全部后台可配。',
+        toolSubtitle: 'Tool 是可执行的 TanStack AI 工具，挂载到智能体后进入 ReAct 循环。内置工具开箱即用，HTTP 工具的 URL / 方法 / 参数全部后台可配。',
         toolNew: '新建 Tool',
         toolNamePlaceholder: '名称，如：当前时间',
         toolTypeBuiltin: '内置：查询当前时间',

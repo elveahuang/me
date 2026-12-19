@@ -122,31 +122,70 @@ export interface ConversationSummary {
     updatedAt: string;
 }
 
+/** TanStack AI ContentPartSource（AG-UI 协议） */
+export interface ChatPartSource {
+    type: 'url' | 'data' | 'file';
+    value: string;
+    mimeType?: string;
+    provider?: string;
+}
+
+/** 文本 part：TanStack AI TextPart */
 export interface ChatTextPart {
     type: 'text';
-    text: string;
+    content: string;
 }
 
+/** 思考过程 part：TanStack AI ThinkingPart */
 export interface ChatReasoningPart {
-    type: 'reasoning';
-    text?: string;
-    reasoning?: string;
+    type: 'thinking';
+    content: string;
+    signature?: string;
+    redacted?: boolean;
 }
 
-export interface ChatToolPart {
-    type: string;
-    toolName?: string;
+/** 媒体/附件 part：TanStack AI ImagePart / DocumentPart */
+export interface ChatMediaPart {
+    type: 'image' | 'document' | 'audio' | 'video';
+    source: ChatPartSource;
+    metadata?: Record<string, unknown>;
+}
+
+/** 工具调用 part：TanStack AI ToolCallPart */
+export interface ChatToolCallPart {
+    type: 'tool-call';
+    id: string;
+    name: string;
+    arguments: string;
     input?: unknown;
     output?: unknown;
-    state?: string;
+    state: string;
+    approval?: { id: string; needsApproval: boolean; approved?: boolean };
+    errorText?: string;
+    metadata?: Record<string, unknown>;
 }
 
-export type ChatPart = ChatTextPart | ChatReasoningPart | ChatToolPart | Record<string, unknown>;
+/** 工具结果 part：TanStack AI ToolResultPart（内容为 string 或内容 parts 数组） */
+export interface ChatToolResultPart {
+    type: 'tool-result';
+    id?: string;
+    name?: string;
+    toolCallId: string;
+    content: string | ChatPartSource[];
+    state: string;
+    outcome?: 'cancelled' | 'denied';
+    error?: string;
+    metadata?: Record<string, unknown>;
+}
+
+export type ChatPart = ChatTextPart | ChatReasoningPart | ChatMediaPart | ChatToolCallPart | ChatToolResultPart | Record<string, unknown>;
 
 export interface ChatMessage {
     id: string;
     role: 'user' | 'assistant' | 'system';
     parts: ChatPart[];
+    createdAt?: string;
+    metadata?: Record<string, unknown>;
 }
 
 // ============================================================
@@ -616,7 +655,7 @@ export function extractApiError(error: unknown, fallback = '操作失败，请�
     const status = err.status ?? err.statusCode;
     const message = typeof err.message === 'string' ? err.message.trim() : '';
     /**
-     * 部分 SDK（如 AI SDK 的 Chat）会把整个 JSON 响应体塞进 message，
+     * 部分 SDK（如 TanStack AI 的 ChatClient）会把整个 JSON 响应体塞进 message，
      * 直接返回会把服务端字段甚至堆栈暴露给用户，这里再解析一层。
      */
     const fromJson = readJsonMessage(message);
