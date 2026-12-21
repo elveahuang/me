@@ -1,0 +1,35 @@
+.idea
+.verify
+.nuxt
+.zcode
+**/.nuxt
+node_modules
+**/node_modules
+dist
+temp
+**/dist
+.output
+**/.output
+
+apps/server/.data
+
+packages/webapp/.data.zcode/
+
+# 部署用环境变量（含真实密钥，由 deploy/init-env.mjs 生成）
+deploy/.env
+
+# curl -c 之类命令产生的 cookie 残留（曾误提交过一次）
+/site-settings
+
+# x18n 运行产物（packages/console）。报告与缓存是本地产物；
+# check-baseline.json / reviews.yml 属于需要提交的基线，单独放行。
+.x18n/report
+.x18n/cache
+
+# 通用杂物
+*.log
+**/*.log
+*.tsbuildinfo
+.wrangler
+
+packages/webapp/.data/

@@ -1,0 +1,119 @@
+/* ==========================================================================
+ * Ionic 适配层：
+ * 1. 基础样式与桥接规则全部放入低优先级 @layer ionic：未分层规则的优先级高于所有分层规则，
+ *    写在层外会压过 Tailwind 工具类与 app-* 语义类（例如模板给 ion-spinner 加的颜色类
+ *    会被层外的 ion-spinner { color } 覆盖）
+ * 2. 只引入必需的基础样式（core/structure/typography 已覆盖 normalize 所需 reset）
+ * 3. 把 Ionic 组件变量桥接到共享 --app-* 令牌，不在本层定义具体外观
+ * ========================================================================== */
+
+@layer ionic {
+    @import '@ionic/vue/css/core.css';
+    @import '@ionic/vue/css/structure.css';
+    @import '@ionic/vue/css/typography.css';
+    @import '@ionic/vue/css/palettes/dark.class.css';
+}
+
+@layer ionic {
+    ion-content {
+        --background: var(--app-page-bg-color);
+        --color: var(--app-text-color-body);
+    }
+
+    ion-toolbar {
+        --background: var(--app-header-bg-color);
+        --color: var(--app-text-color);
+        --border-color: var(--app-border-color-subtle);
+    }
+
+    ion-tab-bar {
+        --background: var(--app-surface);
+        --color: var(--app-text-color-muted);
+        --color-selected: var(--app-primary-color-text);
+        --border: 1px solid var(--app-border-color-subtle);
+    }
+
+    ion-item,
+    ion-input,
+    ion-textarea,
+    ion-select {
+        --background: var(--app-surface);
+        --color: var(--app-text-color);
+        --border-color: var(--app-border-color-subtle);
+        --placeholder-color: var(--app-text-color-placeholder);
+        --highlight-color-focused: var(--app-primary-color);
+    }
+
+    ion-searchbar {
+        --background: var(--app-surface-fill);
+        --color: var(--app-text-color);
+        --placeholder-color: var(--app-text-color-placeholder);
+        --icon-color: var(--app-text-color-muted);
+        --clear-button-color: var(--app-text-color-muted);
+        --border-radius: var(--app-radius-md);
+    }
+
+    ion-modal {
+        --background: var(--app-surface);
+        --color: var(--app-text-color);
+    }
+
+    /* 图片大图预览：透明全屏弹层，背景遮罩沿用 Ionic 自带 backdrop */
+    ion-modal.preview-modal {
+        --background: transparent;
+        --width: 100%;
+        --height: 100%;
+        --border-radius: 0;
+        --box-shadow: none;
+        --backdrop-opacity: 0.82;
+    }
+
+    ion-modal.preview-modal ion-content {
+        --background: transparent;
+    }
+
+    ion-spinner {
+        color: var(--app-primary-color);
+    }
+
+    /* Ionic 全局调色板变量桥接，原生组件（按钮/徽标/行动表等）随主题与品牌色切换。
+     * 必须挂在 body 而不是 :root：--app-primary-color-text / --app-primary-color-deep / --app-primary-color-soft
+     * 这类派生令牌只定义在 body 上，自定义属性只能向下继承，写在 :root 取到的是未定义值。
+     * 深色不需要额外覆写：html.dark 把 --app-* 换成深色值，body 上的 var() 自然跟着变；
+     * 而 Ionic 自带调色板（core.css 的 :root 默认值、dark.class.css 的 html.ion-palette-dark）
+     * 定义在 html 上，对 body 的后代而言只是「继承值」，压不过 body 上直接声明的桥接。 */
+    body {
+        --ion-color-primary: var(--app-primary-color);
+        --ion-color-primary-rgb: var(--app-primary-color-rgb);
+        --ion-color-primary-contrast: var(--app-primary-color-on);
+        --ion-color-primary-contrast-rgb: 255, 255, 255;
+        --ion-color-primary-shade: var(--app-primary-color-deep);
+        --ion-color-primary-tint: var(--app-primary-color);
+
+        --ion-color-success: var(--app-success-color-text);
+        --ion-color-success-contrast: var(--app-white);
+        --ion-color-warning: var(--app-warning-color-text);
+        --ion-color-warning-contrast: var(--app-white);
+        --ion-color-danger: var(--app-error-color-text);
+        --ion-color-danger-contrast: var(--app-white);
+        --ion-color-medium: var(--app-text-color-muted);
+        --ion-color-dark: var(--app-text-color);
+
+        --ion-background-color: var(--app-page-bg-color);
+        --ion-text-color: var(--app-text-color-body);
+        --ion-font-family: var(--app-font-sans);
+        --ion-border-color: var(--app-border-color-subtle);
+
+        /* 弹层（确认框/行动表/轻提示）的底色取表面色：Ionic 默认回退 --ion-background-color（页面底色） */
+        --ion-overlay-background-color: var(--app-surface);
+    }
+
+    /* 上面「继承值压不过 body」有一个例外：dark.class.css 在 iOS 模式下把这几个变量直接声明在
+     * ion-modal 元素自身上（.ion-palette-dark.ios ion-modal），命中元素自身的声明优先于从 body 继承。
+     * 这里用同等特异性、后置声明把弹层拉回共享令牌，否则 iOS 深色下弹层是 Ionic 的中性灰。 */
+    html.ion-palette-dark ion-modal {
+        --ion-background-color: var(--app-page-bg-color);
+        --ion-toolbar-background: var(--app-header-bg-color);
+        --ion-toolbar-border-color: var(--app-border-color-subtle);
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "extends": "@repo/config/typescript/base.json",
+    "compilerOptions": {
+        "lib": ["ESNext"],
+        "types": [],
+        "moduleResolution": "Bundler",
+        "ignoreDeprecations": "6.0"
+    },
+    "include": ["./src/contract/**/*.ts"],
+    "exclude": ["node_modules"]
+}

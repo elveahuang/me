@@ -1,0 +1,60 @@
+# ====================================================================================================
+# Builder
+# ====================================================================================================
+FROM node:24-bookworm AS builder
+
+WORKDIR /app
+
+# Prepare project（先拷贝根清单与各子包 package.json，再执行 corepack enable 与依赖安装，
+# 避免改动任意业务源码就击穿 pnpm install 镜像层缓存；升级根 packageManager 时无需同步改 Dockerfile）
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/commons/package.json ./packages/commons/package.json
+COPY packages/config/package.json ./packages/config/package.json
+COPY packages/webapp/package.json ./packages/webapp/package.json
+RUN corepack enable
+
+# Install（--frozen-lockfile 保证与锁文件一致）
+RUN pnpm install --frozen-lockfile --ignore-scripts
+
+# Copy workspace sources
+COPY packages/commons ./packages/commons
+COPY packages/config ./packages/config
+COPY packages/webapp ./packages/webapp
+COPY scripts ./scripts
+
+# Compile
+RUN pnpm --filter @repo/webapp run build
+
+# ====================================================================================================
+# Runner
+# ====================================================================================================
+FROM node:24-bookworm AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=3000
+
+# 创建专属用户
+RUN addgroup --system --gid 1001 me && \
+    adduser --system --uid 1001 me
+USER me
+
+# 从 builder 阶段提取构建产物、生产依赖与运行脚本
+COPY --from=builder --chown=me:me /app/node_modules ./node_modules
+COPY --from=builder --chown=me:me /app/packages/webapp/node_modules ./packages/webapp/node_modules
+COPY --from=builder --chown=me:me /app/packages/webapp/dist ./packages/webapp/dist
+COPY --from=builder --chown=me:me /app/packages/webapp/package.json ./packages/webapp/package.json
+COPY --from=builder --chown=me:me /app/packages/webapp/scripts/serve.mjs ./packages/webapp/scripts/serve.mjs
+COPY --from=builder --chown=me:me /app/packages/commons ./packages/commons
+
+WORKDIR /app/packages/webapp
+EXPOSE 3000
+
+# 存活探针：/api/health 在 DB 不可用时返回 503，模型未配置时为 degraded 但仍返回 200
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+# 运行 TanStack Start Node 服务
+CMD ["node", "scripts/serve.mjs"]

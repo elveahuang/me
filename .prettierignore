@@ -1,0 +1,12 @@
+.nuxt
+.void
+.cloudflare
+.void-wrangler.jsonc
+dist
+void.lock.json
+auto-imports.d.ts
+typed-router.d.ts
+components.d.ts
+routeTree.gen.ts
+app-icons.ts
+pnpm-lock.yaml

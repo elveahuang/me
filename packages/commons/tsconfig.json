@@ -1,0 +1,9 @@
+{
+    "extends": "@repo/config/typescript/vue.json",
+    "compilerOptions": {
+        "moduleResolution": "Bundler",
+        "ignoreDeprecations": "6.0"
+    },
+    "include": ["./src/contract/**/*.ts", "./src/markdown-export.ts", "./src/markdown-security.ts"],
+    "exclude": ["node_modules"]
+}

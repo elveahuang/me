@@ -1,0 +1,12 @@
+/* 显式声明层顺序：Ionic 基础样式位于 base 与 components 之间，不得压过组件语义类与 Tailwind 工具类 */
+@layer theme, base, ionic, components, utilities;
+
+/* Mobile 样式入口：Tailwind + DaisyUI 基础层（commons）→ Ionic 适配层（无独立组件样式层） */
+@import 'tailwindcss';
+@import '@repo/commons/styles/core.css';
+@import '@repo/commons/styles/daisyui.css';
+@import '@repo/commons/styles/markdown.css';
+@import 'ionic.css';
+
+/* 移动端采用 class 策略的深色模式（由 useTheme 切换 <html class="dark">）；Nuxt UI 也复用同名变体 */
+@custom-variant dark (&:where(.dark, .dark *));

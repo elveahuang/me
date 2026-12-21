@@ -1,0 +1,23 @@
+# 保持 0：本仓所用镜像/私有源的发布时间戳不稳定，设为 1440 会让 --frozen-lockfile 拒绝整份锁文件；
+# 需要供应链窗口时在公共 npm 源环境下改为 1440 并同步重建锁文件
+minimumReleaseAge: 0
+
+packages:
+    - packages/*
+
+overrides:
+    # h3 仍被 @devframes/agentic、@nuxt/fonts、@nuxt/kit/unstorage 等传递依赖拉入多个版本，
+    # 统一到同一补丁版避免重复实例与已知修复缺失
+    h3: 1.15.11
+
+allowBuilds:
+    '@parcel/watcher': true
+    '@prisma/client': true
+    better-sqlite3: true
+    core-js: true
+    core-js-pure: true
+    es5-ext: true
+    esbuild: true
+    sharp: true
+    vue-demi: true
+    workerd: true

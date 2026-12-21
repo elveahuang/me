@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-brand="purple">
+    <head>
+        <meta charset="utf-8" />
+        <title>ME 智能体</title>
+        <base href="/" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+        <meta name="format-detection" content="telephone=no" />
+        <meta name="msapplication-tap-highlight" content="no" />
+        <link rel="shortcut icon" type="image/png" href="/favicon.png" />
+        <!-- add to homescreen for ios -->
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="ME 智能体" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+        <!-- 首屏应用主题（避免深浅色 / 品牌色闪烁），与 useTheme 使用同一存储格式（mode:brand）。
+             存储键已由 ee_theme 改名为 me_theme：先读新键，没有再读旧键，读到旧值时写回新键并删除旧键。
+             内联脚本不能引用打包产物，键名与品牌列表只能手写，改动主题键时两处同步。 -->
+        <script>
+            (function () {
+                try {
+                    var raw = localStorage.getItem('me_theme');
+                    var fromLegacy = false;
+                    if (raw === null) {
+                        raw = localStorage.getItem('ee_theme');
+                        fromLegacy = raw !== null;
+                    }
+                    raw = raw || '';
+                    var parts = raw.split(':');
+                    var mode = parts[0] === 'dark' || parts[0] === 'light' || parts[0] === 'system' ? parts[0] : 'system';
+                    var brands = ['gray', 'red', 'yellow', 'green', 'blue', 'purple'];
+                    var brand = brands.indexOf(parts[1]) >= 0 ? parts[1] : 'purple';
+                    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    var dark = mode === 'dark' || (mode === 'system' && prefersDark);
+                    var el = document.documentElement;
+                    el.dataset.brand = brand;
+                    el.classList.toggle('dark', dark);
+                    el.classList.toggle('ion-palette-dark', dark);
+                    el.style.colorScheme = dark ? 'dark' : 'light';
+                    if (fromLegacy) {
+                        try {
+                            // 旧键迁移：写回规范化后的值并删除旧键，与 useTheme.readStored 同一规则
+                            localStorage.setItem('me_theme', mode + ':' + brand);
+                            localStorage.removeItem('ee_theme');
+                        } catch (e) {}
+                    }
+                } catch (e) {}
+            })();
+        </script>
+    </head>
+    <body>
+        <div id="app"></div>
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>

@@ -1,0 +1,39 @@
+{
+    "name": "@repo/config",
+    "version": "26.4.0",
+    "private": true,
+    "publishConfig": {
+        "access": "public"
+    },
+    "exports": {
+        "./typescript/vue.json": "./src/typescript/vue.json",
+        "./typescript/node.json": "./src/typescript/node.json",
+        "./typescript/base.json": "./src/typescript/base.json",
+        "./stylelint/base": "./src/stylelint/stylelint.config.mjs",
+        "./prettier/base": "./src/prettier/prettier.config.mjs",
+        "./eslint/base": "./src/eslint/eslint.config.mjs",
+        "./commitlint/base": "./src/commitlint/commitlint.config.mjs"
+    },
+    "dependencies": {
+        "@commitlint/config-conventional": "^21.3.0",
+        "@eslint/js": "^10.0.1",
+        "@typescript-eslint/parser": "^8.76.0",
+        "eslint": "^10.17.0",
+        "eslint-plugin-vue": "^10.13.0",
+        "globals": "^17.15.0",
+        "prettier": "^3.10.3",
+        "prettier-plugin-organize-imports": "^4.3.0",
+        "prettier-plugin-tailwindcss": "^0.8.1",
+        "stylelint": "^18.2.0",
+        "stylelint-config-html": "^2.0.0",
+        "stylelint-config-recess-order": "^7.10.2",
+        "typescript": "6.0.3",
+        "typescript-eslint": "^8.76.0",
+        "typescript-plugin-css-modules": "^5.3.1",
+        "vue": "^3.5.48",
+        "vue-eslint-parser": "^10.5.1"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.12"
+    }
+}

@@ -1,0 +1,29 @@
+{
+    "name": "@repo/commons",
+    "version": "26.4.0",
+    "private": true,
+    "publishConfig": {
+        "access": "public"
+    },
+    "exports": {
+        "./styles/core.css": "./src/styles/core.css",
+        "./styles/daisyui.css": "./src/styles/daisyui.css",
+        "./styles/markdown.css": "./src/styles/markdown.css",
+        "./contract": "./src/contract/index.ts",
+        "./markdown-export": "./src/markdown-export.ts",
+        "./markdown-security": "./src/markdown-security.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit && tsc -p tsconfig.contract.json --noEmit"
+    },
+    "dependencies": {
+        "@comark/vue": "^0.10.1",
+        "daisyui": "^5.8.3",
+        "tailwindcss": "^4.3.5"
+    },
+    "devDependencies": {
+        "@repo/config": "workspace:*",
+        "@types/node": "^26.6.12",
+        "typescript": "6.0.3"
+    }
+}

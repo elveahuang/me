@@ -1,0 +1,18 @@
+{
+    "extends": "@repo/config/typescript/vue.json",
+    "compilerOptions": {
+        "types": ["vite/client", "node"],
+        "ignoreDeprecations": "6.0",
+        "baseUrl": ".",
+        "paths": {
+            "~/*": ["./src/*"],
+            "@/*": ["./src/*"],
+            "@commons": ["../commons/src/contract/index.ts"],
+            "@commons/contract": ["../commons/src/contract/index.ts"],
+            "@commons/markdown-export": ["../commons/src/markdown-export.ts"],
+            "@commons/*": ["../commons/src/*"]
+        }
+    },
+    "include": ["src/**/*.ts", "src/**/*.vue", "scripts/**/*.ts", "drizzle.config.ts", "vite.config.mjs"],
+    "exclude": ["node_modules", "dist", ".output", ".tanstack"]
+}

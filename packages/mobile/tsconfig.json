@@ -1,0 +1,13 @@
+{
+    "extends": "@repo/config/typescript/vue.json",
+    "compilerOptions": {
+        "useDefineForClassFields": true,
+        "isolatedModules": true,
+        "paths": {
+            "@/*": ["./src/*"],
+            "@commons/*": ["../commons/src/*"]
+        }
+    },
+    "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "capacitor.config.ts", "vite.config.mjs"],
+    "references": [{ "path": "./tsconfig.node.json" }]
+}

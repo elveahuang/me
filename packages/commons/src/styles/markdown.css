@@ -1,0 +1,296 @@
+/* ==========================================================================
+ * Markdown 内容样式：全部基于共享 --app-* 令牌，深浅色随 html.dark / 品牌切换，
+ * 不再依赖 github-markdown-css 的系统 prefers-color-scheme 变量。
+ * 放入 @layer components：允许模板中的 Tailwind 工具类（如字号）按需覆盖。
+ * ========================================================================== */
+
+@layer components {
+    .markdown-body {
+        font-family: var(--app-font-sans);
+        font-size: var(--app-font-size-sm);
+        line-height: var(--app-line-height-prose);
+        color: var(--app-text-color-body);
+        overflow-wrap: anywhere;
+        background-color: transparent;
+    }
+
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3,
+    .markdown-body h4,
+    .markdown-body h5,
+    .markdown-body h6 {
+        padding-bottom: 0;
+        margin: var(--app-space-lg) 0 var(--app-space-xs);
+        font-weight: 600;
+        line-height: var(--app-line-height-title);
+        color: var(--app-text-color);
+        border-bottom: 0;
+    }
+
+    .markdown-body h1:first-child,
+    .markdown-body h2:first-child,
+    .markdown-body h3:first-child,
+    .markdown-body h4:first-child,
+    .markdown-body h5:first-child,
+    .markdown-body h6:first-child {
+        margin-top: 0;
+    }
+
+    .markdown-body h1 {
+        font-size: var(--app-font-size-xl);
+    }
+
+    .markdown-body h2 {
+        font-size: var(--app-font-size-lg);
+    }
+
+    .markdown-body h3 {
+        font-size: var(--app-font-size-sm);
+    }
+
+    .markdown-body h4,
+    .markdown-body h5,
+    .markdown-body h6 {
+        font-size: var(--app-font-size-sm);
+        color: var(--app-text-color-body);
+    }
+
+    .markdown-body p {
+        margin: 0 0 var(--app-space-sm);
+        line-height: var(--app-line-height-prose);
+    }
+
+    .markdown-body p:last-child {
+        margin-bottom: 0;
+    }
+
+    .markdown-body ul,
+    .markdown-body ol {
+        padding-left: 1.5em;
+        margin: 0 0 var(--app-space-sm);
+    }
+
+    .markdown-body li {
+        margin: 2px 0;
+        line-height: var(--app-line-height-prose);
+    }
+
+    .markdown-body li + li {
+        margin-top: 4px;
+    }
+
+    .markdown-body li > p {
+        margin-bottom: var(--app-space-xs);
+    }
+
+    .markdown-body li::marker {
+        color: var(--app-text-color-muted);
+    }
+
+    .markdown-body strong {
+        font-weight: 600;
+        color: var(--app-text-color);
+    }
+
+    .markdown-body em {
+        font-style: italic;
+    }
+
+    .markdown-body del {
+        color: var(--app-text-color-muted);
+    }
+
+    .markdown-body a {
+        color: var(--app-primary-color-text);
+        /* 常驻下划线：正文是中性色，链接与它的颜色对比远低于 WCAG 1.4.1 要求的 3:1，
+         * 只靠颜色区分时用户无法辨认文字里哪些可点击。下划线不依赖主题色。 */
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+        border-bottom: 0;
+    }
+
+    .markdown-body a:hover {
+        text-decoration-thickness: 2px;
+    }
+
+    .markdown-body blockquote {
+        padding: 2px 0 2px var(--app-space-sm);
+        margin: 0 0 var(--app-space-sm);
+        color: var(--app-text-color-muted);
+        border-left: 3px solid var(--app-border-color-strong);
+        border-radius: 0 var(--app-radius-xs) var(--app-radius-xs) 0;
+    }
+
+    .markdown-body blockquote > :last-child {
+        margin-bottom: 0;
+    }
+
+    .markdown-body hr {
+        height: 0;
+        margin: var(--app-space-md) 0;
+        background: none;
+        border: 0;
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    .markdown-body code,
+    .markdown-body kbd,
+    .markdown-body tt,
+    .markdown-body samp {
+        padding: 1px 5px;
+        font-family: var(--app-font-mono);
+        font-size: var(--app-font-size-xs);
+        color: var(--app-text-color);
+        background-color: var(--app-surface-fill-lighter);
+        border-radius: var(--app-radius-xs);
+    }
+
+    .markdown-body pre {
+        padding: var(--app-space-sm) var(--app-space-md);
+        margin: 0 0 var(--app-space-sm);
+        overflow-x: auto;
+        font-size: var(--app-font-size-sm);
+        line-height: 1.6;
+        color: var(--app-text-color);
+        background-color: var(--app-surface-fill-lighter);
+        border: 1px solid var(--app-border-color-subtle);
+        border-radius: var(--app-radius-sm);
+    }
+
+    .markdown-body pre code {
+        padding: 0;
+        font-size: inherit;
+        background-color: transparent;
+        border-radius: 0;
+    }
+
+    .markdown-body table {
+        display: block;
+        width: max-content;
+        min-width: 100%;
+        max-width: 100%;
+        margin: 0 0 var(--app-space-sm);
+        overflow-x: auto;
+        overflow-y: hidden;
+        font-size: var(--app-font-size-sm);
+        border-spacing: 0;
+        border-collapse: collapse;
+        scrollbar-width: thin;
+        border-radius: var(--app-radius-sm);
+    }
+
+    .markdown-body table::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .markdown-body table::-webkit-scrollbar-thumb {
+        background-color: var(--app-border-color-strong);
+        border-radius: var(--app-radius-pill);
+    }
+
+    .markdown-body th,
+    .markdown-body td {
+        padding: 6px 12px;
+        line-height: 1.6;
+        word-break: normal;
+        white-space: normal;
+        border: 1px solid var(--app-border-color-subtle);
+    }
+
+    .markdown-body th {
+        font-weight: 600;
+        color: var(--app-text-color);
+        text-align: left;
+        white-space: nowrap;
+        background-color: var(--app-surface-fill-lighter);
+    }
+
+    .markdown-body td {
+        color: var(--app-text-color-body);
+        background-color: transparent;
+    }
+
+    .markdown-body table tr {
+        background-color: transparent;
+    }
+
+    .markdown-body table tr:nth-child(2n) {
+        background-color: var(--app-surface-fill-light);
+    }
+
+    .markdown-body img {
+        max-width: 100%;
+        border-radius: var(--app-radius-sm);
+    }
+
+    .markdown-body details {
+        margin-bottom: var(--app-space-sm);
+    }
+
+    .markdown-body details summary {
+        color: var(--app-text-color);
+        cursor: pointer;
+    }
+
+    .markdown-body .footnotes {
+        font-size: var(--app-font-size-xs);
+        color: var(--app-text-color-muted);
+        border-top: 1px solid var(--app-border-color-subtle);
+    }
+
+    /* 用户气泡内 Markdown：继承气泡前景色，代码块/表格/引用使用 on-brand 半透明层 */
+    .app-bubble-user .markdown-body {
+        --markdown-fg: currentcolor;
+        color: inherit;
+        background-color: transparent;
+    }
+
+    .app-bubble-user .markdown-body,
+    .app-bubble-user .markdown-body code,
+    .app-bubble-user .markdown-body blockquote,
+    .app-bubble-user .markdown-body a,
+    .app-bubble-user .markdown-body strong,
+    .app-bubble-user .markdown-body h1,
+    .app-bubble-user .markdown-body h2,
+    .app-bubble-user .markdown-body h3,
+    .app-bubble-user .markdown-body h4,
+    .app-bubble-user .markdown-body h5,
+    .app-bubble-user .markdown-body h6,
+    .app-bubble-user .markdown-body th {
+        color: inherit;
+    }
+
+    .app-bubble-user .markdown-body code {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 18%, transparent);
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    }
+
+    .app-bubble-user .markdown-body pre {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 26%, transparent);
+    }
+
+    .app-bubble-user .markdown-body blockquote {
+        border-left-color: color-mix(in oklab, var(--app-primary-color-on) 45%, transparent);
+    }
+
+    .app-bubble-user .markdown-body a {
+        color: inherit;
+        text-decoration-color: color-mix(in oklab, var(--app-primary-color-on) 70%, transparent);
+    }
+
+    .app-bubble-user .markdown-body th,
+    .app-bubble-user .markdown-body td {
+        border-color: color-mix(in oklab, var(--app-primary-color-on) 30%, transparent);
+    }
+
+    .app-bubble-user .markdown-body th {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 16%, transparent);
+    }
+
+    .app-bubble-user .markdown-body table tr:nth-child(2n) {
+        background-color: color-mix(in oklab, var(--app-primary-color-on) 8%, transparent);
+    }
+}

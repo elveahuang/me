@@ -1,0 +1,6 @@
+/* Webapp 样式入口：Tailwind + DaisyUI 基础层（commons）→ Nuxt UI 适配层（无独立组件样式层） */
+@import 'tailwindcss';
+@import '@repo/commons/styles/core.css';
+@import '@repo/commons/styles/daisyui.css';
+@import '@repo/commons/styles/markdown.css';
+@import 'nuxt.css';
