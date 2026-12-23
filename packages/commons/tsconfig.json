@@ -4,6 +4,15 @@
         "moduleResolution": "Bundler",
         "ignoreDeprecations": "6.0"
     },
-    "include": ["./src/contract/**/*.ts", "./src/markdown-export.ts", "./src/markdown-security.ts"],
+    "include": [
+        "./src/contract/**/*.ts",
+        "./src/i18n/**/*.ts",
+        "./src/markdown/**/*.ts",
+        "./src/query/**/*.ts",
+        "./src/preferences/**/*.ts",
+        "./src/theme/**/*.ts",
+        "./src/upload/client.ts",
+        "./src/chat/client.ts"
+    ],
     "exclude": ["node_modules"]
 }

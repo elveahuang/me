@@ -10,7 +10,19 @@ import vueParser from 'vue-eslint-parser';
 export default defineConfig(
     {
         name: 'app/ignores',
-        ignores: ['**/node_modules/', '**/vendor/', '**/dist/', '**/routeTree.gen.ts', '**/app-icons.ts', '**/auto-imports.d.ts', '**/components.d.ts'],
+        ignores: [
+            '**/node_modules/',
+            '**/vendor/',
+            '**/dist/',
+            '**/.output/',
+            '**/.nitro/',
+            '**/.tanstack/',
+            '**/.vinxi/',
+            '**/routeTree.gen.ts',
+            '**/app-icons.ts',
+            '**/auto-imports.d.ts',
+            '**/components.d.ts',
+        ],
     },
     {
         name: 'app/js',
@@ -73,7 +85,16 @@ export default defineConfig(
     },
     {
         name: 'app/env-browser',
-        files: ['packages/mobile/src/**/*.{ts,tsx,vue}', 'packages/webapp/src/**/*.{ts,tsx,vue}', 'packages/commons/src/markdown-export.ts'],
+        files: [
+            'packages/mobile/src/**/*.{ts,tsx,vue}',
+            'packages/webapp/src/**/*.{ts,tsx,vue}',
+            'packages/commons/src/i18n/**/*.ts',
+            'packages/commons/src/markdown/**/*.ts',
+            'packages/commons/src/query/**/*.ts',
+            'packages/commons/src/preferences/**/*.ts',
+            'packages/commons/src/theme/**/*.ts',
+            'packages/commons/src/upload/client.ts',
+        ],
         ignores: ['packages/webapp/src/server.ts', 'packages/webapp/src/server/**/*.ts', 'packages/webapp/src/routes/api/**/*.ts'],
         languageOptions: {
             globals: {

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { matchesAgentCategory, type AgentSummary } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useFavorites } from '@commons/preferences';
+import { useQuery } from '@tanstack/vue-query';
 import { IonButtons, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonSearchbar, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api, fetchSession } from '../api/auth';
 import BulletinBanner from '../components/BulletinBanner.vue';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
+import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { useTheme } from '../composables/useTheme';
 import { useUnread } from '../composables/useUnread';
 import PageShell from './PageShell.vue';
@@ -14,28 +17,24 @@ const { t } = useI18n();
 const { toggleMode } = useTheme();
 const { unread, refresh: refreshUnread } = useUnread();
 
-const agents = ref<AgentSummary[]>([]);
 const searchKeyword = ref('');
-const favorites = ref<string[]>([]);
+const { favorites, toggleFavorite: toggleFavoriteId } = useFavorites();
 const userName = ref('');
-// 首帧即加载态：数据要等 onMounted/onIonViewWillEnter 之后的请求，初值 false 会让「暂无…」空态先闪一帧
-const { loading, error, begin } = useSequencedLoad();
+const activeCategory = ref('all');
 
-/** 下拉刷新与标签页回场刷新并发：先发后回的旧响应会把新列表写回去（守卫在 useSequencedLoad） */
+const agentsQuery = useQuery({
+    queryKey: queryKeys.agents.list(),
+    queryFn: async ({ signal }) => (await api<AgentSummary[]>('/api/agents', { signal })) ?? [],
+    staleTime: 30_000,
+});
+const agents = computed<AgentSummary[]>(() => (agentsQuery.isError.value ? [] : (agentsQuery.data.value ?? [])));
+// 首帧即加载态
+const loading = computed(() => agentsQuery.isPending.value && !agentsQuery.data.value);
+const error = computed(() => (agentsQuery.error.value ? loadErrorMessage(agentsQuery.error.value) : ''));
+
+/** 下拉刷新与标签页回场刷新并发：Query 按 queryKey 合并正在进行的请求并按请求代次丢弃旧结果 */
 async function loadAgents() {
-    const guard = begin();
-    try {
-        const res = await api<AgentSummary[]>('/api/agents');
-        if (guard.isStale()) return;
-        agents.value = res;
-    } catch (e) {
-        if (guard.isStale()) return;
-        // 失败时清空列表：否则只剩空态文案，"接口挂了"会被读成"还没有智能体"
-        agents.value = [];
-        error.value = loadErrorMessage(e);
-    } finally {
-        guard.finish();
-    }
+    await agentsQuery.refetch();
 }
 
 async function handleRefresh(event: CustomEvent) {
@@ -44,21 +43,14 @@ async function handleRefresh(event: CustomEvent) {
 }
 
 onMounted(() => {
-    try {
-        // 与 BulletinBanner / Web 端 chat/index 同一护栏：localStorage 里可能是任何合法 JSON
-        // （旧版本或手工改动），try/catch 只挡住解析失败。存进 null/数字/对象时
-        // favorites.includes(...) 会在渲染期抛 TypeError，整个首页白屏。
-        const raw = JSON.parse(localStorage.getItem('mobile_favorite_agents') || '[]');
-        favorites.value = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
-    } catch {
-        favorites.value = [];
-    }
+    // 收藏状态由共享 store 初始化并负责 localStorage 解析与旧键迁移
+    void favorites.value;
 });
 
 // Ionic 标签页组件会随切换保活，onMounted 只在首次触发；
 // 每次进入 Home 标签时刷新列表/角标/昵称，避免从聊天等页面返回后看到旧数据。
 onIonViewWillEnter(() => {
-    loadAgents();
+    void loadAgents();
     void refreshUnread();
     void loadUserName();
 });
@@ -68,21 +60,10 @@ async function loadUserName() {
     userName.value = session?.user?.name ?? '';
 }
 
-const activeCategory = ref('all');
-
 function toggleFavorite(id: string, event: Event) {
     event.preventDefault();
     event.stopPropagation();
-    if (favorites.value.includes(id)) {
-        favorites.value = favorites.value.filter((f) => f !== id);
-    } else {
-        favorites.value.push(id);
-    }
-    try {
-        localStorage.setItem('mobile_favorite_agents', JSON.stringify(favorites.value));
-    } catch {
-        // ignore
-    }
+    toggleFavoriteId(id);
 }
 
 const filteredAgents = computed(() => {

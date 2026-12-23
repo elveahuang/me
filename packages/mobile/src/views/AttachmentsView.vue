@@ -8,6 +8,8 @@ import {
     type AttachmentsResponse,
     type PresetItem,
 } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import {
     IonActionSheet,
     IonBackButton,
@@ -29,7 +31,7 @@ import AppPagination from '../components/AppPagination.vue';
 import { useDialog } from '../composables/useDialog';
 import { useFlashSuccess } from '../composables/useFlashSuccess';
 import { useIonContentScroll } from '../composables/useIonContentScroll';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
+import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { isNativeShell, pickFiles, uploadAttachment } from '../composables/useUpload';
 import { renderableMediaUrl } from '../utils/media-url';
 import { safeExternalUrl } from '../utils/nav-link';
@@ -37,24 +39,46 @@ import PageShell from './PageShell.vue';
 
 const { t, locale } = useI18n();
 const { confirmDialog } = useDialog();
+const queryClient = useQueryClient();
 
 /** 原生壳才提供「拍照/相册」入口，浏览器保留单文件选择器即可 */
 const nativeShell = isNativeShell();
 
-const items = ref<AttachmentRecord[]>([]);
-const total = ref(0);
 const page = ref(1);
 const pageSize = 10;
-// 首帧即加载态：数据要等 onMounted/onIonViewWillEnter 之后的请求，初值 false 会让「暂无…」空态先闪一帧
-const { loading, error, begin } = useSequencedLoad();
-const uploading = ref(false);
-const { success, flashSuccess } = useFlashSuccess(3000);
 const keyword = ref('');
 const category = ref('all');
+const actionError = ref('');
+const uploading = ref(false);
+const { success, flashSuccess } = useFlashSuccess(3000);
 const showCategorySheet = ref(false);
 const progress = ref(0);
 /** 切换筛选 / 翻页后让内容区回到顶部（见 useIonContentScroll） */
 const { contentRef, scrollToTop } = useIonContentScroll();
+
+const listQuery = useQuery({
+    queryKey: computed(() =>
+        queryKeys.attachments.list({
+            page: page.value,
+            pageSize,
+            category: category.value === 'all' ? '' : category.value,
+            keyword: keyword.value.trim(),
+        }),
+    ),
+    queryFn: async ({ signal }) => {
+        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
+        if (category.value !== 'all') query.set('category', category.value);
+        if (keyword.value.trim()) query.set('keyword', keyword.value.trim());
+        return api<AttachmentsResponse>(`/api/attachments?${query.toString()}`, { signal });
+    },
+    staleTime: 30_000,
+});
+
+const items = computed<AttachmentRecord[]>(() => (listQuery.isError.value ? [] : (listQuery.data.value?.attachments ?? [])));
+const total = computed(() => (listQuery.isError.value ? 0 : (listQuery.data.value?.total ?? 0)));
+// 首帧即加载态
+const loading = computed(() => listQuery.isPending.value && !listQuery.data.value);
+const error = computed(() => actionError.value || (listQuery.error.value ? loadErrorMessage(listQuery.error.value) : ''));
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 /** 是否处于筛选 / 搜索条件下：决定空态文案是「没有附件」还是「没有匹配结果」 */
@@ -74,35 +98,10 @@ const categoryActions = computed(() => [
     { text: t('common.cancel'), role: 'cancel' },
 ]);
 
-/** 分类切换、搜索防抖与下拉刷新共用 load()：先发后回的旧响应会把上一个条件的列表写回来（守卫在 useSequencedLoad） */
+/** 分类切换、搜索防抖与下拉刷新共用 refetch：先发后回的旧响应由 Query 按 queryKey 丢弃 */
 async function load(reset = false) {
-    const guard = begin();
     if (reset) page.value = 1;
-    try {
-        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
-        if (category.value !== 'all') query.set('category', category.value);
-        if (keyword.value.trim()) query.set('keyword', keyword.value.trim());
-        const data = await api<AttachmentsResponse>(`/api/attachments?${query.toString()}`);
-        if (guard.isStale()) return;
-        items.value = data.attachments;
-        total.value = data.total;
-        // 删除末页最后一条后 page 会越界，钳回最后一页而不是停在越界的空页
-        const maxPage = Math.max(1, Math.ceil(data.total / pageSize));
-        if (page.value > maxPage) {
-            page.value = maxPage;
-            void load();
-            return;
-        }
-    } catch (e) {
-        if (guard.isStale()) return;
-        // 失败时清空列表：否则列表走空态，"接口挂了"会被读成"还没有附件"；
-        // 分页脚注按 total 渲染，留着上一次成功的 total 会与错误横幅并存且页码可点
-        items.value = [];
-        total.value = 0;
-        error.value = loadErrorMessage(e);
-    } finally {
-        guard.finish();
-    }
+    await listQuery.refetch();
 }
 
 async function handleRefresh(event: CustomEvent) {
@@ -149,13 +148,13 @@ function resetFilters() {
  * iOS / Safari 只认「用户手势内」的点击，先 await 别的请求再打开会被静默拒绝。
  */
 async function pickAndUpload(source: 'file' | 'photo' = 'file') {
-    error.value = '';
+    actionError.value = '';
     success.value = '';
     let files: Awaited<ReturnType<typeof pickFiles>> = [];
     try {
         files = source === 'photo' ? await pickFiles({ source: 'photo', accept: 'image/*' }) : await pickFiles({ accept: '*/*', multiple: true });
     } catch (e) {
-        error.value = extractApiError(e, t('common.error'));
+        actionError.value = extractApiError(e, t('common.error'));
         return;
     }
     if (!files.length) return;
@@ -183,7 +182,7 @@ async function pickAndUpload(source: 'file' | 'photo' = 'file') {
         flashSuccess(t('attachments.uploadedCount', { n: done }));
         await load(true);
     }
-    if (failures.length) error.value = failures.join(t('common.listSep'));
+    if (failures.length) actionError.value = failures.join(t('common.listSep'));
 }
 
 async function remove(item: AttachmentRecord) {
@@ -191,9 +190,9 @@ async function remove(item: AttachmentRecord) {
     try {
         await api(`/api/attachments/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'), 2500);
-        await load();
+        await queryClient.invalidateQueries({ queryKey: queryKeys.attachments.all });
     } catch (e) {
-        error.value = extractApiError(e, t('common.error'));
+        actionError.value = extractApiError(e, t('common.error'));
     }
 }
 
@@ -207,7 +206,7 @@ async function openAttachment(item: AttachmentRecord) {
         if (!target) throw new Error('empty');
         window.open(target, '_blank', 'noopener');
     } catch (e) {
-        error.value = extractApiError(e, t('common.error'));
+        actionError.value = extractApiError(e, t('common.error'));
     }
 }
 

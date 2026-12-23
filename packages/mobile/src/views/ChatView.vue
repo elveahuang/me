@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { Markdown } from '@comark/vue';
 import jsonRender from '@comark/vue/plugins/json-render';
-import { extractApiError, extractPlainText, formatBytes, type AgentSummary, type AttachmentRecord, type AttachmentsResponse } from '@commons/contract';
-import { secureMarkdownPlugins } from '@commons/markdown-security';
+import {
+    extractApiError,
+    extractPlainText,
+    formatBytes,
+    isImeEnter,
+    type AgentSummary,
+    type AttachmentRecord,
+    type AttachmentsResponse,
+} from '@commons/contract';
+import { secureMarkdownPlugins } from '@commons/markdown';
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/vue';
 import type { UIMessage } from 'ai/ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -232,7 +240,7 @@ function fillPrompt(prompt: string) {
 }
 
 function onInputEnter(event: KeyboardEvent) {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeEnter(event)) return;
     void handleSubmit();
 }
 
@@ -382,7 +390,7 @@ watch(
                                         </a>
                                     </div>
                                     <Suspense v-else-if="seg.kind === 'text'">
-                                        <Markdown :value="seg.value" :plugins="plugins" :components="uiComponents" class="markdown-body" />
+                                        <Markdown :value="seg.value" :plugins="plugins" :components="uiComponents" :streaming="false" class="markdown-body" />
                                         <template #fallback>
                                             <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                                         </template>

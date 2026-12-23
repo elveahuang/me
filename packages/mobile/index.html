@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-brand="purple">
+<html lang="zh-CN">
     <head>
         <meta charset="utf-8" />
         <title>ME 智能体</title>
@@ -33,10 +33,10 @@
                     var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
                     var dark = mode === 'dark' || (mode === 'system' && prefersDark);
                     var el = document.documentElement;
-                    el.dataset.brand = brand;
                     el.classList.toggle('dark', dark);
                     el.classList.toggle('ion-palette-dark', dark);
                     el.style.colorScheme = dark ? 'dark' : 'light';
+                    window.__ME_THEME_BRAND__ = brand;
                     if (fromLegacy) {
                         try {
                             // 旧键迁移：写回规范化后的值并删除旧键，与 useTheme.readStored 同一规则
@@ -48,7 +48,13 @@
             })();
         </script>
     </head>
-    <body>
+    <body class="app-theme-purple">
+        <script>
+            (function () {
+                var brand = window.__ME_THEME_BRAND__ || 'purple';
+                document.body.className = 'app-theme-' + brand;
+            })();
+        </script>
         <div id="app"></div>
         <script type="module" src="/src/main.ts"></script>
     </body>

@@ -450,7 +450,7 @@ export const userMembershipsRelations = relations(userMemberships, ({ one }) => 
 // OBJECT STORAGE（S3 协议：RustFS / MinIO / AWS S3 / 阿里云 OSS 等）
 // ==========================================
 // 附件本体存放在对象存储，数据库只保存元数据与对象 key。
-// accessKeyId / secretAccessKey 属敏感字段，接口返回时必须脱敏（见 server/utils/storage.ts）。
+// accessKeyId / secretAccessKey 属敏感字段，接口返回时必须脱敏（见 server/utils/storage/）。
 export const storageConfigs = pgTable('storage_configs', {
     id: text('id').primaryKey(),
     name: text('name').notNull(),

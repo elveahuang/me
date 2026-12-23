@@ -3,7 +3,7 @@ import { extractApiError, formatBytes, formatDateTime, isQuotaError, type Attach
 import type { AgentDetail, AgentSummary } from '@commons/contract';
 import type { UIMessage } from 'ai/ui';
 import { useI18n } from 'vue-i18n';
-import { downloadMarkdownFile, formatConversationMarkdown } from '@commons/markdown-export';
+import { downloadMarkdownFile, formatConversationMarkdown } from '@commons/markdown';
 import { useChatAttachments } from '~/composables/useChatAttachments';
 import { buildSendContent, createChatState, toClientMessages, toExportMessages, type ChatState } from '~/composables/useAiChat';
 import { Link } from '@tanstack/vue-router';

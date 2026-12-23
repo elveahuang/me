@@ -1,5 +1,7 @@
-import { extractApiError, type AttachmentRecord, type AttachmentsResponse, type ChatFilePart } from '@commons/contract';
-import { ref } from 'vue';
+import { extractApiError, type AttachmentRecord, type ChatFilePart } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { uploadAttachmentFile, type UploadLabels } from '~/lib/upload';
 
@@ -25,11 +27,24 @@ export function useChatAttachments() {
     /** 待发送的附件（发送成功后清空；失败时保留，避免用户重选） */
     const pendingAttachments = ref<AttachmentRecord[]>([]);
     const attachPickerOpen = ref(false);
-    const attachOptions = ref<AttachmentRecord[]>([]);
-    const attachLoading = ref(false);
     const attachError = ref('');
     const chatFileInput = ref<HTMLInputElement | null>(null);
     const uploadingInChat = ref(false);
+    const queryClient = useQueryClient();
+
+    const attachPickerQuery = useQuery(() => ({
+        queryKey: queryKeys.attachments.picker(),
+        queryFn: async ({ signal }) => {
+            const res = await $fetch<{ attachments: AttachmentRecord[] }>('/api/attachments', { query: { pageSize: 25 }, signal });
+            return res.attachments ?? [];
+        },
+        enabled: attachPickerOpen.value,
+    }));
+    const attachOptions = computed<AttachmentRecord[]>(() => attachPickerQuery.data.value ?? []);
+    const attachLoading = computed(() => attachPickerQuery.isPending.value && !attachPickerQuery.data.value);
+    const attachDisplayError = computed(
+        () => attachError.value || (attachPickerQuery.error.value ? extractApiError(attachPickerQuery.error.value, t('common.loadFailed')) : ''),
+    );
 
     /**
      * 把待发送附件解析成 AI SDK UIMessage 的 file parts。
@@ -61,19 +76,11 @@ export function useChatAttachments() {
         });
     }
 
-    /** 打开附件选择器：拉取最近上传的附件供选择 */
-    async function openAttachPicker() {
-        attachPickerOpen.value = true;
-        attachLoading.value = true;
+    /** 打开附件选择器：拉取最近上传的附件供选择（由 Query 统一缓存与去重） */
+    function openAttachPicker() {
         attachError.value = '';
-        try {
-            const res = await $fetch<AttachmentsResponse>('/api/attachments', { query: { pageSize: 25 } });
-            attachOptions.value = res.attachments;
-        } catch (e) {
-            attachError.value = extractApiError(e, t('common.loadFailed'));
-        } finally {
-            attachLoading.value = false;
-        }
+        attachPickerOpen.value = true;
+        void queryClient.invalidateQueries({ queryKey: queryKeys.attachments.picker() });
     }
 
     function pickAttachment(item: AttachmentRecord) {
@@ -121,7 +128,7 @@ export function useChatAttachments() {
         attachPickerOpen,
         attachOptions,
         attachLoading,
-        attachError,
+        attachError: attachDisplayError,
         chatFileInput,
         uploadingInChat,
         resolveChatParts,

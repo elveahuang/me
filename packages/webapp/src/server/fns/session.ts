@@ -1,4 +1,5 @@
 import type { SessionUser } from '@commons/contract';
+import { normalizeDefaultLocale, parseLocaleFromCookieHeader } from '@commons/i18n';
 import { createServerFn } from '@tanstack/vue-start';
 import { getRequestHeaders } from '@tanstack/vue-start/server';
 import { parseCookieHeader } from '~/lib/cookies';
@@ -57,8 +58,7 @@ export const getServerBootstrap = createServerFn({ method: 'GET' }).handler(asyn
     const headers = getRequestHeaders();
     const cookies = parseCookieHeader(headers.get('cookie') ?? undefined);
     const settings = getCurrentSystemSettings();
-    const locale: 'zh-CN' | 'en-US' =
-        cookies.app_locale === 'en-US' ? 'en-US' : cookies.app_locale === 'zh-CN' ? 'zh-CN' : settings.defaultLocale === 'en-US' ? 'en-US' : 'zh-CN';
+    const locale = parseLocaleFromCookieHeader(headers.get('cookie')) ?? normalizeDefaultLocale(settings.defaultLocale);
     // 品牌偏好 cookie 已更名为 me_theme_brand；旧名 ee_theme_brand 仅作读取回退
     const brand = cookies.me_theme_brand ?? cookies.ee_theme_brand ?? null;
     const colorMode = headers.get('x-me-color-mode') ?? null;

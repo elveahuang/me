@@ -1,4 +1,5 @@
 import ui from '@nuxt/ui/vue-plugin';
+import { VueQueryPlugin, type QueryClient } from '@tanstack/vue-query';
 import { RouterProvider } from '@tanstack/vue-router';
 import { configureHydrationSuppressions, hydrateStart } from '@tanstack/vue-start/client';
 import { createSSRApp, defineComponent, h } from 'vue';
@@ -29,6 +30,9 @@ hydrateStart().then((router) => {
 
     const app = createSSRApp(Root);
     app.use(ui);
+    // SSR 的 QueryClient 由 router 的 SSR 集成注入（useQueryClient 可读取），客户端复用 router context 上的同一实例
+    const routerContext = router.options.context as { queryClient?: QueryClient } | undefined;
+    app.use(VueQueryPlugin, { queryClient: routerContext?.queryClient });
     const i18n = createI18n({
         legacy: false,
         globalInjection: true,

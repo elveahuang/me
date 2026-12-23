@@ -12,6 +12,7 @@ export function useAppLocale() {
         if (typeof document !== 'undefined') {
             writeLocaleCookie(next);
             writeStoredLocale(next);
+            document.documentElement.lang = next;
         }
     }
 

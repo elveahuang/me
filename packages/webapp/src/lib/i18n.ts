@@ -1,4 +1,16 @@
-export type AppLocale = 'zh-CN' | 'en-US';
+import {
+    APP_LOCALES,
+    DEFAULT_LOCALE,
+    LOCALE_COOKIE_KEY,
+    LOCALE_STORAGE_KEY,
+    isAppLocale,
+    normalizeDefaultLocale,
+    parseLocaleFromCookieHeader,
+    type AppLocale,
+} from '@commons/i18n';
+
+export { APP_LOCALES, DEFAULT_LOCALE, isAppLocale, normalizeDefaultLocale, parseLocaleFromCookieHeader };
+export type { AppLocale };
 
 export interface AppSiteSettings {
     siteTitle: string;
@@ -9,22 +21,14 @@ export interface AppSiteSettings {
 
 export const DEFAULT_SITE_SETTINGS: AppSiteSettings = {
     siteTitle: 'ME',
-    defaultLocale: 'zh-CN',
+    defaultLocale: DEFAULT_LOCALE,
     themeMode: 'system',
     themeBrand: 'purple',
 };
 
-export function isAppLocale(value: unknown): value is AppLocale {
-    return value === 'zh-CN' || value === 'en-US';
-}
-
-export function normalizeDefaultLocale(value: string | undefined): AppLocale {
-    return isAppLocale(value) ? value : 'zh-CN';
-}
-
 function readStoredLocale(): string | null {
     try {
-        return localStorage.getItem('app_locale');
+        return localStorage.getItem(LOCALE_STORAGE_KEY);
     } catch {
         return null;
     }
@@ -32,7 +36,7 @@ function readStoredLocale(): string | null {
 
 export function writeStoredLocale(value: AppLocale) {
     try {
-        localStorage.setItem('app_locale', value);
+        localStorage.setItem(LOCALE_STORAGE_KEY, value);
     } catch {
         // 写不进去不影响本会话，cookie 已同步
     }
@@ -40,7 +44,7 @@ export function writeStoredLocale(value: AppLocale) {
 
 export function writeLocaleCookie(value: AppLocale, maxAge = 60 * 60 * 24 * 365) {
     try {
-        document.cookie = `app_locale=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
+        document.cookie = `${LOCALE_COOKIE_KEY}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
     } catch {
         // ignore
     }

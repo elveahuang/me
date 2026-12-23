@@ -1,5 +1,7 @@
 import { useChat } from '@ai-sdk/vue';
+import { createChatTransport, draftConversationId, toClientMessages } from '@commons/chat/client';
 import {
+    attachmentIdOf,
     buildChatSendInput,
     extractApiError,
     extractToolNames,
@@ -15,8 +17,8 @@ import {
     type ChatSendInput,
     type ConversationSummary,
 } from '@commons/contract';
-import { formatConversationMarkdown } from '@commons/markdown-export';
-import { DefaultChatTransport, type UIMessage } from 'ai/ui';
+import { formatConversationMarkdown } from '@commons/markdown';
+import type { UIMessage } from 'ai/ui';
 import { computed, effectScope, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue';
 import { api, apiUrl, getToken } from '../api/auth';
 
@@ -47,9 +49,7 @@ export interface UseMobileChatOptions {
     onCloseHistoryModal?: () => void;
 }
 
-export function attachmentIdOf(url: string): string | null {
-    return /^\/api\/attachments\/([^/]+)\/raw$/.exec(url)?.[1] ?? null;
-}
+export { attachmentIdOf };
 
 /** 释放旧实例：先停流再销毁作用域，避免旧流继续消费 */
 function disposeChat(instance: OwnedChatState | null) {
@@ -196,28 +196,19 @@ export function useMobileChat(options: UseMobileChatOptions) {
     function buildChat(convId: string | null, history: UIMessage[] = []): OwnedChatState {
         // 草稿 / 新会话 / 历史会话都经这里换 Chat 实例：换会话就清掉媒体负缓存，重新给图片一次加载机会
         failedMedia.value = new Set();
-        const transport = new DefaultChatTransport<UIMessage>({
-            api: apiUrl('/api/chat'),
-            credentials: 'include',
+        const transport = createChatTransport({
+            url: apiUrl('/api/chat'),
+            agentId: agentId.value,
+            conversationId: convId,
             headers: (): Record<string, string> => {
                 const token = getToken();
                 return token ? { Authorization: `Bearer ${token}` } : {};
-            },
-            prepareSendMessagesRequest: ({ messages }) => {
-                const lastUser = [...messages].reverse().find((message) => message.role === 'user');
-                return {
-                    body: {
-                        agentId: agentId.value,
-                        conversationId: convId ?? undefined,
-                        messages: lastUser ? [lastUser] : [],
-                    },
-                };
             },
         });
         const scope = effectScope();
         const chatApi = scope.run(() =>
             useChat<UIMessage>(() => ({
-                id: convId ?? `draft-${crypto.randomUUID()}`,
+                id: convId ?? draftConversationId(),
                 messages: history,
                 transport,
             })),
@@ -281,14 +272,7 @@ export function useMobileChat(options: UseMobileChatOptions) {
         try {
             const res = await api<{ messages: ChatMessage[] }>(`/api/conversations/${encodeURIComponent(conv.id)}`);
             if (token !== chatToken) return;
-            chat.value = buildChat(
-                conv.id,
-                (res.messages ?? []).map((message) => ({
-                    id: message.id,
-                    role: message.role,
-                    parts: (Array.isArray(message.parts) ? message.parts : []) as UIMessage['parts'],
-                })),
-            );
+            chat.value = buildChat(conv.id, toClientMessages(res.messages ?? []));
             loadError.value = '';
         } catch (e) {
             if (token !== chatToken) return;

@@ -1,8 +1,11 @@
 import { useChat } from '@ai-sdk/vue';
-import { buildChatSendInput, toExportMessageParts, type ChatMessage, type ChatSendInput } from '@commons/contract';
-import type { ExportMessage } from '@commons/markdown-export';
-import { DefaultChatTransport, type UIMessage } from 'ai/ui';
+import { createChatTransport, draftConversationId, toClientMessages } from '@commons/chat/client';
+import { buildChatSendInput, toExportMessageParts, type ChatSendInput } from '@commons/contract';
+import type { ExportMessage } from '@commons/markdown';
+import type { UIMessage } from 'ai/ui';
 import { effectScope } from 'vue';
+
+export { toClientMessages };
 
 export type ChatConnectionInput = {
     url: string;
@@ -11,15 +14,6 @@ export type ChatConnectionInput = {
     headers?: (() => Record<string, string>) | Record<string, string>;
     initialMessages?: UIMessage[];
 };
-
-/** 把服务端历史 ChatMessage（AI SDK UIMessage 形态）转成客户端初始化消息 */
-export function toClientMessages(messages: ChatMessage[]): UIMessage[] {
-    return messages.map((message) => ({
-        id: message.id,
-        role: message.role,
-        parts: (Array.isArray(message.parts) ? message.parts : []) as UIMessage['parts'],
-    }));
-}
 
 /** 把客户端消息映射成 commons 导出契约（保留 AI SDK parts 结构） */
 export function toExportMessages(messages: ReadonlyArray<{ id: string; role: string; parts?: ReadonlyArray<unknown> }>): ExportMessage[] {
@@ -54,25 +48,16 @@ export function createChatState(input: ChatConnectionInput): ChatState {
     const getHeaders = (): Record<string, string> =>
         typeof headersOption === 'function' ? headersOption() : ((headersOption as Record<string, string> | undefined) ?? {});
     const conversationId = input.conversationId ?? null;
-    const transport = new DefaultChatTransport<UIMessage>({
-        api: input.url,
-        credentials: 'include',
+    const transport = createChatTransport({
+        url: input.url,
+        agentId: input.agentId,
+        conversationId,
         headers: getHeaders,
-        prepareSendMessagesRequest: ({ messages }) => {
-            const lastUser = [...messages].reverse().find((message) => message.role === 'user');
-            return {
-                body: {
-                    agentId: input.agentId,
-                    conversationId: conversationId ?? undefined,
-                    messages: lastUser ? [lastUser] : [],
-                },
-            };
-        },
     });
     const scope = effectScope();
     const chat = scope.run(() =>
         useChat<UIMessage>(() => ({
-            id: conversationId ?? `draft-${crypto.randomUUID()}`,
+            id: conversationId ?? draftConversationId(),
             messages: input.initialMessages ?? [],
             transport,
         })),

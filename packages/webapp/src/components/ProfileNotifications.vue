@@ -1,16 +1,10 @@
 <script setup lang="ts">
-import {
-    badgeTone,
-    extractApiError,
-    formatRelativeTime,
-    NOTIFICATION_TYPES,
-    type NotificationRecord,
-    type NotificationsResponse,
-    presetLabelOf,
-    presetText,
-} from '@commons/contract';
+import { badgeTone, extractApiError, formatRelativeTime, NOTIFICATION_TYPES, type NotificationRecord, presetLabelOf, presetText } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { useNavigate } from '@tanstack/vue-router';
+import { notificationsListQueryOptions } from '~/lib/queries';
 
 /**
  * 个人中心「消息通知」分区的内容（原独立 /notifications 页面迁入）。
@@ -18,62 +12,51 @@ import { useNavigate } from '@tanstack/vue-router';
  */
 const { t, locale } = useI18n();
 const navigate = useNavigate();
+const queryClient = useQueryClient();
 
-const items = ref<NotificationRecord[]>([]);
-const total = ref(0);
-const unread = useState('shell-unread', () => 0);
 const page = ref(1);
 const pageSize = 15;
-const loading = ref(true); // 首帧即加载态：数据要等挂载后的请求，初值 false 会让「暂无…」空态先闪一帧
-const error = ref('');
+const unread = useState('shell-unread', () => 0);
 const { success, flashSuccess } = useFlashSuccess(2500);
 const filter = ref<'all' | 'unread'>('all');
 const type = ref('all');
+const actionError = ref('');
 
+const listQuery = useQuery(() => ({
+    ...notificationsListQueryOptions({
+        page: page.value,
+        pageSize,
+        onlyUnread: filter.value === 'unread',
+        type: type.value,
+    }),
+    placeholderData: keepPreviousData,
+}));
+
+const items = computed(() => listQuery.data.value?.items ?? []);
+const total = computed(() => listQuery.data.value?.total ?? 0);
+const loading = computed(() => listQuery.isPending.value && !listQuery.data.value);
+const error = computed(() => actionError.value || (listQuery.error.value ? extractApiError(listQuery.error.value, t('common.loadFailed')) : ''));
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 
-/** 筛选（全部/未读、类型）与翻页共用 load()，旧请求后回会把上一个筛选的结果写回来 */
-let loadSeq = 0;
+watch(
+    () => listQuery.data.value?.unread,
+    (value) => {
+        if (typeof value === 'number') unread.value = value;
+    },
+    { immediate: true },
+);
 
-async function load() {
-    const seq = ++loadSeq;
-    loading.value = true;
-    error.value = '';
-    try {
-        const res = await $fetch<NotificationsResponse>('/api/notifications', {
-            query: {
-                page: page.value,
-                pageSize,
-                unread: filter.value === 'unread' ? 1 : undefined,
-                type: type.value === 'all' ? undefined : type.value,
-            },
-        });
-        if (seq !== loadSeq) return;
-        items.value = res.items;
-        total.value = res.total;
-        unread.value = res.unread;
-    } catch (e) {
-        if (seq !== loadSeq) return;
-        // 失败时清空列表：保留上次结果会让「接口挂了」看起来像筛选后只剩这些
-        items.value = [];
-        total.value = 0;
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        if (seq === loadSeq) loading.value = false;
-    }
+function load() {
+    void listQuery.refetch();
 }
-
-onMounted(load);
 
 watch([filter, type], () => {
     page.value = 1;
-    void load();
 });
 
 function goPage(next: number) {
     if (next < 1 || next > totalPages.value) return;
     page.value = next;
-    void load();
 }
 
 /**
@@ -89,11 +72,10 @@ async function markRead(item: NotificationRecord) {
     readInFlight.add(item.id);
     try {
         const res = await $fetch<{ unread: number }>('/api/notifications/read', { method: 'POST', body: { ids: [item.id] } });
-        item.read = true;
-        item.readAt = new Date().toISOString();
         unread.value = res.unread;
+        void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (e) {
-        error.value = extractApiError(e, t('common.error'));
+        actionError.value = extractApiError(e, t('common.error'));
     } finally {
         readInFlight.delete(item.id);
     }
@@ -107,12 +89,11 @@ async function markAllRead() {
     markingAll.value = true;
     try {
         const res = await $fetch<{ updated: number; unread: number }>('/api/notifications/read', { method: 'POST', body: {} });
-        items.value = items.value.map((item) => ({ ...item, read: true, readAt: item.readAt ?? new Date().toISOString() }));
         unread.value = res.unread;
         flashSuccess(t('notifications.allRead'));
-        if (filter.value === 'unread') await load();
+        await queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (e) {
-        error.value = extractApiError(e, t('common.error'));
+        actionError.value = extractApiError(e, t('common.error'));
     } finally {
         markingAll.value = false;
     }

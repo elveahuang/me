@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { formatRelativeTime, NOTIFICATION_TYPES, presetText, type NotificationRecord, type NotificationsResponse, type PresetItem } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import {
     IonActionSheet,
     IonBackButton,
@@ -19,28 +21,63 @@ import { api, extractApiError } from '../api/auth';
 import AppPagination from '../components/AppPagination.vue';
 import { useFlashSuccess } from '../composables/useFlashSuccess';
 import { useIonContentScroll } from '../composables/useIonContentScroll';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
+import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { useUnread } from '../composables/useUnread';
 import { openLinkSafely, safeLinkHref } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
 const { t, locale } = useI18n();
+const queryClient = useQueryClient();
 
-const items = ref<NotificationRecord[]>([]);
-const total = ref(0);
+const page = ref(1);
+const pageSize = 15;
+const filterUnread = ref(false);
+const type = ref('all');
+const actionError = ref('');
 // 本页未读数：列表接口的返回值作为权威值，同时同步到共享状态供其他页面角标使用
 const unread = ref(0);
 const { setUnread } = useUnread();
-const page = ref(1);
-const pageSize = 15;
-// 首帧即加载态：数据要等 onMounted/onIonViewWillEnter 之后的请求，初值 false 会让「暂无…」空态先闪一帧
-const { loading, error, begin } = useSequencedLoad();
 const { success, flashSuccess } = useFlashSuccess();
-const filterUnread = ref(false);
-const type = ref('all');
 const showTypeSheet = ref(false);
 /** 切换筛选 / 翻页后让内容区回到顶部（见 useIonContentScroll） */
 const { contentRef, scrollToTop } = useIonContentScroll();
+
+const listQuery = useQuery({
+    queryKey: computed(() =>
+        queryKeys.notifications.list({
+            page: page.value,
+            pageSize,
+            onlyUnread: filterUnread.value,
+            type: type.value,
+        }),
+    ),
+    queryFn: async ({ signal }) => {
+        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
+        if (filterUnread.value) query.set('unread', '1');
+        if (type.value !== 'all') query.set('type', type.value);
+        return api<NotificationsResponse>(`/api/notifications?${query.toString()}`, { signal });
+    },
+    staleTime: 30_000,
+});
+
+// 请求失败时清空列表：否则列表走空态，"接口挂了"会被读成"没有消息"；
+// unread 角标是独立权威值，失败时保留不清零
+const items = computed<NotificationRecord[]>(() => (listQuery.isError.value ? [] : (listQuery.data.value?.items ?? [])));
+const total = computed(() => (listQuery.isError.value ? 0 : (listQuery.data.value?.total ?? 0)));
+// 首帧即加载态
+const loading = computed(() => listQuery.isPending.value && !listQuery.data.value);
+const error = computed(() => actionError.value || (listQuery.error.value ? loadErrorMessage(listQuery.error.value) : ''));
+
+watch(
+    () => listQuery.data.value?.unread,
+    (value) => {
+        if (typeof value === 'number') {
+            unread.value = value;
+            setUnread(value);
+        }
+    },
+    { immediate: true },
+);
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 /** 是否处于筛选条件下：决定空态文案是「暂无消息」还是「没有匹配结果」 */
@@ -68,31 +105,10 @@ const levelBorder: Record<string, string> = {
     danger: 'border-l-2 border-l-danger',
 };
 
-/** 未读/类型筛选、搜索与下拉刷新共用 load()：先发后回的旧响应会把上一个条件的列表写回来（守卫在 useSequencedLoad） */
+/** 未读/类型筛选与下拉刷新共用 refetch：先发后回的旧响应由 Query 按 queryKey 丢弃 */
 async function load(reset = false) {
-    const guard = begin();
     if (reset) page.value = 1;
-    try {
-        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
-        if (filterUnread.value) query.set('unread', '1');
-        if (type.value !== 'all') query.set('type', type.value);
-        const res = await api<NotificationsResponse>(`/api/notifications?${query.toString()}`);
-        if (guard.isStale()) return;
-        items.value = res.items;
-        total.value = res.total;
-        unread.value = res.unread;
-        setUnread(res.unread);
-    } catch (e) {
-        if (guard.isStale()) return;
-        // 失败时清空列表：否则列表走空态，"接口挂了"会被读成"没有消息"；
-        // 分页脚注按 total 渲染，留着上一次成功的 total 会与错误横幅并存且页码可点；
-        // unread 角标是独立权威值，失败时保留不清零
-        items.value = [];
-        total.value = 0;
-        error.value = loadErrorMessage(e);
-    } finally {
-        guard.finish();
-    }
+    await listQuery.refetch();
 }
 
 async function handleRefresh(event: CustomEvent) {
@@ -136,10 +152,9 @@ async function markRead(item: NotificationRecord) {
     readInFlight.add(item.id);
     try {
         const res = await api<{ unread: number }>('/api/notifications/read', { method: 'POST', body: JSON.stringify({ ids: [item.id] }) });
-        item.read = true;
-        item.readAt = new Date().toISOString();
         unread.value = res.unread;
         setUnread(res.unread);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch {
         // 标记已读失败不打断浏览
     } finally {
@@ -155,13 +170,12 @@ async function markAllRead() {
     markingAll.value = true;
     try {
         const res = await api<{ unread: number }>('/api/notifications/read', { method: 'POST', body: JSON.stringify({}) });
-        items.value = items.value.map((item) => ({ ...item, read: true, readAt: item.readAt ?? new Date().toISOString() }));
         unread.value = res.unread;
         setUnread(res.unread);
         flashSuccess(t('notifications.allRead'));
-        if (filterUnread.value) await load(true);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (e) {
-        error.value = extractApiError(e, t('common.error'));
+        actionError.value = extractApiError(e, t('common.error'));
     } finally {
         markingAll.value = false;
     }

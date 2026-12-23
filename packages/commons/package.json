@@ -10,16 +10,27 @@
         "./styles/daisyui.css": "./src/styles/daisyui.css",
         "./styles/markdown.css": "./src/styles/markdown.css",
         "./contract": "./src/contract/index.ts",
-        "./markdown-export": "./src/markdown-export.ts",
-        "./markdown-security": "./src/markdown-security.ts"
+        "./i18n": "./src/i18n/index.ts",
+        "./markdown": "./src/markdown/index.ts",
+        "./format/media": "./src/contract/media.ts",
+        "./query": "./src/query/index.ts",
+        "./query/client": "./src/query/client.ts",
+        "./preferences": "./src/preferences/index.ts",
+        "./upload/client": "./src/upload/client.ts",
+        "./theme/store": "./src/theme/store.ts",
+        "./markdown/json-ui": "./src/markdown/json-ui.ts",
+        "./chat/client": "./src/chat/client.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit && tsc -p tsconfig.contract.json --noEmit"
     },
     "dependencies": {
         "@comark/vue": "^0.10.1",
+        "@tanstack/vue-query": "^5.108.9",
         "daisyui": "^5.8.3",
-        "tailwindcss": "^4.3.5"
+        "tailwindcss": "^4.3.5",
+        "vue": "^3.5.48",
+        "ai": "^7.1.16"
     },
     "devDependencies": {
         "@repo/config": "workspace:*",

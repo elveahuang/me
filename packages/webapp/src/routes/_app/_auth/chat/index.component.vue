@@ -1,21 +1,35 @@
 <script setup lang="ts">
-import { extractApiError, formatDate, matchesAgentCategory, type AgentSummary, type ConversationSummary } from '@commons/contract';
+import { extractApiError, formatDate, matchesAgentCategory } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useFavorites } from '@commons/preferences';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { Route } from './index';
 import { Link } from '@tanstack/vue-router';
+import { agentsListQueryOptions, conversationsListQueryOptions } from '~/lib/queries';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
 const loaderData = Route.useLoaderData();
+const queryClient = useQueryClient();
 
 const initialData = loaderData.value;
-const agents = ref<AgentSummary[]>(initialData?.agents ?? []);
-const conversations = ref<ConversationSummary[]>(initialData?.conversations ?? []);
+const agentsQuery = useQuery(() => ({
+    ...agentsListQueryOptions(),
+    initialData: initialData && !initialData.failed ? initialData.agents : undefined,
+}));
+const conversationsQuery = useQuery(() => ({
+    ...conversationsListQueryOptions(),
+    initialData: initialData && !initialData.failed ? initialData.conversations : undefined,
+}));
+
+const agents = computed(() => agentsQuery.data.value ?? []);
+const conversations = computed(() => conversationsQuery.data.value ?? []);
 const searchKeyword = ref('');
 const activeCategory = ref('all');
-const favorites = ref<string[]>([]);
-const loading = ref(!initialData);
-const loadError = ref(Boolean(initialData?.failed));
+const { favorites, toggleFavorite: toggleFavoriteId } = useFavorites();
+const loading = computed(() => agentsQuery.isPending.value && !agentsQuery.data.value);
+const loadError = computed(() => Boolean(agentsQuery.error.value || conversationsQuery.error.value) || Boolean(initialData?.failed && !agentsQuery.data.value));
 
 const categories = computed(() => [
     { key: 'all', label: t('agents.categoryAll') },
@@ -32,53 +46,15 @@ function resetFilters() {
     activeCategory.value = 'all';
 }
 
-function loadFavorites() {
-    try {
-        const raw = JSON.parse(localStorage.getItem('favorite_agents') || '[]');
-        favorites.value = Array.isArray(raw) ? raw.filter((f): f is string => typeof f === 'string') : [];
-    } catch {
-        favorites.value = [];
-    }
+function load() {
+    void agentsQuery.refetch();
+    void conversationsQuery.refetch();
 }
-
-async function load() {
-    loading.value = true;
-    loadError.value = false;
-    loadFavorites();
-    try {
-        const [agentRes, convRes] = await Promise.all([$fetch<AgentSummary[]>('/api/agents'), $fetch<ConversationSummary[]>('/api/conversations')]);
-        agents.value = agentRes;
-        conversations.value = convRes;
-    } catch {
-        // 接口失败必须与「没有数据」区分，否则用户会把报错读成「暂无智能体」
-        agents.value = [];
-        conversations.value = [];
-        loadError.value = true;
-    } finally {
-        loading.value = false;
-    }
-}
-
-onMounted(() => {
-    loadFavorites();
-    if (!loaderData.value || loaderData.value.failed) {
-        void load();
-    }
-});
 
 function toggleFavorite(id: string, event: Event) {
     event.preventDefault();
     event.stopPropagation();
-    if (favorites.value.includes(id)) {
-        favorites.value = favorites.value.filter((f) => f !== id);
-    } else {
-        favorites.value.push(id);
-    }
-    try {
-        localStorage.setItem('favorite_agents', JSON.stringify(favorites.value));
-    } catch {
-        // ignore
-    }
+    toggleFavoriteId(id);
 }
 
 const filteredAgents = computed(() => {
@@ -105,14 +81,19 @@ const filteredAgents = computed(() => {
 /** 删除会话失败的就地提示：面板常驻，靠 showTransient 的超时自动清除 */
 const { error: listError, show: showListError } = useTransientError();
 
+const deleteConversationMutation = useMutation({
+    mutationFn: (id: string) => $fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+    },
+    onError: (e) => {
+        showListError(extractApiError(e, t('common.error')));
+    },
+});
+
 async function removeConversation(id: string) {
     if (!(await confirmDialog(t('chat.deleteConfirm')))) return;
-    try {
-        await $fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        conversations.value = conversations.value.filter((c) => c.id !== id);
-    } catch (e) {
-        showListError(extractApiError(e, t('common.error')));
-    }
+    deleteConversationMutation.mutate(id);
 }
 </script>
 

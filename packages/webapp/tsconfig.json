@@ -9,8 +9,17 @@
             "@/*": ["./src/*"],
             "@commons": ["../commons/src/contract/index.ts"],
             "@commons/contract": ["../commons/src/contract/index.ts"],
-            "@commons/markdown-export": ["../commons/src/markdown-export.ts"],
-            "@commons/*": ["../commons/src/*"]
+            "@commons/i18n": ["../commons/src/i18n/index.ts"],
+            "@commons/markdown": ["../commons/src/markdown/index.ts"],
+            "@commons/markdown/json-ui": ["../commons/src/markdown/json-ui.ts"],
+            "@commons/query": ["../commons/src/query/index.ts"],
+            "@commons/query/client": ["../commons/src/query/client.ts"],
+            "@commons/preferences": ["../commons/src/preferences/index.ts"],
+            "@commons/theme/store": ["../commons/src/theme/store.ts"],
+            "@commons/upload/client": ["../commons/src/upload/client.ts"],
+            "@commons/format/media": ["../commons/src/contract/media.ts"],
+            "@commons/*": ["../commons/src/*"],
+            "@commons/chat/client": ["../commons/src/chat/client.ts"]
         }
     },
     "include": ["src/**/*.ts", "src/**/*.vue", "scripts/**/*.ts", "drizzle.config.ts", "vite.config.mjs"],

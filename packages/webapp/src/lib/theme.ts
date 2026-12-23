@@ -1,5 +1,6 @@
-import { DEFAULT_BRAND, isThemeBrand, type ThemeBrand } from '@commons/contract';
-import { computed, ref } from 'vue';
+import { DEFAULT_BRAND, isThemeBrand, type ThemeBrand, type ThemeMode, type ThemeState } from '@commons/contract';
+import { applyThemeToDocument, createThemeStore } from '@commons/theme/store';
+import { computed } from 'vue';
 import { useSiteSettings } from './app-state';
 import { readCookie } from './cookies';
 
@@ -11,11 +12,7 @@ const MODE_STORAGE_KEY = 'nuxt-color-mode';
 const MODE_ATTR_KEY = 'data-me-color-mode';
 const BRAND_CLASS_PREFIX = 'app-theme-';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
-
-const brandState = ref<ThemeBrand | null>(null);
-const modeState = ref<ThemeMode | null>(null);
-let initialized = false;
+export type { ThemeMode };
 
 function readStoredMode(defaultMode: string): ThemeMode {
     try {
@@ -57,15 +54,8 @@ function writeBrandCookie(name: string, value: ThemeBrand) {
     document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${BRAND_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
 
-function ensureClientInit(configuredMode: string, configuredBrand?: string) {
-    if (initialized || typeof window === 'undefined') return;
-    initialized = true;
-    modeState.value = readStoredMode(configuredMode);
-    applyModeToDocument(modeState.value);
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    media?.addEventListener?.('change', () => {
-        if (modeState.value === 'system') applyModeToDocument('system');
-    });
+/** 从 cookie 读取品牌并完成旧名迁移；无则返回 null */
+function readCookieBrand(): ThemeBrand | null {
     let cookieBrand = readCookie(BRAND_COOKIE);
     if (!isThemeBrand(cookieBrand)) {
         const legacyBrand = readCookie(LEGACY_BRAND_COOKIE);
@@ -77,8 +67,7 @@ function ensureClientInit(configuredMode: string, configuredBrand?: string) {
             document.cookie = `${LEGACY_BRAND_COOKIE}=; Path=/; Max-Age=0`;
         }
     }
-    if (isThemeBrand(cookieBrand)) brandState.value = cookieBrand;
-    applyBrandToDocument(getServerBrand(configuredBrand, cookieBrand));
+    return isThemeBrand(cookieBrand) ? cookieBrand : null;
 }
 
 export function getServerBrand(configured: string | undefined, cookieBrand?: string | null): ThemeBrand {
@@ -91,30 +80,52 @@ export function getServerMode(configured: string | undefined, serverMode?: strin
     return configured === 'light' || configured === 'dark' ? configured : 'system';
 }
 
-/** Web 端主题状态（Nuxt UI + 共享 core.css 共用） */
-export function useTheme() {
-    const settings = useSiteSettings();
-    ensureClientInit(settings.themeMode, settings.themeBrand);
-
-    const fallbackBrand = getServerBrand(settings.themeBrand, null);
-    const brand = computed<ThemeBrand>(() => brandState.value ?? fallbackBrand);
-    const mode = computed<ThemeMode>(() => modeState.value ?? getServerMode(settings.themeMode, null));
-
-    function setBrand(next: ThemeBrand) {
-        brandState.value = next;
-        applyBrandToDocument(next);
-        writeBrandCookie(BRAND_COOKIE, next);
-    }
-
-    function setMode(next: ThemeMode) {
-        modeState.value = next;
+const store = createThemeStore({
+    load: (): ThemeState => ({
+        mode: readStoredMode('system'),
+        brand: readCookieBrand() ?? DEFAULT_BRAND,
+    }),
+    saveMode: (mode) => {
         try {
-            localStorage.setItem(MODE_STORAGE_KEY, next);
+            localStorage.setItem(MODE_STORAGE_KEY, mode);
         } catch {
             // ignore
         }
-        applyModeToDocument(next);
+    },
+    saveBrand: (brand) => {
+        if (typeof document !== 'undefined') writeBrandCookie(BRAND_COOKIE, brand);
+    },
+});
+
+let initialized = false;
+/** 客户端完成初始化后才使用 store 里的本地偏好；SSR 阶段始终按站点配置渲染，避免跨请求串味 */
+const clientReady = { value: false };
+
+/** Web 端主题状态（Nuxt UI + 共享 core.css 共用） */
+export function useTheme() {
+    const settings = useSiteSettings();
+    const fallbackBrand = getServerBrand(settings.themeBrand, null);
+    const fallbackMode = getServerMode(settings.themeMode, null);
+
+    if (!initialized && typeof window !== 'undefined') {
+        initialized = true;
+        clientReady.value = true;
+        store.init({ mode: readStoredMode(settings.themeMode), brand: readCookieBrand() ?? getServerBrand(settings.themeBrand, null) });
+        const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+        media?.addEventListener?.('change', () => {
+            if (store.mode.value === 'system') store.apply();
+        });
     }
 
-    return { brand, mode, setBrand, setMode };
+    const brand = computed<ThemeBrand>(() => (clientReady.value ? store.brand.value : fallbackBrand));
+    const mode = computed<ThemeMode>(() => (clientReady.value ? store.mode.value : fallbackMode));
+
+    return {
+        brand,
+        mode,
+        setBrand: store.setBrand,
+        setMode: store.setMode,
+    };
 }
+
+export { applyThemeToDocument };

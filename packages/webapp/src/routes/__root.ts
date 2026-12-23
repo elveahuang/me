@@ -1,6 +1,6 @@
 import { createRootRoute } from '@tanstack/vue-router';
-import '~/assets/css/main.css';
 import { getServerBootstrap } from '~/server/fns/session';
+import '~/styles/main.css';
 
 function buildColorModeScript(defaultThemeMode: string): string {
     return `(function(){try{var m=localStorage.getItem('nuxt-color-mode');if(m!=='light'&&m!=='dark'&&m!=='system'){var d=${JSON.stringify(defaultThemeMode)};m=d}var dark=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',dark);r.classList.toggle('light',!dark);r.setAttribute('data-me-color-mode',dark?'dark':'light')}catch(e){}})();`;

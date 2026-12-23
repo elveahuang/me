@@ -48,11 +48,29 @@ export function isAllowedOrigin(origin: string | undefined | null): boolean {
     return getCorsConfig().config.allowList.includes(origin);
 }
 
-/** 认证类写请求的 Origin 校验：无 Origin（移动端/非浏览器）放行；有 Origin 必须命中白名单 */
-export function isAuthOriginAllowed(request: Request): boolean {
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * 写请求的来源校验（CSRF 纵深防御）：
+ * - 安全方法直接放行；
+ * - 携带 Bearer token 的移动端/原生请求放行（不依赖 Cookie）；
+ * - 浏览器请求若带 Origin，必须命中受信任来源白名单；
+ * - 无 Origin 时用 Sec-Fetch-Site 兜底：cross-site / same-site 一律拒绝，其余（同源导航、curl 等非浏览器）放行。
+ */
+export function isMutationOriginAllowed(request: Request): boolean {
+    if (!WRITE_METHODS.has(request.method.toUpperCase())) return true;
+    const authorization = request.headers.get('authorization');
+    if (authorization && /^Bearer\s+/i.test(authorization)) return true;
     const origin = request.headers.get('origin');
-    if (!origin) return true;
-    return getCorsConfig().config.allowList.includes(origin);
+    if (origin) return getCorsConfig().config.allowList.includes(origin);
+    const site = request.headers.get('sec-fetch-site');
+    if (site === 'cross-site' || site === 'same-site') return false;
+    return true;
+}
+
+/** 认证类写请求的 Origin 校验（与全局写请求守卫共用同一规则） */
+export function isAuthOriginAllowed(request: Request): boolean {
+    return isMutationOriginAllowed(request);
 }
 
 export function applyCorsHeaders(headers: Headers, request: Request): void {

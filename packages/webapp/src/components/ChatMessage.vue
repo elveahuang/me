@@ -2,7 +2,7 @@
 import { Markdown } from '@comark/vue';
 import jsonRender from '@comark/vue/plugins/json-render';
 import { extractPlainText, extractToolNames, parseChatSegments } from '@commons/contract';
-import { secureMarkdownPlugins } from '@commons/markdown-security';
+import { secureMarkdownPlugins } from '@commons/markdown';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { uiComponents } from '~/utils/json-ui';
@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
 
                 <!-- 正文 (Markdown + json-render 生成式 UI) -->
                 <Suspense v-else-if="seg.kind === 'text'">
-                    <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" class="markdown-body" />
+                    <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" :streaming="false" class="markdown-body" />
                     <template #fallback>
                         <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                     </template>

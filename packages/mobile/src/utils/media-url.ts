@@ -1,3 +1,4 @@
+import { sanitizeMediaUrl } from '@commons/contract';
 import { apiUrl } from '../api/client';
 import { isNativeShell } from '../composables/useUpload';
 
@@ -14,15 +15,10 @@ import { isNativeShell } from '../composables/useUpload';
  * （同附件列表已签发 `item.url` 的做法）；本守卫只是渲染侧的兜底，不替代契约。
  */
 
-/** 与 nav-link 的外链白名单同一规则：只放行 http(s) 与站内相对路径（单个「/」开头） */
-function isRenderableSource(url: string): boolean {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return /^https?:/i.test(url);
-    return !url.startsWith('//') && !url.startsWith('/\\');
-}
-
+/** 与 nav-link 的外链白名单同一规则：只放行 http(s) 与站内相对路径（单个「/」开头），规则来自共享契约 */
 export function renderableMediaUrl(url: string | null | undefined): string {
-    const value = (url ?? '').trim();
-    if (!value || !isRenderableSource(value)) return '';
+    const value = sanitizeMediaUrl(url);
+    if (!value) return '';
     const absolute = apiUrl(value);
     if (/^https?:\/\//i.test(absolute)) return absolute;
     return isNativeShell() ? '' : absolute;

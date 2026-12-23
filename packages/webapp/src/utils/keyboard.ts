@@ -5,7 +5,7 @@
  * 发出去的就是半截拼音或未选定的一段文字。主流浏览器在这段 keydown 上 `isComposing` 为 true；
  * Safari 上 compositionend 先于 keydown 触发、`isComposing` 已经是 false，只能靠 keyCode 229
  * （"Process"）识别，所以两个条件要一起看。`keyCode` 虽已废弃，但这里正是它唯一可靠的用途。
+ *
+ * 判定逻辑收敛在共享契约 `@commons/contract` 的 `isImeEnter`，Web/Mobile 共用同一实现。
  */
-export function isImeEnter(event: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>): boolean {
-    return event.isComposing || event.keyCode === 229;
-}
+export { isImeEnter } from '@commons/contract';

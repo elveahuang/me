@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { formatDate, type BulletinListResponse, type BulletinRecord } from '@commons/contract';
+import { formatDate, type BulletinRecord } from '@commons/contract';
+import { useQuery } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { bulletinsQueryOptions } from '~/lib/queries';
 
 /**
  * 宣传栏（用户端横幅）。
@@ -10,7 +12,8 @@ import { useI18n } from 'vue-i18n';
 const props = withDefaults(defineProps<{ position: 'home' | 'chat' | 'global' }>(), { position: 'home' });
 
 const { t } = useI18n();
-const bulletins = ref<BulletinRecord[]>([]);
+const bulletinQuery = useQuery(bulletinsQueryOptions(props.position));
+const bulletins = computed<BulletinRecord[]>(() => bulletinQuery.data.value ?? []);
 const dismissed = ref<string[]>([]);
 
 const levelClass: Record<string, string> = {
@@ -20,15 +23,6 @@ const levelClass: Record<string, string> = {
     danger: 'app-bg-danger-soft app-border-danger-soft app-text-danger',
 };
 
-async function load() {
-    try {
-        const res = await $fetch<BulletinListResponse>('/api/bulletins', { query: { position: props.position } });
-        bulletins.value = res.bulletins;
-    } catch {
-        // 宣传栏是辅助信息，加载失败静默降级为空，不阻塞主内容也不弹全局错误
-    }
-}
-
 onMounted(() => {
     try {
         // localStorage 里可能是任何 JSON（旧版本/手工改动），只有字符串数组才可用
@@ -37,7 +31,6 @@ onMounted(() => {
     } catch {
         dismissed.value = [];
     }
-    void load();
 });
 
 const visible = computed(() => bulletins.value.filter((item) => !dismissed.value.includes(item.id)));

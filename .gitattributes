@@ -1,3 +1,21 @@
-*.cmd text eol=crlf
-*.bat text eol=crlf
+# 所有文本文件统一使用LF
 * text=auto eol=lf
+
+# 特殊格式文件不转换
+*.png binary
+*.jpg binary
+*.zip binary
+*.exe binary
+*.dll binary
+*.pdf binary
+
+# 脚本文件强制LF
+*.sh text eol=lf
+*.py text eol=lf
+
+# Windows专有批处理文件强制CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Husky
+.husky/* text eol=lf

@@ -72,8 +72,8 @@ async function runSmokeTests() {
 
     // 5. 测试 Markdown 序列化工具
     console.log('\n5. 测试会话 Markdown 导出序列化');
-    // markdown-export 已迁至 commons，与下方契约测试同理用相对路径导入
-    const { formatConversationMarkdown } = await import('../../commons/src/markdown-export');
+    // markdown 导出/安全模块已迁至 commons/markdown，与下方契约测试同理用相对路径导入
+    const { formatConversationMarkdown } = await import('../../commons/src/markdown/export');
     const sampleMd = formatConversationMarkdown({
         title: '测试对话',
         agentName: '架构助手',
@@ -505,7 +505,7 @@ async function runSmokeTests() {
     // 16. 评审整改回归：Markdown 消毒、客户端 IP 解析、上传报文快路径、上下文预算、环境审计、mock 支付闸门
     console.log('\n16. 测试评审整改变更');
 
-    const { secureMarkdownPlugins, BLOCKED_HTML_TAGS } = await import('../../commons/src/markdown-security');
+    const { secureMarkdownPlugins, BLOCKED_HTML_TAGS } = await import('../../commons/src/markdown/security');
     const { parseMarkdown } = await import('@comark/vue/parse');
     const securityPlugins = secureMarkdownPlugins();
     assert(

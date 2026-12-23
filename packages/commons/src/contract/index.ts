@@ -8,6 +8,7 @@
 export * from './billing';
 export * from './chat';
 export * from './format';
+export * from './media';
 export * from './theme';
 export * from './types';
 export * from './upload';

@@ -21,7 +21,7 @@ packages/
       lib/              路由/主题/i18n/状态/$fetch 兼容层
       components/       ChatPane / ChatMessage（Comark markdown + json-render 生成式 UI）等
   mobile/    Ionic 9 + Capacitor 9，仅用户端（/tabs/{home,membership,me}、对话、资讯、通知、附件、订单），vite dev proxy 指向 webapp
-  commons/   共享契约（src/contract）、Markdown 导出（src/markdown-export.ts）、Markdown 消毒插件（src/markdown-security.ts）与基础样式（src/styles/）
+  commons/   共享契约（src/contract）、Markdown 导出与消毒（src/markdown/）、共享 Query/偏好/主题/上传客户端与媒体工具与基础样式（src/styles/）
   config/    eslint/prettier/stylelint/tsconfig 共享配置
 ```
 
@@ -33,9 +33,9 @@ packages/
   两端均不再维护独立 `components.css`，业务模板只组合共享语义类与组件库提供的组件。
 - **主题切换**：浅色 / 深色 / 跟随系统 + 灰 / 红 / 黄 / 绿 / 蓝 / 紫六套品牌色，Web 与移动端共用
   `--app-*` 令牌（表面 / 文本 / 描边 / 主色 / 圆角 / 阴影 / 字号）。Web 端通过 `body.app-theme-*`
-  切换主色（`src/lib/theme.ts` 驱动，SSR 输出 `<body class="app-theme-*">`），Mobile 端通过 `html[data-brand]` 切换，`core.css` 同时匹配两种入口；Web 品牌 cookie 为 `me_theme_brand`、Mobile 主题 localStorage 键为 `me_theme`（均带旧 `ee_*` 键读取回退与写回迁移）。
-- **Markdown 安全基线**：两端所有 `<Markdown>` 渲染点统一经 `@commons/markdown-security` 的 `secureMarkdownPlugins()` 取插件列表（`@comark/vue/plugins/security` + 屏蔽 `script`/`iframe`/`meta`/`base`/`svg`/`form` 等标签），不要手写裸 `jsonRender()` 插件数组。
-- **组件库适配层**：Webapp `src/assets/css/main.css` = Tailwind + `core.css` + `daisyui.css` + `markdown.css` + `nuxt.css`
+  切换主色（`src/lib/theme.ts` 驱动，SSR 输出 `<body class="app-theme-*">`），Mobile 端同样通过 `body.app-theme-*` 切换；Web 品牌 cookie 为 `me_theme_brand`、Mobile 主题 localStorage 键为 `me_theme`（均带旧 `ee_*` 键读取回退与写回迁移）。
+- **Markdown 安全基线**：两端所有 `<Markdown>` 渲染点统一经 `@commons/markdown` 的 `secureMarkdownPlugins()` 取插件列表（`@comark/vue/plugins/security` + 屏蔽 `script`/`iframe`/`meta`/`base`/`svg`/`form` 等标签），不要手写裸 `jsonRender()` 插件数组。
+- **组件库适配层**：Webapp `src/styles/main.css` = Tailwind + `core.css` + `daisyui.css` + `markdown.css` + `nuxt.css`
   （`@import '@nuxt/ui'` 并桥接 `--ui-*` / `--ui-color-*` 变量，图标映射到 `@iconify-json/mdi`）；
   Mobile `src/theme/main.css` = `@layer theme, base, ionic, components, utilities;` + Tailwind + `core.css` + `daisyui.css` + `markdown.css` + `ionic.css`
   （Ionic 基础样式包在 `@layer ionic`，组件变量桥接到 `--app-*`）。Web 优先使用 Nuxt UI 组件，Mobile 优先使用 Ionic 组件。

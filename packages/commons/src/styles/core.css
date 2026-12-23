@@ -219,39 +219,33 @@ html.dark body {
     --app-primary-bg-end-color: color-mix(in oklch, var(--app-primary-color) 66%, #454d82);
 }
 
-/* 品牌切换：Web 通过 body.app-theme-*，Mobile 通过 html[data-brand]；两种入口共用同一组令牌 */
-body.app-theme-gray,
-html[data-brand='gray'] body {
+/* 品牌切换统一通过 body.app-theme-* 生效（Web/Mobile 共用同一套令牌） */
+body.app-theme-gray {
     --app-primary-color: var(--app-gray-color);
     --app-primary-color-rgb: var(--app-gray-color-rgb);
 }
 
-body.app-theme-red,
-html[data-brand='red'] body {
+body.app-theme-red {
     --app-primary-color: var(--app-red-color);
     --app-primary-color-rgb: var(--app-red-color-rgb);
 }
 
-body.app-theme-yellow,
-html[data-brand='yellow'] body {
+body.app-theme-yellow {
     --app-primary-color: var(--app-yellow-color);
     --app-primary-color-rgb: var(--app-yellow-color-rgb);
 }
 
-body.app-theme-green,
-html[data-brand='green'] body {
+body.app-theme-green {
     --app-primary-color: var(--app-green-color);
     --app-primary-color-rgb: var(--app-green-color-rgb);
 }
 
-body.app-theme-blue,
-html[data-brand='blue'] body {
+body.app-theme-blue {
     --app-primary-color: var(--app-blue-color);
     --app-primary-color-rgb: var(--app-blue-color-rgb);
 }
 
-body.app-theme-purple,
-html[data-brand='purple'] body {
+body.app-theme-purple {
     --app-primary-color: var(--app-purple-color);
     --app-primary-color-rgb: var(--app-purple-color-rgb);
     --app-primary-bg-color: #1e1a5b;
@@ -259,8 +253,7 @@ html[data-brand='purple'] body {
     --app-primary-bg-end-color: #5c3fd4;
 }
 
-html.dark body.app-theme-purple,
-html.dark[data-brand='purple'] body {
+html.dark body.app-theme-purple {
     --app-primary-color: #7c3aed;
     --app-primary-color-rgb: 124, 58, 237;
     --app-primary-color-on: #ffffff;

@@ -26,7 +26,13 @@
         "format": "prettier --write './**/*.{ts,tsx,mts,js,jsx,cjs,mjs,vue,json,md}'",
         "format:check": "prettier --check './**/*.{ts,tsx,mts,js,jsx,cjs,mjs,vue,json,md}'",
         "stylelint": "stylelint \"./**/*.css\" --fix",
-        "test": "pnpm run --filter @repo/webapp test"
+        "prepare": "husky",
+        "test": "tsx --test packages/commons/tests/*.test.ts packages/webapp/tests/*.test.ts",
+        "test:webapp": "tsx --test packages/webapp/tests/*.test.ts",
+        "test:commons": "tsx --test packages/commons/tests/*.test.ts"
+    },
+    "lint-staged": {
+        "*.{ts,tsx,mts,js,jsx,cjs,mjs,vue,json,md}": "prettier --write"
     },
     "devDependencies": {
         "@commitlint/cli": "^21.3.0",
@@ -34,8 +40,11 @@
         "@repo/config": "workspace:*",
         "@types/node": "^26.6.12",
         "eslint": "^10.17.0",
+        "husky": "9.1.7",
+        "lint-staged": "17.7.1",
         "prettier": "^3.10.3",
         "stylelint": "^18.2.0",
+        "tsx": "4.23.16",
         "typescript": "6.0.3"
     },
     "packageManager": "pnpm@12.30.1"

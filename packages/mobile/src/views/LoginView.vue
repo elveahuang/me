@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery } from '@tanstack/vue-query';
 import { IonContent, IonInput } from '@ionic/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { api, apiUrl, authClient, createWechatOAuthState, invalidateSessionCache, saveWechatOAuthState } from '../api/auth';
@@ -26,15 +28,18 @@ const email = ref('');
 const password = ref('');
 const error = ref('');
 const loading = ref(false);
-const wechat = ref<{ enabled: boolean; redirectUrl?: string | null }>({ enabled: false });
-
-onMounted(async () => {
-    try {
-        wechat.value = await api<{ enabled: boolean; redirectUrl?: string | null }>('/api/auth/wechat/status?client=mobile');
-    } catch {
-        wechat.value = { enabled: false };
-    }
+const wechatQuery = useQuery({
+    queryKey: queryKeys.wechatStatus('mobile'),
+    queryFn: async ({ signal }) => {
+        try {
+            return await api<{ enabled: boolean; redirectUrl?: string | null }>('/api/auth/wechat/status?client=mobile', { signal });
+        } catch {
+            return { enabled: false };
+        }
+    },
+    staleTime: 5 * 60_000,
 });
+const wechat = computed(() => wechatQuery.data.value ?? { enabled: false });
 
 async function submit() {
     // 早退护栏：按钮的 disabled 要到下一帧才生效，回车提交与快速连点都可能在 loading 置位前再进来一次

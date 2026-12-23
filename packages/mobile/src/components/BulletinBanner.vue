@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { formatDate, type BulletinListResponse, type BulletinRecord } from '@commons/contract';
+import { formatDate, isBulletinActive, type BulletinListResponse, type BulletinRecord } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery } from '@tanstack/vue-query';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
@@ -15,7 +17,15 @@ const props = withDefaults(defineProps<{ position: 'home' | 'chat' | 'global' }>
 
 const { t } = useI18n();
 
-const bulletins = ref<BulletinRecord[]>([]);
+const bulletinQuery = useQuery({
+    queryKey: queryKeys.bulletins.byPosition(props.position),
+    queryFn: async ({ signal }) => {
+        const res = await api<BulletinListResponse>(`/api/bulletins?position=${encodeURIComponent(props.position)}`, { signal });
+        return (res.bulletins ?? []).filter((item) => isBulletinActive(item));
+    },
+    staleTime: 60_000,
+});
+const bulletins = computed<BulletinRecord[]>(() => bulletinQuery.data.value ?? []);
 const dismissed = ref<string[]>([]);
 
 /** 与 Web 端 BulletinBanner 同一套 flex gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed 级别类：色块由主题令牌给出，深色模式才不会读不出来 */
@@ -26,15 +36,6 @@ const levelClass: Record<string, string> = {
     danger: 'app-bg-danger-soft app-border-danger-soft app-text-danger',
 };
 
-async function load() {
-    try {
-        const res = await api<BulletinListResponse>(`/api/bulletins?position=${encodeURIComponent(props.position)}`);
-        bulletins.value = res.bulletins;
-    } catch {
-        // 宣传栏是辅助内容，失败静默
-    }
-}
-
 onMounted(() => {
     try {
         // localStorage 里可能是任何 JSON（旧版本/手工改动），只有字符串数组才可用
@@ -43,7 +44,6 @@ onMounted(() => {
     } catch {
         dismissed.value = [];
     }
-    void load();
 });
 
 const visible = computed(() => bulletins.value.filter((item) => !dismissed.value.includes(item.id)));

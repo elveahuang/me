@@ -1,7 +1,7 @@
 import { ensureSettingsReadyCapped, resetSystemSettingsLoadState } from '../bootstrap';
 import { withRequestId } from '../request-context';
 import { ApiContext, type ApiMethod, type ApiRouteHandler, type ApiRouteHandlers } from './api-context';
-import { preflightResponse, withCors } from './cors';
+import { isMutationOriginAllowed, preflightResponse, withCors } from './cors';
 import { ApiError } from './errors';
 import { errorLogFields, logApiRequest, logger } from './logger';
 
@@ -75,6 +75,9 @@ export async function executeApiHandler(handler: ApiRouteHandler, request: Reque
         const c = new ApiContext(request, params);
         let response: Response;
         try {
+            if (!isMutationOriginAllowed(request)) {
+                throw new ApiError({ statusCode: 403, statusMessage: '请求来源不受信任' });
+            }
             response = withCors(await handler(c), request);
         } catch (error) {
             response = withCors(errorResponse(error), request);

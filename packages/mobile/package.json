@@ -10,6 +10,7 @@
         "typecheck": "vue-tsc --noEmit"
     },
     "dependencies": {
+        "@ai-sdk/vue": "^4.0.206",
         "@capacitor/camera": "^9.0.1",
         "@capacitor/core": "^9.2.0",
         "@comark/vue": "^0.10.1",
@@ -18,7 +19,7 @@
         "@ionic/vue-router": "^9.1.1",
         "@repo/commons": "workspace:*",
         "@repo/config": "workspace:*",
-        "@ai-sdk/vue": "^4.0.206",
+        "@tanstack/vue-query": "5.108.9",
         "ai": "^7.1.16",
         "better-auth": "^1.7.31",
         "ionicons": "^8.1.1",

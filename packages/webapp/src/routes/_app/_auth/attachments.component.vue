@@ -9,7 +9,10 @@ import {
     type AttachmentRecord,
     type AttachmentsResponse,
 } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { attachmentsListQueryOptions } from '~/lib/queries';
 import { uploadAttachmentFile, type UploadLabels } from '~/lib/upload';
 import { Route } from './attachments';
 const { confirmDialog } = useConfirm();
@@ -23,25 +26,48 @@ const uploadLabels: UploadLabels = {
     uploadTimeout: t('attachments.uploadTimeout'),
 };
 const loaderData = Route.useLoaderData();
+const queryClient = useQueryClient();
 
 const initialData = loaderData.value;
-const attachments = ref<AttachmentRecord[]>(initialData?.attachments ?? []);
-const total = ref(initialData?.total ?? 0);
 const page = ref(1);
 const pageSize = 12;
-const loading = ref(!initialData);
 const uploading = ref(false);
 const error = ref('');
 const { success, flashSuccess } = useFlashSuccess();
 const keyword = ref('');
+const debouncedKeyword = ref('');
 const category = ref('all');
 const fileInput = ref<HTMLInputElement | null>(null);
 const dragActive = ref(false);
 const uploadCategory = ref('chat');
 const previewUrl = ref('');
 
+const listQuery = useQuery(() => ({
+    ...attachmentsListQueryOptions(
+        {
+            page: page.value,
+            pageSize,
+            category: category.value === 'all' ? '' : category.value,
+            keyword: debouncedKeyword.value,
+        },
+        Boolean(initialData),
+    ),
+    initialData: initialData ?? undefined,
+    placeholderData: keepPreviousData,
+}));
+
+const attachments = computed<AttachmentRecord[]>(() => listQuery.data.value?.attachments ?? []);
+const total = computed(() => listQuery.data.value?.total ?? 0);
+const loading = computed(() => listQuery.isPending.value && !listQuery.data.value);
+/** 只有列表加载失败才提供「重试」；上传失败的提示点重试只会把消息清掉，掩盖真实原因 */
+const loadFailed = computed(() => Boolean(listQuery.error.value));
+const loadError = computed(() => (listQuery.error.value ? extractApiError(listQuery.error.value, t('common.loadFailed')) : ''));
+const displayError = computed(() => error.value || loadError.value);
+
 /** 全量分类占用（不随筛选变化，便于稳定展示空间去向） */
-const stats = ref<NonNullable<AttachmentsResponse['stats']>>(initialData?.stats ?? { totalCount: 0, totalBytes: 0, byCategory: [] });
+const stats = computed<NonNullable<AttachmentsResponse['stats']>>(
+    () => listQuery.data.value?.stats ?? initialData?.stats ?? { totalCount: 0, totalBytes: 0, byCategory: [] },
+);
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 const canUpload = computed(() => !uploading.value);
@@ -67,57 +93,17 @@ function usageWidth(bytes: number): string {
     return `${Math.max(2, Math.round((bytes / stats.value.totalBytes) * 100))}%`;
 }
 
-/** 分类/搜索/翻页共用 load()：旧的慢请求后回会把新筛选的结果和 total 覆盖回来 */
-let loadSeq = 0;
-/** 只有列表加载失败才提供「重试」；上传失败的提示点重试只会把消息清掉，掩盖真实原因 */
-const loadFailed = ref(false);
-
-async function load() {
-    const seq = ++loadSeq;
-    loading.value = true;
-    error.value = '';
-    loadFailed.value = false;
-    try {
-        const res = await $fetch<AttachmentsResponse>('/api/attachments', {
-            query: {
-                page: page.value,
-                pageSize,
-                category: category.value === 'all' ? undefined : category.value,
-                keyword: keyword.value || undefined,
-            },
-        });
-        if (seq !== loadSeq) return;
-        attachments.value = res.attachments;
-        total.value = res.total;
-        if (res.stats) stats.value = res.stats;
-    } catch (e) {
-        if (seq !== loadSeq) return;
-        // 失败时清空列表：保留上一次结果会让「接口挂了」读成「筛选后就是这些文件」
-        attachments.value = [];
-        total.value = 0;
-        loadFailed.value = true;
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        if (seq === loadSeq) loading.value = false;
-    }
+function load() {
+    void listQuery.refetch();
 }
 
-onMounted(() => {
-    if (!loaderData.value) {
-        void load();
-    }
-});
-
-/**
- * 搜索防抖。卸载时必须清理：否则在 SPA 内快速进出页面时，
- * 待触发的定时器仍会调用 load() 发起网络请求并写已卸载组件的状态。
- */
+/** 搜索防抖：输入停顿 300ms 后再把新关键字写入查询键；组件卸载自动清理 */
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
-watch(keyword, () => {
+watch(keyword, (value) => {
     if (searchTimer) clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
+        debouncedKeyword.value = value;
         page.value = 1;
-        load();
     }, 300);
 });
 
@@ -127,13 +113,11 @@ onBeforeUnmount(() => {
 
 watch(category, () => {
     page.value = 1;
-    load();
 });
 
 function goPage(next: number) {
     if (next < 1 || next > totalPages.value) return;
     page.value = next;
-    load();
 }
 
 function pickFile() {
@@ -172,7 +156,7 @@ async function uploadFiles(files: File[]) {
     if (done) {
         flashSuccess(t('attachments.uploadedCount', { n: done }));
         page.value = 1;
-        await load();
+        await queryClient.invalidateQueries({ queryKey: queryKeys.attachments.all });
     }
     if (failures.length) error.value = failures.join(t('common.listSep'));
 }
@@ -183,16 +167,22 @@ function onDrop(event: DragEvent) {
     if (files.length) void uploadFiles(files);
 }
 
-async function remove(item: AttachmentRecord) {
-    if (!(await confirmDialog(t('attachments.deleteConfirm', { name: item.filename })))) return;
-    try {
-        await $fetch(`/api/attachments/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+const deleteMutation = useMutation({
+    mutationFn: (id: string) => $fetch(`/api/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: async (_data, id) => {
         flashSuccess(t('common.deleted'));
         if (attachments.value.length === 1 && page.value > 1) page.value -= 1;
-        await load();
-    } catch (e) {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.attachments.all });
+        void id;
+    },
+    onError: (e) => {
         error.value = extractApiError(e, t('common.error'));
-    }
+    },
+});
+
+async function remove(item: AttachmentRecord) {
+    if (!(await confirmDialog(t('attachments.deleteConfirm', { name: item.filename })))) return;
+    deleteMutation.mutate(item.id);
 }
 
 async function download(item: AttachmentRecord) {
@@ -265,10 +255,10 @@ function iconFor(mime: string): string {
             </div>
         </div>
 
-        <UAlert color="error" variant="soft" v-if="error"
+        <UAlert color="error" variant="soft" v-if="displayError"
             ><template #description
                 ><AppIcon name="alert-outline" :size="16" class="shrink-0" />
-                <span class="min-w-0 flex-1">{{ error }}</span>
+                <span class="min-w-0 flex-1">{{ displayError }}</span>
                 <UButton color="primary" variant="soft" v-if="loadFailed" type="button" class="app-text-xxs ml-auto shrink-0 px-3 py-1" @click="load">
                     {{ t('common.retry') }}
                 </UButton></template

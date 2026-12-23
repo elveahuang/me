@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Markdown } from '@comark/vue';
-import { secureMarkdownPlugins } from '@commons/markdown-security';
+import { secureMarkdownPlugins } from '@commons/markdown';
 
 /**
  * 移动端内容页 Markdown 渲染（资讯正文）。
@@ -14,7 +14,7 @@ const plugins = secureMarkdownPlugins();
 
 <template>
     <Suspense>
-        <Markdown :value="value || ''" :plugins="plugins" class="markdown-body text-xs" />
+        <Markdown :value="value || ''" :plugins="plugins" :streaming="false" class="markdown-body text-xs" />
         <template #fallback>
             <div class="text-xs whitespace-pre-wrap">{{ value }}</div>
         </template>

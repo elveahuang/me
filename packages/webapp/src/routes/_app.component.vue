@@ -11,6 +11,8 @@ import { useI18n } from 'vue-i18n';
  * - ≥ lg：导航平铺在头部（纯文字），外观设置收进 UPopover，抽屉按钮隐藏。
  */
 import { Link, Outlet, useLocation } from '@tanstack/vue-router';
+import { unreadCountQueryOptions } from '~/lib/queries';
+import { useQuery } from '@tanstack/vue-query';
 import { useAppLocale } from '~/composables/useAppLocale';
 import { useLogout } from '~/composables/useLogout';
 
@@ -23,47 +25,31 @@ const location = useLocation();
 const drawerOpen = ref(false);
 
 /**
- * 未读消息角标。登录态就绪后取一次，客户端每 60 秒刷新。
- * shell-unread 是共享状态：个人中心的消息通知分区标记已读后同步更新此值。
+ * 未读消息角标。登录态就绪后取一次，客户端每 60 秒刷新（由 Query 的 refetchInterval 统一托管）。
+ * shell-unread 仍是共享状态：个人中心的消息通知分区标记已读后同步更新此值。
  * 未登录或接口不可用时静默保持 0，不影响外壳可用性。
  */
 const unreadCount = useState('shell-unread', () => useAppState().unread.value);
+const unreadQuery = useQuery(() => ({ ...unreadCountQueryOptions(Boolean(session.value)) }));
+watch(
+    () => unreadQuery.data.value,
+    (value) => {
+        if (typeof value === 'number') unreadCount.value = value;
+    },
+    { immediate: true },
+);
 
-async function refreshUnread() {
+function refreshUnread() {
     if (!session.value) {
         unreadCount.value = 0;
         return;
     }
-    try {
-        const res = await $fetch<{ unread: number }>('/api/notifications/unread');
-        unreadCount.value = res.unread ?? 0;
-    } catch {
-        // 角标属于辅助信息，失败时不打扰用户
-    }
+    void unreadQuery.refetch();
 }
 
-let unreadTimer: ReturnType<typeof setInterval> | null = null;
-
-function startUnreadPolling() {
-    if (unreadTimer) return;
-    unreadTimer = setInterval(() => void refreshUnread(), 60_000);
-}
-
-function stopUnreadPolling() {
-    if (unreadTimer) {
-        clearInterval(unreadTimer);
-        unreadTimer = null;
-    }
-}
-
-/** 后台标签页不产生轮询请求；回到前台时立即刷新一次再恢复定时器 */
+/** 后台标签页恢复时刷新一次（轮询本身由 Query 在后台禁用） */
 function onVisibilityChange() {
-    if (document.hidden) {
-        stopUnreadPolling();
-    } else {
-        void refreshUnread();
-        startUnreadPolling();
-    }
+    if (!document.hidden) refreshUnread();
 }
 
 /** 会话由 root loader 在 SSR 注入，客户端跨路由复用。 */
@@ -98,19 +84,17 @@ useCloseDrawerOnWide(drawerOpen);
 watch(
     () => location.value.pathname,
     (path) => {
-        if (path === '/profile') void refreshUnread();
+        if (path === '/profile') refreshUnread();
     },
 );
 
 onMounted(() => {
-    void refreshUnread();
-    startUnreadPolling();
+    refreshUnread();
     document.addEventListener('visibilitychange', onVisibilityChange);
 });
 
 onBeforeUnmount(() => {
     if (!import.meta.env.SSR) document.removeEventListener('visibilitychange', onVisibilityChange);
-    stopUnreadPolling();
 });
 
 /** 登出失败的就地提示：外壳跨路由存续，靠 showTransient 的超时自动清除避免横幅常驻 */
