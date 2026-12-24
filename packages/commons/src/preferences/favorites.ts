@@ -1,4 +1,5 @@
-import { readonly, ref } from 'vue';
+import { createStore, useSelector } from '@tanstack/vue-store';
+import { shallowRef, type Ref } from 'vue';
 
 /** 收藏智能体：Web 与 Mobile 共用同一份持久化状态与响应式接口 */
 export const FAVORITES_STORAGE_KEY = 'favorite_agents';
@@ -48,40 +49,80 @@ function writeFavorites(ids: string[]): void {
     }
 }
 
-// 单页应用内共享同一份状态；跨标签页由 storage 事件同步
-const favorites = ref<string[]>([]);
-let initialized = false;
-
-function ensureInitialized(): void {
-    if (initialized || typeof window === 'undefined') return;
-    initialized = true;
-    favorites.value = readFavorites();
-    window.addEventListener('storage', (event) => {
-        if (event.key === FAVORITES_STORAGE_KEY || event.key === LEGACY_MOBILE_FAVORITES_STORAGE_KEY) {
-            favorites.value = readFavorites();
-        }
-    });
+export interface FavoritesState {
+    ids: string[];
 }
 
-export function initFavoritesStore(): void {
-    ensureInitialized();
+export interface FavoritesPersistence {
+    read(): string[];
+    write(ids: string[]): void;
 }
 
-export function useFavorites() {
-    ensureInitialized();
+const browserPersistence: FavoritesPersistence = {
+    read: readFavorites,
+    write: writeFavorites,
+};
 
-    function toggleFavorite(id: string): void {
-        const current = favorites.value;
+/**
+ * 创建收藏 store 工厂（可注入持久化实现，便于测试）。
+ * 状态以不可变数组存放；useFavorites() 通过 useSelector 按引用订阅。
+ */
+export function createFavoritesStore(persistence: FavoritesPersistence = browserPersistence) {
+    const store = createStore<FavoritesState>({ ids: [] });
+    let initialized = false;
+
+    function init(): void {
+        if (initialized || typeof window === 'undefined') return;
+        initialized = true;
+        store.setState(() => ({ ids: persistence.read() }));
+        window.addEventListener('storage', (event) => {
+            if (event.key === FAVORITES_STORAGE_KEY || event.key === LEGACY_MOBILE_FAVORITES_STORAGE_KEY) {
+                store.setState(() => ({ ids: persistence.read() }));
+            }
+        });
+    }
+
+    function toggle(id: string): void {
+        const current = store.get().ids;
         const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-        writeFavorites(next);
-        favorites.value = next;
+        persistence.write(next);
+        store.setState(() => ({ ids: next }));
     }
 
     function isFavorite(id: string): boolean {
-        return favorites.value.includes(id);
+        return store.get().ids.includes(id);
     }
 
-    return { favorites: readonly(favorites), toggleFavorite, isFavorite };
+    function getIds(): readonly string[] {
+        return store.get().ids;
+    }
+
+    return { store, init, toggle, isFavorite, getIds };
 }
 
-export { favorites as favoritesState };
+const defaultStore = createFavoritesStore();
+
+export function initFavoritesStore(): void {
+    defaultStore.init();
+}
+
+export function useFavorites(): {
+    favorites: Readonly<Ref<readonly string[]>>;
+    toggleFavorite: (id: string) => void;
+    isFavorite: (id: string) => boolean;
+} {
+    defaultStore.init();
+    const favorites = useSelector(defaultStore.store, (state) => state.ids);
+    return {
+        favorites,
+        toggleFavorite: defaultStore.toggle,
+        isFavorite: defaultStore.isFavorite,
+    };
+}
+
+/** 兼容旧导出：只读状态引用（随 store 更新，不依赖组件作用域） */
+const favoritesStateRef = shallowRef<readonly string[]>(defaultStore.store.get().ids);
+defaultStore.store.subscribe(() => {
+    favoritesStateRef.value = defaultStore.store.get().ids;
+});
+export const favoritesState: Readonly<Ref<readonly string[]>> = favoritesStateRef;

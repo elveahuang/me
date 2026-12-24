@@ -8,12 +8,11 @@ export interface ClientBootstrap {
     locale: AppLocale;
     brand: string | null;
     colorMode: string | null;
-    unread: number;
 }
 
 function readBootstrap(): ClientBootstrap {
     if (typeof window === 'undefined') {
-        return { session: null, settings: { ...DEFAULT_SITE_SETTINGS }, locale: 'zh-CN', brand: null, colorMode: null, unread: 0 };
+        return { session: null, settings: { ...DEFAULT_SITE_SETTINGS }, locale: 'zh-CN', brand: null, colorMode: null };
     }
     const raw = (window as unknown as { __ME_BOOTSTRAP__?: Partial<ClientBootstrap> }).__ME_BOOTSTRAP__;
     const settings = { ...DEFAULT_SITE_SETTINGS, ...(raw?.settings ?? {}) };
@@ -24,7 +23,6 @@ function readBootstrap(): ClientBootstrap {
         locale,
         brand: raw?.brand ?? null,
         colorMode: raw?.colorMode ?? null,
-        unread: typeof raw?.unread === 'number' ? raw.unread : 0,
     };
 }
 
@@ -32,7 +30,6 @@ const boot = readBootstrap();
 
 export const clientState = {
     session: ref<{ user: SessionUser } | null>(boot.session) as Ref<{ user: SessionUser } | null>,
-    unread: ref(boot.unread),
     settings: boot.settings,
     locale: boot.locale,
     brand: boot.brand,

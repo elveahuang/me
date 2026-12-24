@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { extractApiError, formatDate } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import type {
     AdminConversationDetail as ConversationDetail,
     AdminConversationMessageRow as MessageRow,
@@ -9,17 +12,25 @@ import type {
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-const conversations = ref<ConversationRow[]>([]);
+const conversationsQuery = useQuery(adminQueries.conversationsList());
+const conversations = computed<ConversationRow[]>(() => (conversationsQuery.isError.value ? [] : (conversationsQuery.data.value?.conversations ?? [])));
 /** 库内可展示会话总数与本页截断上限：列表只带最近 limit 条，chip 不能再拿本页长度当「共 N」 */
-const serverTotal = ref(0);
-const serverLimit = ref(200);
-const detail = ref<ConversationDetail | null>(null);
-/** 详情面板的单飞序号：只有最后一次点击的响应可以写入 detail */
-let detailToken = 0;
+const serverTotal = computed(() => (conversationsQuery.isError.value ? 0 : (conversationsQuery.data.value?.total ?? 0)));
+const serverLimit = computed(() => conversationsQuery.data.value?.limit ?? 200);
 const searchKeyword = ref('');
-const loading = ref(true); // 首帧即加载态：数据要等挂载后的请求，初值 false 会让「暂无…」空态先闪一帧，SSR 首屏更是直接把空态发给用户
+const loading = computed(() => conversationsQuery.isPending.value && !conversationsQuery.data.value);
 const error = ref('');
+const detailId = ref<string | null>(null);
+
+const detailQuery = useQuery(
+    computed(() => ({
+        ...adminQueries.conversationDetail(detailId.value ?? ''),
+        enabled: Boolean(detailId.value),
+    })),
+);
+const detail = computed<ConversationDetail | null>(() => (detailId.value ? (detailQuery.data.value ?? null) : null));
 
 const filteredConversations = computed(() => {
     const q = searchKeyword.value.trim().toLowerCase();
@@ -33,45 +44,35 @@ const filteredConversations = computed(() => {
     );
 });
 
-async function load() {
-    loading.value = true;
-    error.value = '';
-    try {
-        const res = await $fetch<{ conversations: ConversationRow[]; total: number; limit: number }>('/api/admin/conversations');
-        conversations.value = res.conversations;
-        serverTotal.value = res.total;
-        serverLimit.value = res.limit;
-    } catch (e) {
-        // 失败时清空列表并给出提示，避免把「加载失败」显示成「没有会话」
-        conversations.value = [];
-        serverTotal.value = 0;
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+watch(
+    () => conversationsQuery.error.value,
+    (err) => {
+        if (err) error.value = extractApiError(err, t('common.loadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidateConversations() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.conversations.all });
+    await queryClient.invalidateQueries({ queryKey: conversationsQueryKey() });
 }
 
-onMounted(load);
-
-async function open(row: ConversationRow) {
-    error.value = '';
-    const token = ++detailToken;
-    // 先收起上一份详情：慢响应或失败时，右侧面板不会把「上一个会话的内容」当作刚点开的这个来读
-    detail.value = null;
-    try {
-        const res = await $fetch<ConversationDetail>(`/api/admin/conversations/${encodeURIComponent(row.id)}`);
-        if (token !== detailToken) return;
-        detail.value = res;
-    } catch (e) {
-        if (token !== detailToken) return;
-        error.value = extractApiError(e, t('common.loadFailed'));
-    }
+function conversationsQueryKey() {
+    return queryKeys.admin.conversations.all;
 }
 
-/** 关闭详情：同时作废在途请求，否则「点开→立刻关掉」会让响应回来时面板自己复活 */
+function reload() {
+    void conversationsQuery.refetch();
+}
+
+function open(row: ConversationRow) {
+    error.value = '';
+    detailId.value = row.id;
+}
+
+/** 关闭详情：清空当前选中 id，Query 自动取消在途请求，避免「点开→立刻关掉」后响应回来面板复活 */
 function closeDetail() {
-    detailToken += 1;
-    detail.value = null;
+    detailId.value = null;
 }
 
 async function remove(id: string) {
@@ -80,7 +81,8 @@ async function remove(id: string) {
     try {
         await $fetch(`/api/admin/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
         closeDetail();
-        await load();
+        await invalidateConversations();
+        reload();
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));
     }
@@ -113,7 +115,7 @@ function textOf(parts: MessageRow['parts']) {
                 <UBadge color="neutral" variant="soft" size="xs" v-if="!searchKeyword.trim() && serverTotal > conversations.length" class="rounded-full">{{
                     t('adminForm.convTruncatedChip', { limit: serverLimit })
                 }}</UBadge>
-                <UButton color="neutral" variant="outline" size="sm" type="button" @click="load">🔄 {{ t('common.refresh') }}</UButton>
+                <UButton color="neutral" variant="outline" size="sm" type="button" @click="reload">🔄 {{ t('common.refresh') }}</UButton>
             </div>
         </div>
 
@@ -142,7 +144,7 @@ function textOf(parts: MessageRow['parts']) {
 
         <UAlert color="error" variant="soft" v-if="error"
             ><template #description
-                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
 

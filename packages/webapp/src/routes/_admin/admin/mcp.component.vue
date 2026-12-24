@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import type { AdminMcpItem as McpItem, AdminMcpTool as McpTool } from '~/types/admin';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-const servers = ref<McpItem[]>([]);
-const loading = ref(true);
+const serversQuery = useQuery(adminQueries.mcpList());
+const servers = computed<McpItem[]>(() => (serversQuery.isError.value ? [] : (serversQuery.data.value ?? [])));
+const loading = computed(() => serversQuery.isPending.value && !serversQuery.data.value);
 const editing = ref<Partial<McpItem> | null>(null);
 const formError = ref('');
 /** 列表级错误（加载/切换/删除失败时提示） */
@@ -24,20 +29,22 @@ const form = reactive({
     enabled: true,
 });
 
-async function load() {
-    loading.value = true;
-    try {
-        servers.value = await $fetch<McpItem[]>('/api/admin/mcp-servers');
-        listError.value = '';
-    } catch (e) {
-        servers.value = [];
-        listError.value = extractApiError(e, t('adminForm.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+watch(
+    () => serversQuery.error.value,
+    (err) => {
+        if (err) listError.value = extractApiError(err, t('adminForm.loadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidateMcp() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.mcpServers.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.agents.all });
 }
 
-onMounted(load);
+function reload() {
+    void serversQuery.refetch();
+}
 
 function openCreate() {
     editing.value = {};
@@ -87,7 +94,8 @@ async function save() {
             await $fetch('/api/admin/mcp-servers', { method: 'POST', body });
         }
         editing.value = null;
-        await load();
+        await invalidateMcp();
+        reload();
     } catch (e) {
         formError.value = extractApiError(e, t('adminForm.saveFailed'));
     } finally {
@@ -121,7 +129,7 @@ async function toggle(s: McpItem) {
     listError.value = '';
     try {
         await $fetch(`/api/admin/mcp-servers/${encodeURIComponent(s.id)}`, { method: 'PATCH', body: { enabled: !s.enabled } });
-        await load();
+        await invalidateMcp();
     } catch (e) {
         listError.value = extractApiError(e, t('adminForm.operationFailed'));
     }
@@ -132,7 +140,8 @@ async function remove(id: string) {
     listError.value = '';
     try {
         await $fetch(`/api/admin/mcp-servers/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        await load();
+        await invalidateMcp();
+        reload();
     } catch (e) {
         listError.value = extractApiError(e, t('adminForm.deleteFailed'));
     }
@@ -143,7 +152,7 @@ async function remove(id: string) {
     <div>
         <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
             ><template #description
-                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
         <div class="mb-5 flex flex-wrap items-end justify-between gap-3">

@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import { BRAND_PRESETS, extractApiError, presetText } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
-
-interface BasicSettings {
-    siteTitle: string;
-    defaultLocale: string;
-    themeMode: string;
-    themeBrand: string;
-}
+import { adminQueries, type AdminBasicSettings as BasicSettings } from '~/lib/admin-queries';
 
 const { t, locale } = useI18n();
+const queryClient = useQueryClient();
 
-const loading = ref(true);
+const settingsQuery = useQuery(adminQueries.systemSettings());
+const loading = computed(() => settingsQuery.isPending.value && !settingsQuery.data.value);
 const saving = ref(false);
 const error = ref('');
 const { success, flashSuccess } = useFlashSuccess();
 /** 是否成功拉到过真实配置：未拉到时不允许渲染可编辑表单，否则保存会把全局配置写回默认值 */
-const loaded = ref(false);
+const loaded = computed(() => Boolean(settingsQuery.data.value));
 
 const locales = [
     { key: 'zh-CN', label: '简体中文' },
@@ -43,20 +41,26 @@ const form = reactive<BasicSettings>({
 });
 
 async function load() {
-    loading.value = true;
     error.value = '';
-    try {
-        const data = await $fetch<BasicSettings>('/api/admin/system-settings');
-        Object.assign(form, data);
-        loaded.value = true;
-    } catch (e) {
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+    const res = await settingsQuery.refetch();
+    if (res.error) error.value = extractApiError(res.error, t('common.loadFailed'));
 }
 
-onMounted(load);
+watch(
+    () => settingsQuery.data.value,
+    (data) => {
+        if (data) Object.assign(form, data);
+    },
+    { immediate: true },
+);
+
+watch(
+    () => settingsQuery.error.value,
+    (err) => {
+        if (err) error.value = extractApiError(err, t('common.loadFailed'));
+    },
+    { immediate: true },
+);
 
 async function save() {
     if (saving.value) return;
@@ -79,6 +83,8 @@ async function save() {
             },
         });
         Object.assign(form, next);
+        queryClient.setQueryData(queryKeys.admin.systemSettings(), next);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
         flashSuccess(t('common.saved'));
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));

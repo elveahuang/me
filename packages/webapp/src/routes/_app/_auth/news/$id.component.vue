@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, type NewsDetailResponse } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { Link, useNavigate, useParams } from '@tanstack/vue-router';
 import { $fetch } from '~/lib/http';
@@ -9,45 +11,22 @@ const { t } = useI18n();
 const params = useParams({ from: '/_app/_auth/news/$id' });
 const navigate = useNavigate();
 const loaderData = Route.useLoaderData();
-const article = ref<NewsDetailResponse | null>(loaderData.value ?? null);
-const loading = ref(!loaderData.value);
-const error = ref('');
-let loadSeq = 0;
 
-async function load(id: string) {
-    const seq = ++loadSeq;
-    loading.value = true;
-    error.value = '';
-    try {
-        const res = await $fetch<NewsDetailResponse>(`/api/news/${encodeURIComponent(id)}`);
-        if (seq !== loadSeq) return;
-        article.value = res;
-    } catch (e) {
-        if (seq !== loadSeq) return;
-        article.value = null;
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        if (seq === loadSeq) loading.value = false;
-    }
+const articleQuery = useQuery(() => ({
+    queryKey: queryKeys.news.detail(String(params.value.id ?? '')),
+    queryFn: ({ signal }) => $fetch<NewsDetailResponse>(`/api/news/${encodeURIComponent(String(params.value.id ?? ''))}`, { signal }),
+    enabled: Boolean(params.value.id),
+    initialData: loaderData.value ?? undefined,
+}));
+
+const article = computed<NewsDetailResponse | null>(() => articleQuery.data.value ?? null);
+const loading = computed(() => articleQuery.isPending.value && !articleQuery.data.value);
+const error = computed(() => (articleQuery.error.value ? extractApiError(articleQuery.error.value, t('common.loadFailed')) : ''));
+
+function load(id: string) {
+    if (!id) return;
+    void articleQuery.refetch();
 }
-
-watch(
-    () => params.value.id,
-    (next, prev) => {
-        if (!next || next === prev) return;
-        void load(String(next));
-    },
-);
-
-/**
- * loader 没给出数据时的兜底：未登录、文章不存在与接口失败都会让它返回 null，组件初始停在骨架屏，
- * 而上面只有路由参数变化才会触发 load()——直接打开或刷新详情页时没有任何东西去拉数据。
- * 已经有 loader 数据或有错误提示时不再请求。
- */
-onMounted(() => {
-    if (loaderData.value || error.value || !params.value.id) return;
-    void load(String(params.value.id));
-});
 </script>
 
 <template>

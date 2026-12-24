@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, type NewsListResponse, type NewsSummary } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { Route } from './index';
 import { Link } from '@tanstack/vue-router';
@@ -8,57 +10,45 @@ const { t } = useI18n();
 const loaderData = Route.useLoaderData();
 
 const initialData = loaderData.value;
-const items = ref<NewsSummary[]>(initialData?.items ?? []);
-const categories = ref<{ value: string; count: number }[]>(initialData?.categories ?? []);
-const total = ref(initialData?.total ?? 0);
 const page = ref(1);
 const pageSize = 9;
-const loading = ref(!initialData);
-const error = ref('');
 const keyword = ref('');
 const category = ref('all');
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
-
-/** 筛选/搜索/翻页都会重发 load，而 load 是在调用时读取这些状态的：
- *  先发后回的旧请求会把上一页的条目和 total 写回来，出现「高亮的分类是新的、列表是旧的」。 */
-let loadSeq = 0;
-
-async function load() {
-    const seq = ++loadSeq;
-    loading.value = true;
-    error.value = '';
-    try {
-        const res = await $fetch<NewsListResponse>('/api/news', {
+const listQuery = useQuery(() => ({
+    queryKey: queryKeys.news.list({
+        page: page.value,
+        pageSize,
+        category: category.value === 'all' ? '' : category.value,
+        keyword: keyword.value.trim(),
+    }),
+    queryFn: ({ signal }) =>
+        $fetch<NewsListResponse>('/api/news', {
             query: {
                 page: page.value,
                 pageSize,
                 category: category.value === 'all' ? undefined : category.value,
-                keyword: keyword.value || undefined,
+                keyword: keyword.value.trim() || undefined,
             },
-        });
-        if (seq !== loadSeq) return;
-        items.value = res.items;
-        total.value = res.total;
-        categories.value = res.categories ?? [];
-    } catch (e) {
-        if (seq !== loadSeq) return;
-        // 失败时必须清空列表：否则模板里 items.length 仍为真，接口挂了会被读成「筛选后就是这些结果」
-        items.value = [];
-        total.value = 0;
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        if (seq === loadSeq) loading.value = false;
-    }
+            signal,
+        }),
+    initialData: page.value === 1 && category.value === 'all' && !keyword.value.trim() ? (initialData ?? undefined) : undefined,
+    placeholderData: keepPreviousData,
+}));
+
+const items = computed<NewsSummary[]>(() => (listQuery.isError.value ? [] : (listQuery.data.value?.items ?? [])));
+const categories = computed(() => listQuery.data.value?.categories ?? initialData?.categories ?? []);
+const total = computed(() => (listQuery.isError.value ? 0 : (listQuery.data.value?.total ?? 0)));
+const loading = computed(() => listQuery.isPending.value && !listQuery.data.value);
+const error = computed(() => (listQuery.error.value ? extractApiError(listQuery.error.value, t('common.loadFailed')) : ''));
+
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
+
+function load() {
+    void listQuery.refetch();
 }
 
-onMounted(() => {
-    if (!loaderData.value) {
-        void load();
-    }
-});
-
-/** 搜索防抖；卸载时清理，避免组件销毁后仍触发请求 */
+/** 搜索防抖；Query 按 queryKey 丢弃旧请求结果，卸载时清理定时器 */
 let timer: ReturnType<typeof setTimeout> | null = null;
 watch(keyword, () => {
     if (timer) clearTimeout(timer);

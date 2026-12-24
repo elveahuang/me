@@ -11,41 +11,26 @@ import { useI18n } from 'vue-i18n';
  * - ≥ lg：导航平铺在头部（纯文字），外观设置收进 UPopover，抽屉按钮隐藏。
  */
 import { Link, Outlet, useLocation } from '@tanstack/vue-router';
-import { unreadCountQueryOptions } from '~/lib/queries';
-import { useQuery } from '@tanstack/vue-query';
 import { useAppLocale } from '~/composables/useAppLocale';
 import { useLogout } from '~/composables/useLogout';
+import { useUnreadCount } from '~/composables/useUnreadCount';
+import { provideChatUiStore } from '~/lib/chat-ui-store';
 
 const { t, locale } = useI18n();
 const { setLocale } = useAppLocale();
 const { session, load } = useSession();
 const siteTitle = useSiteSettings().siteTitle;
 
+provideChatUiStore();
 const location = useLocation();
 const drawerOpen = ref(false);
 
 /**
  * 未读消息角标。登录态就绪后取一次，客户端每 60 秒刷新（由 Query 的 refetchInterval 统一托管）。
- * shell-unread 仍是共享状态：个人中心的消息通知分区标记已读后同步更新此值。
+ * 标记已读后由 useUnreadCount().setUnread 写回 Query 缓存，头部铃铛与个人中心角标同步更新。
  * 未登录或接口不可用时静默保持 0，不影响外壳可用性。
  */
-const unreadCount = useState('shell-unread', () => useAppState().unread.value);
-const unreadQuery = useQuery(() => ({ ...unreadCountQueryOptions(Boolean(session.value)) }));
-watch(
-    () => unreadQuery.data.value,
-    (value) => {
-        if (typeof value === 'number') unreadCount.value = value;
-    },
-    { immediate: true },
-);
-
-function refreshUnread() {
-    if (!session.value) {
-        unreadCount.value = 0;
-        return;
-    }
-    void unreadQuery.refetch();
-}
+const { unread: unreadCount, refresh: refreshUnread } = useUnreadCount();
 
 /** 后台标签页恢复时刷新一次（轮询本身由 Query 在后台禁用） */
 function onVisibilityChange() {

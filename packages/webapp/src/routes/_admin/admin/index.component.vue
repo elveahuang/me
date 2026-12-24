@@ -1,69 +1,22 @@
 <script setup lang="ts">
 import { extractApiError, formatTime } from '@commons/contract';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { Link } from '@tanstack/vue-router';
+import { adminQueries, type AdminStatsData } from '~/lib/admin-queries';
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-interface RecentUser {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-    createdAt: string;
+const statsQuery = useQuery(adminQueries.stats());
+const stats = computed<AdminStatsData | null>(() => (statsQuery.isError.value ? null : (statsQuery.data.value ?? null)));
+const loading = computed(() => statsQuery.isPending.value && !statsQuery.data.value);
+const loadError = computed(() => (statsQuery.error.value ? extractApiError(statsQuery.error.value, t('common.loadFailed')) : ''));
+
+function reloadStats() {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+    void statsQuery.refetch();
 }
-
-interface RecentConv {
-    id: string;
-    title: string;
-    agentName: string;
-    agentEmoji: string | null;
-    updatedAt: string;
-}
-
-interface ModelUsage {
-    model: string;
-    conversations: number;
-}
-
-interface StatsData {
-    users: number;
-    agents: number;
-    conversations: number;
-    skills: number;
-    tools: number;
-    providers: number;
-    mcpServers: number;
-    knowledgeBases: number;
-    plans: number;
-    orders: number;
-    messages: number;
-    activeConversations24h: number;
-    recentUsers: RecentUser[];
-    recentConversations: RecentConv[];
-    modelUsage: ModelUsage[];
-}
-
-const stats = ref<StatsData | null>(null);
-const loading = ref(true);
-const loadError = ref('');
-
-async function load() {
-    loading.value = true;
-    loadError.value = '';
-    try {
-        stats.value = await $fetch<StatsData>('/api/admin/stats');
-    } catch (e) {
-        // 失败时 stats 保持 null：若无提示，所有 KPI 会显示 0，
-        // 看起来像「平台没有数据」而不是「接口挂了」
-        stats.value = null;
-        loadError.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
-}
-
-onMounted(load);
 
 const maxModelCount = computed(() => {
     if (!stats.value?.modelUsage?.length) return 1;
@@ -108,7 +61,7 @@ const assetCards = computed<StatCard[]>(() => {
             ><template #description
                 ><div class="flex flex-wrap items-center justify-between gap-3">
                     <span>{{ loadError }}</span>
-                    <UButton color="neutral" variant="outline" size="sm" type="button" class="shrink-0" @click="load">{{ t('common.retry') }}</UButton>
+                    <UButton color="neutral" variant="outline" size="sm" type="button" class="shrink-0" @click="reloadStats">{{ t('common.retry') }}</UButton>
                 </div></template
             ></UAlert
         >

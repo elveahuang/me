@@ -1,3 +1,4 @@
+import { initFavoritesStore } from '@commons/preferences';
 import ui from '@nuxt/ui/vue-plugin';
 import { VueQueryPlugin, type QueryClient } from '@tanstack/vue-query';
 import { RouterProvider } from '@tanstack/vue-router';
@@ -10,6 +11,8 @@ import { createAppState, provideAppState } from './lib/app-state';
 import { clientState } from './lib/client-bootstrap';
 import { resolveClientLocale } from './lib/i18n';
 
+initFavoritesStore();
+
 hydrateStart().then((router) => {
     const locale = resolveClientLocale(clientState.locale);
     const appState = createAppState({
@@ -17,7 +20,6 @@ hydrateStart().then((router) => {
         settings: clientState.settings,
         locale,
         brand: clientState.brand,
-        unread: clientState.unread.value,
     });
 
     const Root = defineComponent({

@@ -1,31 +1,22 @@
 <script setup lang="ts">
 import { Markdown } from '@comark/vue';
-import jsonRender from '@comark/vue/plugins/json-render';
-import {
-    extractApiError,
-    extractPlainText,
-    formatBytes,
-    isImeEnter,
-    type AgentSummary,
-    type AttachmentRecord,
-    type AttachmentsResponse,
-} from '@commons/contract';
-import { secureMarkdownPlugins } from '@commons/markdown';
+import { extractApiError, extractPlainText, formatBytes, isImeEnter, type AgentSummary, type AttachmentRecord } from '@commons/contract';
+import { chatMarkdownComponents, createJsonRenderPlugin, secureMarkdownPlugins } from '@commons/markdown';
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/vue';
 import type { UIMessage } from 'ai/ui';
+import { useQuery } from '@tanstack/vue-query';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../api/auth';
 import BulletinBanner from '../components/BulletinBanner.vue';
 import ChatAgentPickerModal from '../components/ChatAgentPickerModal.vue';
 import ChatAttachmentModal from '../components/ChatAttachmentModal.vue';
 import ChatHistoryModal from '../components/ChatHistoryModal.vue';
-import { uiComponents } from '../components/json-ui';
 import { useDialog } from '../composables/useDialog';
 import { useMobileChat } from '../composables/useMobileChat';
 import { useTheme } from '../composables/useTheme';
 import { isNativeShell, pickFiles, uploadAttachment } from '../composables/useUpload';
+import { agentsListQueryOptions, attachmentsListQueryOptions } from '../lib/queries';
 import { safeExternalUrl } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
@@ -96,35 +87,21 @@ const {
     },
 });
 
-const plugins = secureMarkdownPlugins(jsonRender());
+const plugins = secureMarkdownPlugins(createJsonRenderPlugin());
 const starterPrompts = computed(() => [t('chat.starterPrompts.0'), t('chat.starterPrompts.1'), t('chat.starterPrompts.2')]);
 const pendingAttachmentIds = computed(() => pendingAttachments.value.map((a) => a.id));
 
-/** 可切换智能体列表 */
-const agents = ref<AgentSummary[]>([]);
-const agentsLoading = ref(false);
-const agentsError = ref('');
+/** 可切换智能体列表（Query 缓存与去重，打开选择器时才启用） */
+const agentsQuery = useQuery(agentsListQueryOptions());
+const agents = computed<AgentSummary[]>(() => (agentsQuery.isError.value ? [] : (agentsQuery.data.value ?? [])));
+const agentsLoading = computed(() => agentsQuery.isFetching.value);
+const agentsError = computed(() => (agentsQuery.error.value ? extractApiError(agentsQuery.error.value, t('common.error')) : ''));
 const switchable = computed(() => agents.value.length > 1);
 
-async function loadAgentOptions() {
-    agentsLoading.value = true;
-    agentsError.value = '';
-    try {
-        const list = await api<AgentSummary[]>('/api/agents');
-        if (isUnmounted()) return;
-        agents.value = list;
-    } catch (e) {
-        if (isUnmounted()) return;
-        agents.value = [];
-        agentsError.value = extractApiError(e, t('common.error'));
-    } finally {
-        if (!isUnmounted()) agentsLoading.value = false;
-    }
-}
-
+/** 打开智能体选择器：Query 缓存命中则无需重复请求 */
 function openAgentPicker() {
     agentModalOpen.value = true;
-    if (!agents.value.length && !agentsLoading.value) void loadAgentOptions();
+    if (!agents.value.length && !agentsLoading.value) void agentsQuery.refetch();
 }
 
 function selectAgent(id: string) {
@@ -133,10 +110,23 @@ function selectAgent(id: string) {
     void router.replace({ name: 'Chat', params: { agentId: id } });
 }
 
-/** 附件选择与上传状态 */
-const attachOptions = ref<AttachmentRecord[]>([]);
-const attachLoading = ref(false);
-const attachError = ref('');
+/** 附件选择与上传状态（选择器打开后才拉取最近附件） */
+const attachPickerQuery = useQuery(() =>
+    attachmentsListQueryOptions(
+        {
+            page: 1,
+            pageSize: 25,
+        },
+        attachPickerOpen.value,
+    ),
+);
+const attachOptions = computed<AttachmentRecord[]>(() => attachPickerQuery.data.value?.attachments ?? []);
+const attachLoading = computed(() => attachPickerQuery.isFetching.value);
+/** 附件选择器错误提示：Query 请求错误与本地动作错误（上限/上传）分开 */
+const attachActionError = ref('');
+const attachError = computed(
+    () => attachActionError.value || (attachPickerQuery.error.value ? extractApiError(attachPickerQuery.error.value, t('common.error')) : ''),
+);
 const attachUploading = ref(false);
 const nativeShell = isNativeShell();
 
@@ -145,7 +135,7 @@ async function attachFromDevice(source: 'file' | 'photo') {
         loadError.value = t('chat.attachLimit');
         return;
     }
-    attachError.value = '';
+    attachActionError.value = '';
     const token = currentToken();
     try {
         const picked = source === 'photo' ? await pickFiles({ source: 'photo', accept: 'image/*' }) : await pickFiles({ accept: '*/*' });
@@ -157,7 +147,7 @@ async function attachFromDevice(source: 'file' | 'photo') {
         pendingAttachments.value.push(created);
     } catch (e) {
         if (isUnmounted() || token !== currentToken()) return;
-        attachError.value = extractApiError(e, t('common.error'));
+        loadError.value = extractApiError(e, t('common.error'));
     } finally {
         attachUploading.value = false;
     }
@@ -167,20 +157,10 @@ function removePendingAttachment(id: string) {
     pendingAttachments.value = pendingAttachments.value.filter((a) => a.id !== id);
 }
 
-async function openAttachPicker() {
+function openAttachPicker() {
+    attachActionError.value = '';
     attachPickerOpen.value = true;
-    attachLoading.value = true;
-    attachError.value = '';
-    try {
-        const res = await api<AttachmentsResponse>('/api/attachments?pageSize=25');
-        if (isUnmounted()) return;
-        attachOptions.value = res.attachments;
-    } catch (e) {
-        if (isUnmounted()) return;
-        attachError.value = extractApiError(e, t('common.error'));
-    } finally {
-        if (!isUnmounted()) attachLoading.value = false;
-    }
+    void attachPickerQuery.refetch();
 }
 
 function pickAttachment(item: AttachmentRecord) {
@@ -189,7 +169,7 @@ function pickAttachment(item: AttachmentRecord) {
         return;
     }
     if (pendingAttachments.value.length >= 5) {
-        attachError.value = t('chat.attachLimit');
+        attachPickerOpen.value = false;
         return;
     }
     pendingAttachments.value.push(item);
@@ -246,7 +226,6 @@ function onInputEnter(event: KeyboardEvent) {
 
 onMounted(() => {
     void initForAgent();
-    void loadAgentOptions();
 });
 
 watch(
@@ -390,7 +369,13 @@ watch(
                                         </a>
                                     </div>
                                     <Suspense v-else-if="seg.kind === 'text'">
-                                        <Markdown :value="seg.value" :plugins="plugins" :components="uiComponents" :streaming="false" class="markdown-body" />
+                                        <Markdown
+                                            :value="seg.value"
+                                            :plugins="plugins"
+                                            :components="chatMarkdownComponents"
+                                            :streaming="false"
+                                            class="markdown-body"
+                                        />
                                         <template #fallback>
                                             <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                                         </template>
@@ -602,7 +587,7 @@ watch(
             :error="agentsError"
             @close="agentModalOpen = false"
             @select="selectAgent"
-            @retry="loadAgentOptions"
+            @retry="() => agentsQuery.refetch()"
         />
     </PageShell>
 </template>

@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { Markdown } from '@comark/vue';
-import jsonRender from '@comark/vue/plugins/json-render';
 import { extractPlainText, extractToolNames, parseChatSegments } from '@commons/contract';
-import { secureMarkdownPlugins } from '@commons/markdown';
+import { chatMarkdownComponents, createJsonRenderPlugin, secureMarkdownPlugins } from '@commons/markdown';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { uiComponents } from '~/utils/json-ui';
 
 const { t } = useI18n();
 
@@ -18,8 +16,8 @@ const copyFailed = ref(false);
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 // security 插件移除原始 HTML 中的危险标签（聊天文本来自用户与模型输出，不可信）；
-// json-render 插件把 Markdown 中的 ```json-render 代码块渲染成生成式 UI 组件
-const plugins = secureMarkdownPlugins(jsonRender());
+// json-render 插件把 Markdown 中的 ```spec / ```json-render 代码块解析成生成式 UI 规格
+const plugins = secureMarkdownPlugins(createJsonRenderPlugin());
 
 const segments = computed(() =>
     parseChatSegments(props.message.parts, {
@@ -120,7 +118,7 @@ onBeforeUnmount(() => {
 
                 <!-- 正文 (Markdown + json-render 生成式 UI) -->
                 <Suspense v-else-if="seg.kind === 'text'">
-                    <Markdown :value="seg.value as string" :plugins="plugins" :components="uiComponents" :streaming="false" class="markdown-body" />
+                    <Markdown :value="seg.value as string" :plugins="plugins" :components="chatMarkdownComponents" :streaming="false" class="markdown-body" />
                     <template #fallback>
                         <span class="whitespace-pre-wrap">{{ seg.value }}</span>
                     </template>

@@ -1,6 +1,7 @@
 import { extractApiError, type SessionUser } from '@commons/contract';
 import { createAuthClient } from 'better-auth/client';
 import { i18n } from '../i18n';
+import { queryClient } from '../lib/query-client';
 
 /**
  * 统一的移动端 API 客户端：
@@ -272,6 +273,10 @@ export async function signOut(): Promise<void> {
     cachedSession = null;
     sessionConfirmedAt = 0;
     setToken(null);
+    // 清空查询缓存，避免上个账号的未读、通知、附件、订单等数据在 staleTime 内被下一个账号命中；
+    // 先取消在途查询，防止仍挂载的观察者在清理后立刻重新拉取并写入旧会话数据
+    queryClient.cancelQueries();
+    queryClient.clear();
 }
 
 /**

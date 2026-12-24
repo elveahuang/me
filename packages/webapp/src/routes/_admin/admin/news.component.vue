@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extractApiError, formatDate } from '@commons/contract';
+import { queryKeys } from '@commons/query';
 import { useI18n } from 'vue-i18n';
 import { usePaginatedList } from '~/composables/usePaginatedList';
 import type { AdminNewsRow as NewsRow } from '~/types/admin';
@@ -41,6 +42,11 @@ const {
     applyFilter,
     scheduleSearch,
 } = usePaginatedList<NewsRow>({
+    queryKey: queryKeys.admin.news.all,
+    filters: () => ({
+        status: status.value === 'all' ? '' : status.value,
+        keyword: keyword.value.trim(),
+    }),
     pageSize,
     debounceMs: 300,
     fallbackError: () => t('common.loadFailed'),

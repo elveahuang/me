@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import { downloadMarkdownFile, formatConversationMarkdown } from '@commons/markdown';
 import { useChatAttachments } from '~/composables/useChatAttachments';
 import { buildSendContent, createChatState, toClientMessages, toExportMessages, type ChatState } from '~/composables/useAiChat';
+import { useRenamedConversation } from '~/lib/chat-ui-store';
 import { Link } from '@tanstack/vue-router';
 import { isImeEnter } from '~/utils/keyboard';
 
@@ -76,7 +77,7 @@ const conversationTitle = ref('');
  * 侧栏改名后同步标题：面板只在载入历史时取过一次 title，PATCH 成功不会回灌，
  * 于是「改了名再导出」出来的 Markdown 文档标题与文件名还是旧的。只认当前打开的那一段。
  */
-const renamedConversation = useState<{ id: string; title: string } | null>('conversation-renamed', () => null);
+const renamedConversation = useRenamedConversation();
 watch(renamedConversation, (renamed) => {
     if (renamed && renamed.id === loadedConversationId.value) conversationTitle.value = renamed.title;
 });

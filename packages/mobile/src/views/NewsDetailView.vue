@@ -1,49 +1,44 @@
 <script setup lang="ts">
 import { formatDate, formatRelativeTime, type NewsDetailResponse } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery } from '@tanstack/vue-query';
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonTitle, IonToolbar } from '@ionic/vue';
-import { onMounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { api } from '../api/auth';
 import MobileMarkdownContent from '../components/MobileMarkdownContent.vue';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
+import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { renderableMediaUrl } from '../utils/media-url';
 import PageShell from './PageShell.vue';
 
 const { t, locale } = useI18n();
 const route = useRoute();
 
-const article = ref<NewsDetailResponse | null>(null);
-const { loading, error, begin } = useSequencedLoad();
+const routeId = computed(() => String(route.params.id ?? ''));
 
-/** 切换文章与下拉刷新共用 load()：先发后回的旧响应会把上一篇的正文写回当前地址下（守卫在 useSequencedLoad） */
-async function load(id: string) {
-    const guard = begin();
-    try {
+const articleQuery = useQuery(() => ({
+    queryKey: queryKeys.news.detail(routeId.value),
+    queryFn: ({ signal }) =>
         // id 来自路由参数：vue-router 会把 %2F 解码成真正的 `/`，不编进单段的话
         // 一个深链就能让应用带着登录凭证去请求用户没选过的路径
-        const res = await api<NewsDetailResponse>(`/api/news/${encodeURIComponent(id)}`);
-        if (guard.isStale()) return;
-        article.value = res;
-    } catch (e) {
-        if (guard.isStale()) return;
-        // 清掉旧正文：失败时 article 仍属于另一篇文章，会和当前 URL 对不上
-        article.value = null;
-        error.value = loadErrorMessage(e);
-    } finally {
-        guard.finish();
-    }
-}
+        api<NewsDetailResponse>(`/api/news/${encodeURIComponent(routeId.value)}`, { signal }),
+    enabled: computed(() => Boolean(routeId.value)),
+    staleTime: 30_000,
+}));
 
-onMounted(() => load(String(route.params.id)));
-watch(
-    () => route.params.id,
-    (next) => next && load(String(next)),
-);
+const article = computed<NewsDetailResponse | null>(() => articleQuery.data.value ?? null);
+const loading = computed(() => articleQuery.isPending.value && !articleQuery.data.value);
+const error = computed(() => (articleQuery.error.value ? loadErrorMessage(articleQuery.error.value) : ''));
+
+async function load(id: string) {
+    if (!id) return;
+    await articleQuery.refetch();
+}
 
 /** 下拉刷新：重新拉取正文与相关推荐 */
 async function handleRefresh(event: CustomEvent) {
-    await load(String(route.params.id));
+    await load(routeId.value);
     (event.target as HTMLIonRefresherElement).complete();
 }
 </script>
@@ -82,7 +77,7 @@ async function handleRefresh(event: CustomEvent) {
                         fill="clear"
                         type="button"
                         class="text-xxs shrink-0 px-3 py-1 [--background:var(--app-primary-color-soft)] [--color:var(--app-primary-color-text)]"
-                        @click="load(String(route.params.id))"
+                        @click="load(routeId)"
                     >
                         {{ t('common.retry') }}
                     </ion-button>

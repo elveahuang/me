@@ -1,26 +1,63 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import type { AdminAgentItem as AgentItem, AdminKbItem, AdminMcpItem, AdminProviderItem, AdminSkillItem, AdminToolItem } from '~/types/admin';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
 type SkillItem = Pick<AdminSkillItem, 'id' | 'name'>;
 type KbItem = Pick<AdminKbItem, 'id' | 'name'>;
 type ProviderItem = Pick<AdminProviderItem, 'id' | 'name' | 'models' | 'enabled'>;
 
-const agents = ref<AgentItem[]>([]);
-const loading = ref(true);
-const skillList = ref<SkillItem[]>([]);
-const toolList = ref<Pick<AdminToolItem, 'id' | 'name' | 'type'>[]>([]);
-const kbList = ref<KbItem[]>([]);
-const mcpList = ref<Pick<AdminMcpItem, 'id' | 'name'>[]>([]);
-const providerList = ref<ProviderItem[]>([]);
+const agentsQuery = useQuery(adminQueries.agentsList());
+const skillsQuery = useQuery(adminQueries.skillsList());
+const toolsQuery = useQuery(adminQueries.toolsList());
+const kbsQuery = useQuery(adminQueries.knowledgeBasesList());
+const mcpQuery = useQuery(adminQueries.mcpList());
+const providersQuery = useQuery(adminQueries.providersList());
+
+const agents = computed<AgentItem[]>(() => (agentsQuery.isError.value ? [] : (agentsQuery.data.value ?? [])));
+const loading = computed(() => agentsQuery.isPending.value && !agentsQuery.data.value);
+const skillList = computed<SkillItem[]>(() => skillsQuery.data.value ?? []);
+const toolList = computed<Pick<AdminToolItem, 'id' | 'name' | 'type'>[]>(() => (toolsQuery.data.value ?? []).filter((tool) => tool.enabled));
+const kbList = computed<KbItem[]>(() => kbsQuery.data.value ?? []);
+const mcpList = computed<Pick<AdminMcpItem, 'id' | 'name'>[]>(() =>
+    (mcpQuery.data.value ?? []).filter((s) => s.enabled).map((s) => ({ id: s.id, name: s.name })),
+);
+const providerList = computed<ProviderItem[]>(() => (providersQuery.data.value ?? []).filter((p) => p.enabled));
 const editing = ref<Partial<AgentItem> | null>(null);
 const formError = ref('');
 const listError = ref('');
 const saving = ref(false);
+
+watch(
+    () =>
+        agentsQuery.error.value ??
+        skillsQuery.error.value ??
+        toolsQuery.error.value ??
+        kbsQuery.error.value ??
+        mcpQuery.error.value ??
+        providersQuery.error.value,
+    (err) => {
+        if (err) listError.value = extractApiError(err, t('common.loadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidateAgents() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.agents.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.agents.all });
+}
+
+function reload() {
+    void Promise.all([agentsQuery.refetch(), skillsQuery.refetch(), toolsQuery.refetch(), kbsQuery.refetch(), mcpQuery.refetch(), providersQuery.refetch()]);
+}
 
 const autoConfigModalOpen = ref(false);
 const autoConfigPrompt = ref('');
@@ -59,35 +96,6 @@ const selectedProviderModels = computed(() => {
     const p = providerList.value.find((x) => x.id === form.providerId);
     return p?.models?.length ? p.models : ['deepseek-chat', 'deepseek-reasoner'];
 });
-
-async function load() {
-    loading.value = true;
-    listError.value = '';
-    try {
-        const [agentRows, skills, tools, kbs, mcps, providers] = await Promise.all([
-            $fetch<AgentItem[]>('/api/admin/agents'),
-            $fetch<SkillItem[]>('/api/admin/skills'),
-            $fetch<{ id: string; name: string; type: string; enabled: boolean }[]>('/api/admin/tools'),
-            $fetch<KbItem[]>('/api/admin/knowledge-bases'),
-            $fetch<{ id: string; name: string; enabled: boolean }[]>('/api/admin/mcp-servers'),
-            $fetch<ProviderItem[]>('/api/admin/providers'),
-        ]);
-        agents.value = agentRows;
-        skillList.value = skills;
-        toolList.value = tools.filter((tool) => tool.enabled);
-        kbList.value = kbs;
-        mcpList.value = mcps.filter((s) => s.enabled).map((s) => ({ id: s.id, name: s.name }));
-        providerList.value = providers.filter((p) => p.enabled);
-    } catch (e) {
-        // 加载失败必须显式报错并清空列表，否则空数组会渲染成「暂无智能体」，把接口故障读成没有数据
-        agents.value = [];
-        listError.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
-}
-
-onMounted(load);
 
 function openCreate() {
     formOwner++;
@@ -212,7 +220,8 @@ async function save() {
         saving.value = false;
     }
     editing.value = null;
-    await load();
+    await invalidateAgents();
+    reload();
 }
 
 async function remove(id: string) {
@@ -227,7 +236,8 @@ async function remove(id: string) {
             if (!(await confirmDialog(extractApiError(e, t('adminForm.deleteFailed')), { confirmLabel: t('adminForm.agentForceDelete') }))) return;
             await $fetch(`/api/admin/agents/${encodeURIComponent(id)}?force=1`, { method: 'DELETE' });
         }
-        await load();
+        await invalidateAgents();
+        reload();
     } catch (e) {
         listError.value = extractApiError(e, t('adminForm.deleteFailed'));
     }
@@ -238,7 +248,7 @@ async function remove(id: string) {
     <div>
         <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
             ><template #description
-                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
         <div class="mb-0 flex flex-wrap items-end justify-between gap-3">

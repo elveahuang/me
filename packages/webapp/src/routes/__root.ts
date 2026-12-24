@@ -15,7 +15,6 @@ export const Route = createRootRoute({
                   settings: loaderData.settings,
                   locale: loaderData.locale,
                   brand: loaderData.brand,
-                  unread: loaderData.unread ?? 0,
               }
             : null;
         const bootstrapScript = bootstrap ? `window.__ME_BOOTSTRAP__=${JSON.stringify(bootstrap).replace(/</g, '\\u003c')};` : '';

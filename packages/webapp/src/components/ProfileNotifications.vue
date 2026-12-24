@@ -5,10 +5,11 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useI18n } from 'vue-i18n';
 import { useNavigate } from '@tanstack/vue-router';
 import { notificationsListQueryOptions } from '~/lib/queries';
+import { useUnreadCount } from '~/composables/useUnreadCount';
 
 /**
  * 个人中心「消息通知」分区的内容（原独立 /notifications 页面迁入）。
- * 未读数直接读写 shell-unread 共享状态，头部铃铛角标随已读操作实时更新。
+ * 未读数来自共享 Query 缓存，头部铃铛角标随已读操作实时更新。
  */
 const { t, locale } = useI18n();
 const navigate = useNavigate();
@@ -16,7 +17,7 @@ const queryClient = useQueryClient();
 
 const page = ref(1);
 const pageSize = 15;
-const unread = useState('shell-unread', () => 0);
+const { unread, setUnread } = useUnreadCount();
 const { success, flashSuccess } = useFlashSuccess(2500);
 const filter = ref<'all' | 'unread'>('all');
 const type = ref('all');
@@ -41,7 +42,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize))
 watch(
     () => listQuery.data.value?.unread,
     (value) => {
-        if (typeof value === 'number') unread.value = value;
+        if (typeof value === 'number') void setUnread(value);
     },
     { immediate: true },
 );
@@ -72,7 +73,7 @@ async function markRead(item: NotificationRecord) {
     readInFlight.add(item.id);
     try {
         const res = await $fetch<{ unread: number }>('/api/notifications/read', { method: 'POST', body: { ids: [item.id] } });
-        unread.value = res.unread;
+        await setUnread(res.unread);
         void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (e) {
         actionError.value = extractApiError(e, t('common.error'));
@@ -89,7 +90,7 @@ async function markAllRead() {
     markingAll.value = true;
     try {
         const res = await $fetch<{ updated: number; unread: number }>('/api/notifications/read', { method: 'POST', body: {} });
-        unread.value = res.unread;
+        await setUnread(res.unread);
         flashSuccess(t('notifications.allRead'));
         await queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (e) {

@@ -1,34 +1,17 @@
 <script setup lang="ts">
 import { extractApiError, formatBytes } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries, type AdminStorageConfigItem as StorageConfigItem } from '~/lib/admin-queries';
 const { confirmDialog } = useConfirm();
 
-interface StorageConfigItem {
-    id: string;
-    name: string;
-    provider: string;
-    endpoint: string;
-    region: string;
-    bucket: string;
-    accessKeyIdPreview: string;
-    hasCredentials: boolean;
-    forcePathStyle: boolean;
-    publicBaseUrl: string;
-    prefix: string;
-    maxFileSizeMb: number;
-    allowedMimeTypes: string[];
-    enabled: boolean;
-    isDefault: boolean;
-    createdAt: string;
-    /** 该存储下的附件数量与占用（列表接口附带） */
-    attachmentCount?: number;
-    attachmentBytes?: number;
-}
-
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-const configs = ref<StorageConfigItem[]>([]);
-const loading = ref(true);
+const storageQuery = useQuery(adminQueries.storageList());
+const configs = computed<StorageConfigItem[]>(() => (storageQuery.isError.value ? [] : (storageQuery.data.value ?? [])));
+const loading = computed(() => storageQuery.isPending.value && !storageQuery.data.value);
 const error = ref('');
 const { success, flashSuccess, showPersistent } = useFlashSuccess();
 const editing = ref<Partial<StorageConfigItem> | null>(null);
@@ -54,22 +37,22 @@ const form = reactive({
     isDefault: false,
 });
 
-async function load() {
-    loading.value = true;
-    error.value = '';
-    try {
-        configs.value = await $fetch<StorageConfigItem[]>('/api/admin/storage');
-    } catch (e) {
-        // 失败时清空配置列表：错误横幅与卡片列表是两条独立分支（v-if="error" / v-else-if="configs.length"），
-        // 残留的旧卡片会把「接口挂了」读成「这些存储配置仍然有效」，其中可能已有被删掉或被改掉默认标记的项
-        configs.value = [];
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+watch(
+    () => storageQuery.error.value,
+    (err) => {
+        if (err) error.value = extractApiError(err, t('common.loadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidateStorage() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.storage.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
 }
 
-onMounted(load);
+function reload() {
+    void storageQuery.refetch();
+}
 
 /** RustFS 一键填充：默认端口 9000、path-style、单区域 */
 function fillRustFsPreset() {
@@ -175,7 +158,8 @@ async function save() {
         }
         flashSuccess(t('common.saved'));
         editing.value = null;
-        await load();
+        await invalidateStorage();
+        reload();
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));
     } finally {
@@ -204,7 +188,8 @@ async function testConnection() {
 async function toggleDefault(item: StorageConfigItem) {
     try {
         await $fetch(`/api/admin/storage/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { isDefault: true } });
-        await load();
+        await invalidateStorage();
+        reload();
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));
     }
@@ -215,7 +200,8 @@ async function remove(item: StorageConfigItem) {
     try {
         await $fetch(`/api/admin/storage/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'));
-        await load();
+        await invalidateStorage();
+        reload();
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));
     }
@@ -233,7 +219,7 @@ async function remove(item: StorageConfigItem) {
 
         <UAlert color="error" variant="soft" v-if="error"
             ><template #description
-                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
         <UAlert color="success" variant="soft" v-if="success"

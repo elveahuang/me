@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { AgentSummary, ConversationSummary } from '@commons/contract';
+import { queryKeys } from '@commons/query';
 import type { HomeData } from '~/server/fns/data';
+import { useQuery } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { $fetch } from '~/lib/http';
 
@@ -8,56 +10,39 @@ const { t } = useI18n();
 
 /**
  * 首页（`/`）：单一的对话主体 + 会话侧栏。
- * 首屏数据由路由 loader（server function）注入，客户端不再重复请求。
+ * 首屏数据由路由 loader（server function）注入，作为 Query 的 initialData；
+ * 后续「建会话」「流结束」「改名 / 删除」等刷新由 Query 按 queryKey 合并与丢弃旧响应。
  */
 const props = defineProps<{ initialData?: HomeData }>();
 
-const agentListData = ref<AgentSummary[]>(props.initialData?.agents ?? []);
-const conversationListData = ref<ConversationSummary[]>(props.initialData?.conversations ?? []);
-const agentListError = ref<boolean>(props.initialData?.agentsFailed ?? false);
-const conversationListError = ref<boolean>(props.initialData?.conversationsFailed ?? false);
-const conversationsPending = ref(false);
+const agentsQuery = useQuery({
+    queryKey: queryKeys.agents.list(),
+    queryFn: async ({ signal }) => (await $fetch<AgentSummary[]>('/api/agents', { signal })) ?? [],
+    initialData: props.initialData && !props.initialData.agentsFailed ? props.initialData.agents : undefined,
+});
 
-/**
- * 两个刷新都不带参数，但「建会话」「流结束」「改名 / 删除」会在很短时间内连续触发它们：
- * 先发后回的那一次会把更新的结果覆盖回去（例如刚删掉的会话又出现在侧栏）。只采纳最后一次发出的结果。
- */
-let agentsSeq = 0;
-let conversationsSeq = 0;
+const conversationsQuery = useQuery({
+    queryKey: queryKeys.conversations.list(),
+    queryFn: async ({ signal }) => (await $fetch<ConversationSummary[]>('/api/conversations', { signal })) ?? [],
+    initialData: props.initialData && !props.initialData.conversationsFailed ? props.initialData.conversations : undefined,
+});
+
+const agentsFailed = computed(() => !agentsQuery.data.value && Boolean(props.initialData?.agentsFailed));
+const conversationsFailed = computed(() => !conversationsQuery.data.value && Boolean(props.initialData?.conversationsFailed));
+const conversationsPending = computed(() => conversationsQuery.isFetching.value);
 
 async function refreshAgents() {
-    const seq = ++agentsSeq;
-    try {
-        const res = await $fetch<AgentSummary[]>('/api/agents');
-        if (seq !== agentsSeq) return;
-        agentListData.value = res;
-        agentListError.value = false;
-    } catch {
-        if (seq !== agentsSeq) return;
-        agentListError.value = true;
-    }
+    await agentsQuery.refetch();
 }
 
 async function refreshConversations() {
-    const seq = ++conversationsSeq;
-    conversationsPending.value = true;
-    try {
-        const res = await $fetch<ConversationSummary[]>('/api/conversations');
-        if (seq !== conversationsSeq) return;
-        conversationListData.value = res;
-        conversationListError.value = false;
-    } catch {
-        if (seq !== conversationsSeq) return;
-        conversationListError.value = true;
-    } finally {
-        if (seq === conversationsSeq) conversationsPending.value = false;
-    }
+    await conversationsQuery.refetch();
 }
 
-const agentList = computed(() => agentListData.value ?? []);
-const conversations = computed(() => conversationListData.value ?? []);
-const conversationError = computed(() => (conversationListError.value ? t('common.loadFailed') : ''));
-const agentError = computed(() => (agentListError.value ? t('common.loadFailed') : ''));
+const agentList = computed(() => agentsQuery.data.value ?? []);
+const conversations = computed(() => conversationsQuery.data.value ?? []);
+const conversationError = computed(() => (conversationsQuery.error.value || conversationsFailed.value ? t('common.loadFailed') : ''));
+const agentError = computed(() => (agentsQuery.error.value || agentsFailed.value ? t('common.loadFailed') : ''));
 
 const latestConversation = computed(() => conversations.value[0] ?? null);
 const activeAgentId = ref<string | null>(latestConversation.value?.agentId ?? agentList.value[0]?.id ?? null);

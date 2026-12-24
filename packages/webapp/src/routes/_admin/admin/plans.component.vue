@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import { extractApiError, formatYuan } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import type { AdminPlan } from '~/types/admin';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-const plans = ref<AdminPlan[]>([]);
+const plansQuery = useQuery(adminQueries.plansList());
+const plans = computed<AdminPlan[]>(() => (plansQuery.isError.value ? [] : (plansQuery.data.value ?? [])));
 /** 列表加载中：首屏与每次重拉期间为 true，空数组不会先闪一下「暂无数据记录」 */
-const loading = ref(true);
+const loading = computed(() => plansQuery.isPending.value && !plansQuery.data.value);
 const editing = ref<Partial<AdminPlan> | null>(null);
 const errorMessage = ref<string | null>(null);
 /** 提交中标记：抽屉页脚原本没有 disabled，双击会创建两条重复套餐 */
 const saving = ref(false);
-/** 保存/启停后都会重拉列表，旧请求晚到会把已改的套餐写回旧值 */
-let loadSeq = 0;
 
 const form = reactive({
     code: '',
@@ -28,26 +31,22 @@ const form = reactive({
     sortOrder: 0,
 });
 
-async function load() {
-    const seq = ++loadSeq;
-    loading.value = true;
-    try {
-        const res = await $fetch<AdminPlan[]>('/api/admin/plans');
-        if (seq !== loadSeq) return;
-        plans.value = res;
-        errorMessage.value = null;
-    } catch (e) {
-        if (seq !== loadSeq) return;
-        // 失败时清空并提示：否则表格空态会被读成「还没有套餐」
-        plans.value = [];
-        errorMessage.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        // 被更新的请求取代的那一次不复位，否则会把新一轮加载提前收尾
-        if (seq === loadSeq) loading.value = false;
-    }
+watch(
+    () => plansQuery.error.value,
+    (err) => {
+        if (err) errorMessage.value = extractApiError(err, t('common.loadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidatePlans() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.plans.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.plans.all });
 }
 
-onMounted(load);
+function reload() {
+    void plansQuery.refetch();
+}
 
 function openCreate() {
     editing.value = {};
@@ -148,7 +147,8 @@ async function save() {
             });
         }
         editing.value = null;
-        await load();
+        await invalidatePlans();
+        reload();
     } catch (e) {
         // 直接读 e.data 在 e 为原生 Error 时会抛 TypeError，统一走契约层的归一化
         errorMessage.value = extractApiError(e, t('adminForm.saveFailed'));
@@ -161,7 +161,8 @@ async function remove(id: string) {
     if (!(await confirmDialog(t('adminForm.deleteConfirm')))) return;
     try {
         await $fetch(`/api/admin/plans/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        await load();
+        await invalidatePlans();
+        reload();
     } catch (e) {
         errorMessage.value = extractApiError(e, t('adminForm.deleteFailed'));
     }
@@ -183,7 +184,7 @@ async function remove(id: string) {
         <!-- 列表加载失败独立提示：否则表格空态会被读成「还没有套餐」 -->
         <UAlert color="error" variant="soft" v-if="errorMessage && !editing"
             ><template #description
-                >{{ errorMessage }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ errorMessage }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
 

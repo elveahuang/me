@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extractApiError, formatDateTime, formatYuan, orderStatusLabelKey, orderStatusTone } from '@commons/contract';
+import { queryKeys } from '@commons/query';
 import { useI18n } from 'vue-i18n';
 import { usePaginatedList } from '~/composables/usePaginatedList';
 import type { AdminOrderRow, AdminOrdersResponse, AdminOrderStats } from '~/types/admin';
@@ -37,6 +38,13 @@ const {
     applyFilter,
     scheduleSearch: onKeywordInput,
 } = usePaginatedList<AdminOrderRow, AdminOrderStats>({
+    queryKey: queryKeys.admin.orders.all,
+    filters: () => ({
+        status: statusFilter.value === 'all' ? '' : statusFilter.value,
+        keyword: searchKeyword.value.trim(),
+        dateFrom: dateFrom.value,
+        dateTo: dateTo.value,
+    }),
     pageSize: 20,
     debounceMs: 350,
     fallbackError: () => t('common.loadFailed'),

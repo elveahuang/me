@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import type { AdminToolItem as ToolItem } from '~/types/admin';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
 /** 占位符里的示例属于代码片段，不参与翻译（放进 locale 会被 vue-i18n 当成插值语法报错） */
 const PARAMS_SAMPLE = '[{"name":"city","type":"string","description":"City","required":true}]';
 const HEADERS_SAMPLE = '{"Authorization": "Bearer xxx"}';
 
-const tools = ref<ToolItem[]>([]);
-const loading = ref(true);
+const toolsQuery = useQuery(adminQueries.toolsList());
+const tools = computed<ToolItem[]>(() => (toolsQuery.isError.value ? [] : (toolsQuery.data.value ?? [])));
+const loading = computed(() => toolsQuery.isPending.value && !toolsQuery.data.value);
 const editing = ref<Partial<ToolItem> | null>(null);
 const formError = ref('');
 /** 列表级错误（切换/删除失败时提示，避免静默） */
@@ -31,20 +36,22 @@ const form = reactive({
     bodyTemplate: '',
 });
 
-async function load() {
-    loading.value = true;
-    try {
-        tools.value = await $fetch<ToolItem[]>('/api/admin/tools');
-        listError.value = '';
-    } catch (e) {
-        tools.value = [];
-        listError.value = extractApiError(e, t('adminForm.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+watch(
+    () => toolsQuery.error.value,
+    (err) => {
+        if (err) listError.value = extractApiError(err, t('adminForm.loadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidateTools() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tools.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.agents.all });
 }
 
-onMounted(load);
+function reload() {
+    void toolsQuery.refetch();
+}
 
 function buildConfig(): Record<string, unknown> | null {
     if (form.type !== 'http') return {};
@@ -135,7 +142,8 @@ async function save() {
             await $fetch('/api/admin/tools', { method: 'POST', body });
         }
         editing.value = null;
-        await load();
+        await invalidateTools();
+        reload();
     } catch (e) {
         formError.value = extractApiError(e, t('adminForm.saveFailed'));
     } finally {
@@ -147,7 +155,7 @@ async function toggle(tool: ToolItem) {
     listError.value = '';
     try {
         await $fetch(`/api/admin/tools/${encodeURIComponent(tool.id)}`, { method: 'PATCH', body: { enabled: !tool.enabled } });
-        await load();
+        await invalidateTools();
     } catch (e) {
         listError.value = extractApiError(e, t('adminForm.operationFailed'));
     }
@@ -158,7 +166,8 @@ async function remove(id: string) {
     listError.value = '';
     try {
         await $fetch(`/api/admin/tools/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        await load();
+        await invalidateTools();
+        reload();
     } catch (e) {
         listError.value = extractApiError(e, t('adminForm.deleteFailed'));
     }
@@ -169,7 +178,7 @@ async function remove(id: string) {
     <div>
         <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
             ><template #description
-                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
         <div class="mb-5 flex flex-wrap items-end justify-between gap-3">

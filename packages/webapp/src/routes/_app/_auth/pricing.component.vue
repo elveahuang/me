@@ -16,6 +16,8 @@ import {
     type PlansResponse,
     type Plan,
 } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery } from '@tanstack/vue-query';
 import QRCode from 'qrcode';
 import { useI18n } from 'vue-i18n';
 import { Route } from './pricing';
@@ -24,12 +26,33 @@ const { t } = useI18n();
 const loaderData = Route.useLoaderData();
 
 const initialData = loaderData.value;
-const statusData = ref<MembershipStatus | null>(initialData?.membership ?? null);
-const plans = ref<Plan[]>(initialData?.plans ?? []);
-const orders = ref<OrderRecord[]>(initialData?.orders ?? []);
 const period = ref<'monthly' | 'yearly'>('monthly');
-const loading = ref(!initialData);
-const loadError = ref('');
+
+const membershipQuery = useQuery({
+    queryKey: queryKeys.billing.membership(),
+    queryFn: ({ signal }) => $fetch<MembershipStatus>('/api/billing/membership', { signal }),
+    initialData: initialData?.membership ?? undefined,
+});
+
+const plansQuery = useQuery({
+    queryKey: queryKeys.plans.list(),
+    queryFn: ({ signal }) => $fetch<PlansResponse>('/api/plans', { signal }),
+    initialData: initialData?.plans ? { plans: initialData.plans, providers: [] } : undefined,
+});
+
+const ordersQuery = useQuery({
+    queryKey: queryKeys.billing.orders(),
+    queryFn: ({ signal }) => $fetch<OrdersResponse>('/api/billing/orders', { signal }),
+    initialData: initialData?.orders ? { orders: initialData.orders } : undefined,
+});
+
+const statusData = computed<MembershipStatus | null>(() => membershipQuery.data.value ?? null);
+const plans = computed<Plan[]>(() => plansQuery.data.value?.plans ?? []);
+const orders = computed<OrderRecord[]>(() => ordersQuery.data.value?.orders ?? []);
+const loadError = computed(() => {
+    const firstError = membershipQuery.error.value ?? plansQuery.error.value ?? ordersQuery.error.value;
+    return firstError ? extractApiError(firstError, t('common.loadFailed')) : '';
+});
 
 // 支付弹窗状态
 const showPayModal = ref(false);
@@ -45,30 +68,9 @@ const paying = ref(false);
 const payError = ref('');
 
 async function loadData() {
-    loadError.value = '';
-    loading.value = true;
-    try {
-        const [mStatus, pData, oData] = await Promise.all([
-            $fetch<MembershipStatus>('/api/billing/membership'),
-            $fetch<PlansResponse>('/api/plans'),
-            $fetch<OrdersResponse>('/api/billing/orders'),
-        ]);
-        statusData.value = mStatus;
-        plans.value = pData.plans;
-        orders.value = oData.orders;
-    } catch (e) {
-        // 失败时给出可见提示：否则页面没有任何套餐卡片，用户会以为平台不卖会员
-        loadError.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+    await Promise.all([membershipQuery.refetch(), plansQuery.refetch(), ordersQuery.refetch()]);
 }
 
-onMounted(() => {
-    if (!loaderData.value || loaderData.value.failed) {
-        void loadData();
-    }
-});
 onUnmounted(() => {
     stopPolling();
     clearCloseTimer();
@@ -173,7 +175,6 @@ function switchPeriod(next: 'monthly' | 'yearly') {
 async function handleBuy(plan: Plan) {
     // 免费套餐无需下单：直接给出说明，避免按钮点了没有任何反应
     if (plan.code === 'free') {
-        loadError.value = '';
         payError.value = t('billing.freePlanHint');
         return;
     }

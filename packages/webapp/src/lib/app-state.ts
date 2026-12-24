@@ -1,5 +1,6 @@
 import type { SessionUser } from '@commons/contract';
-import { computed, inject, provide, ref, type InjectionKey, type Ref } from 'vue';
+import { createStore, useSelector } from '@tanstack/vue-store';
+import { computed, inject, provide, type InjectionKey, type Ref } from 'vue';
 import { getServerSession } from '~/server/fns/session';
 import { authClient } from '~/utils/auth-client';
 import { $fetch, isRejectedByAuth } from './http';
@@ -11,7 +12,6 @@ export interface AppBootstrapData {
     locale: AppLocale;
     brand: string | null;
     colorMode: string | null;
-    unread?: number;
 }
 
 /** 会话探测的结论：只有明确的 401/403 才算匿名，网络抖动 / 5xx 归为 error */
@@ -33,11 +33,15 @@ export interface SessionProbeSlot {
 /** 「已登录」结论的复用窗口：TTL 内路由守卫不再逐次导航打一次 get-session */
 export const SESSION_PROBE_TTL_MS = 60_000;
 
-export interface AppState {
-    unread: Ref<number>;
-    session: Ref<{ user: SessionUser } | null>;
-    sessionPending: Ref<boolean>;
+/** 应用级客户端状态（TanStack Store，按应用实例隔离：SSR 每请求一份，客户端一份） */
+export interface AppClientState {
+    session: { user: SessionUser } | null;
+    sessionPending: boolean;
     sessionLoaded: boolean;
+}
+
+export interface AppState {
+    store: ReturnType<typeof createStore<AppClientState>>;
     siteSettings: AppSiteSettings;
     initialLocale: AppLocale;
     initialBrand: string | null;
@@ -51,10 +55,7 @@ function createProbeSlot(): SessionProbeSlot {
 }
 
 const fallbackState: AppState = {
-    unread: ref(0),
-    session: ref(null),
-    sessionPending: ref(false),
-    sessionLoaded: false,
+    store: createStore<AppClientState>({ session: null, sessionPending: false, sessionLoaded: true }),
     siteSettings: { ...DEFAULT_SITE_SETTINGS },
     initialLocale: 'zh-CN',
     initialBrand: null,
@@ -75,10 +76,11 @@ export function createAppState(boot: Partial<AppBootstrapData> = {}): AppState {
     const settings = { ...DEFAULT_SITE_SETTINGS, ...(boot.settings ?? {}) };
     const locale: AppLocale = isAppLocale(boot.locale) ? boot.locale : settings.defaultLocale === 'en-US' ? 'en-US' : 'zh-CN';
     const state: AppState = {
-        unread: ref(boot.unread ?? 0),
-        session: ref(boot.session ?? null),
-        sessionPending: ref(false),
-        sessionLoaded: true,
+        store: createStore<AppClientState>({
+            session: boot.session ?? null,
+            sessionPending: false,
+            sessionLoaded: true,
+        }),
         siteSettings: settings,
         initialLocale: locale,
         initialBrand: boot.brand ?? null,
@@ -111,6 +113,11 @@ export function useAppState(): AppState {
         throw new Error('useAppState() 必须在 SSR 请求组件树内的 provideAppState() 之后调用');
     }
     return clientAppState ?? fallbackState;
+}
+
+/** 组件内订阅 AppState 的 selector（必须在 setup 或 effectScope 内调用） */
+export function useAppSelector<T>(selector: (state: AppClientState) => T): Readonly<Ref<T>> {
+    return useSelector(useAppState().store, selector);
 }
 
 async function probeClientSession(): Promise<SessionOutcome> {
@@ -175,60 +182,46 @@ export async function resolveClientSession(force = false): Promise<SessionOutcom
     return probe;
 }
 
-/** Nuxt `useState(key, init)` 的兼容实现：同一应用状态实例内按 key 复用 ref。 */
-const stateKeys = new WeakMap<AppState, Map<string, Ref<unknown>>>();
-
-export function useState<T>(key: string, init: () => T): Ref<T> {
-    const appState = useAppState();
-    let map = stateKeys.get(appState);
-    if (!map) {
-        map = new Map();
-        stateKeys.set(appState, map);
-    }
-    let refValue = map.get(key) as Ref<T> | undefined;
-    if (!refValue) {
-        refValue = ref(init()) as Ref<T>;
-        map.set(key, refValue);
-    }
-    return refValue;
-}
-
 export function useSiteSettings(): AppSiteSettings {
     return useAppState().siteSettings;
 }
 
 export function useSession() {
     const state = useAppState();
+    const session = useAppSelector((s) => s.session);
+    const pending = useAppSelector((s) => s.sessionPending);
 
     async function load(force = false) {
-        if (!force && state.sessionLoaded) return state.session.value;
-        if (state.sessionPending.value) return state.session.value;
-        state.sessionPending.value = true;
+        if (!force && state.store.get().sessionLoaded) return state.store.get().session;
+        if (state.store.get().sessionPending) return state.store.get().session;
+        state.store.setState((prev) => ({ ...prev, sessionPending: true }));
         try {
             const outcome = await resolveClientSession(force);
-            if (outcome.status === 'error') return state.session.value;
-            state.session.value = outcome.status === 'signed-in' ? outcome.session : null;
-            state.sessionLoaded = true;
+            if (outcome.status === 'error') return state.store.get().session;
+            state.store.setState((prev) => ({
+                ...prev,
+                session: outcome.status === 'signed-in' ? outcome.session : null,
+                sessionLoaded: true,
+            }));
         } finally {
-            state.sessionPending.value = false;
+            state.store.setState((prev) => ({ ...prev, sessionPending: false }));
         }
-        return state.session.value;
+        return state.store.get().session;
     }
 
     async function signOut() {
         const { error } = await authClient.signOut();
         if (error) throw error;
-        state.session.value = null;
-        state.sessionLoaded = true;
+        state.store.setState((prev) => ({ ...prev, session: null, sessionLoaded: true }));
         // 探测缓存里可能还留着「已登录」的结论，不清的话 TTL 内受保护路由的守卫会沿旧结论放行
         invalidateSessionCache();
     }
 
     return {
-        session: state.session,
-        pending: state.sessionPending,
+        session,
+        pending,
         load,
         signOut,
-        isAdmin: computed(() => state.session.value?.user?.role === 'admin'),
+        isAdmin: computed(() => session.value?.user?.role === 'admin'),
     };
 }

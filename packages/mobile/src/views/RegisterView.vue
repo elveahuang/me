@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { authClient, invalidateSessionCache } from '../api/auth';
 import { useTheme } from '../composables/useTheme';
+import { queryClient } from '../lib/query-client';
 import { resolveMobileRedirectPath } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
@@ -52,6 +53,7 @@ async function submit() {
     }
     // 注册即登录：作废 TTL 窗口内的「未登录」确定结论，避免守卫把刚注册的用户踢回登录页
     invalidateSessionCache();
+    queryClient.clear();
     router.replace(redirectTarget.value);
 }
 </script>

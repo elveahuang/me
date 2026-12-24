@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatRelativeTime, NOTIFICATION_TYPES, presetText, type NotificationRecord, type NotificationsResponse, type PresetItem } from '@commons/contract';
+import { formatRelativeTime, NOTIFICATION_TYPES, presetText, type NotificationRecord, type PresetItem } from '@commons/contract';
 import { queryKeys } from '@commons/query';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import {
@@ -23,6 +23,7 @@ import { useFlashSuccess } from '../composables/useFlashSuccess';
 import { useIonContentScroll } from '../composables/useIonContentScroll';
 import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { useUnread } from '../composables/useUnread';
+import { notificationsListQueryOptions } from '../lib/queries';
 import { openLinkSafely, safeLinkHref } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
@@ -34,32 +35,21 @@ const pageSize = 15;
 const filterUnread = ref(false);
 const type = ref('all');
 const actionError = ref('');
-// 本页未读数：列表接口的返回值作为权威值，同时同步到共享状态供其他页面角标使用
-const unread = ref(0);
-const { setUnread } = useUnread();
+// 未读角标与查询缓存共享同一权威值（useUnread）；本页直接读它供标题与按钮状态使用
+const { unread, setUnread } = useUnread();
 const { success, flashSuccess } = useFlashSuccess();
 const showTypeSheet = ref(false);
 /** 切换筛选 / 翻页后让内容区回到顶部（见 useIonContentScroll） */
 const { contentRef, scrollToTop } = useIonContentScroll();
 
-const listQuery = useQuery({
-    queryKey: computed(() =>
-        queryKeys.notifications.list({
-            page: page.value,
-            pageSize,
-            onlyUnread: filterUnread.value,
-            type: type.value,
-        }),
-    ),
-    queryFn: async ({ signal }) => {
-        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
-        if (filterUnread.value) query.set('unread', '1');
-        if (type.value !== 'all') query.set('type', type.value);
-        return api<NotificationsResponse>(`/api/notifications?${query.toString()}`, { signal });
-    },
-    staleTime: 30_000,
-});
-
+const listQuery = useQuery(() =>
+    notificationsListQueryOptions({
+        page: page.value,
+        pageSize,
+        onlyUnread: filterUnread.value,
+        type: type.value,
+    }),
+);
 // 请求失败时清空列表：否则列表走空态，"接口挂了"会被读成"没有消息"；
 // unread 角标是独立权威值，失败时保留不清零
 const items = computed<NotificationRecord[]>(() => (listQuery.isError.value ? [] : (listQuery.data.value?.items ?? [])));
@@ -71,10 +61,7 @@ const error = computed(() => actionError.value || (listQuery.error.value ? loadE
 watch(
     () => listQuery.data.value?.unread,
     (value) => {
-        if (typeof value === 'number') {
-            unread.value = value;
-            setUnread(value);
-        }
+        if (typeof value === 'number') void setUnread(value);
     },
     { immediate: true },
 );
@@ -152,8 +139,7 @@ async function markRead(item: NotificationRecord) {
     readInFlight.add(item.id);
     try {
         const res = await api<{ unread: number }>('/api/notifications/read', { method: 'POST', body: JSON.stringify({ ids: [item.id] }) });
-        unread.value = res.unread;
-        setUnread(res.unread);
+        await setUnread(res.unread);
         void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch {
         // 标记已读失败不打断浏览
@@ -170,8 +156,7 @@ async function markAllRead() {
     markingAll.value = true;
     try {
         const res = await api<{ unread: number }>('/api/notifications/read', { method: 'POST', body: JSON.stringify({}) });
-        unread.value = res.unread;
-        setUnread(res.unread);
+        await setUnread(res.unread);
         flashSuccess(t('notifications.allRead'));
         await queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (e) {

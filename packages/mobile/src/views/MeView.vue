@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { formatDate, formatYuan, orderStatusLabelKey, orderStatusTone, type MeResponse, type OrdersResponse } from '@commons/contract';
+import { useQuery } from '@tanstack/vue-query';
 import { IonActionSheet, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { api, fetchSession, signOut, type SessionPayload } from '../api/auth';
+import { fetchSession, signOut, type SessionPayload } from '../api/auth';
 import ThemeSettings from '../components/ThemeSettings.vue';
 import ChangePasswordModal from '../components/ChangePasswordModal.vue';
 import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
 import { useDialog } from '../composables/useDialog';
 import { useUnread } from '../composables/useUnread';
 import { setMobileLocale } from '../i18n';
+import { meQueryOptions, ordersQueryOptions } from '../lib/queries';
 import { version as appVersion } from '../../package.json';
 import PageShell from './PageShell.vue';
 
@@ -19,12 +21,13 @@ const router = useRouter();
 const { confirmDialog } = useDialog();
 
 const session = ref<SessionPayload | null>(null);
-const me = ref<MeResponse | null>(null);
-const orders = ref<OrdersResponse['orders']>([]);
+const meQuery = useQuery(meQueryOptions());
+const ordersQuery = useQuery(ordersQueryOptions());
+const me = computed<MeResponse | null>(() => meQuery.data.value ?? null);
+const orders = computed<OrdersResponse['orders']>(() => ordersQuery.data.value?.orders ?? []);
 const showLanguageSheet = ref(false);
 /** 修改密码弹层:走 Better Auth 内置 change-password,组件自含表单与成功态 */
 const showChangePassword = ref(false);
-// 首帧即加载态：数据要等 onMounted/onIonViewWillEnter 之后的请求，初值 false 会让「暂无…」空态先闪一帧
 const { loading, error, begin } = useSequencedLoad();
 
 const membership = computed(() => me.value?.membership ?? null);
@@ -40,16 +43,13 @@ const languageActions = computed(() => [
     { text: t('common.cancel'), role: 'cancel' },
 ]);
 
-/** 下拉刷新与进入页面可能并发触发，旧请求后回会把新数据写回旧结果（守卫在 useSequencedLoad） */
 async function loadData() {
     const guard = begin();
     try {
         const s = await fetchSession();
-        const [meRes, orderRes] = await Promise.all([api<MeResponse>('/api/me'), api<OrdersResponse>('/api/billing/orders')]);
+        await Promise.all([meQuery.refetch(), ordersQuery.refetch()]);
         if (guard.isStale()) return;
         session.value = s;
-        me.value = meRes;
-        orders.value = orderRes.orders;
         // 未读角标为辅助信息，失败不影响个人中心其余内容
         void refreshUnread(true);
     } catch (e) {
@@ -72,8 +72,8 @@ onIonViewWillEnter(loadData);
 async function logout() {
     if (!(await confirmDialog(t('profile.logoutConfirm')))) return;
     await signOut();
-    // 清空共享未读状态，避免下一个登录账号看到上一个账号的角标
-    resetUnread();
+    // signOut() 已清空 Query 缓存；再复位未读缓存，确保重新挂载时不显示上一个账号角标
+    await resetUnread();
     router.replace('/login');
 }
 </script>

@@ -24,7 +24,6 @@ if (typeof window === 'undefined') {
         settings: data.value?.settings,
         locale: serverLocale,
         brand,
-        unread: data.value?.unread ?? 0,
     });
     provideAppState(appState);
     const app = getCurrentInstance()?.appContext.app;

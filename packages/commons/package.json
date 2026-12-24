@@ -25,12 +25,16 @@
         "typecheck": "tsc --noEmit && tsc -p tsconfig.contract.json --noEmit"
     },
     "dependencies": {
-        "@comark/vue": "^0.10.1",
+        "@comark/plugin-json-render": "0.11.0",
+        "@comark/vue": "^0.11.0",
+        "@json-render/vue": "0.24.0",
         "@tanstack/vue-query": "^5.108.9",
+        "@tanstack/vue-store": "^0.11.3",
+        "ai": "^7.1.20",
         "daisyui": "^5.8.3",
         "tailwindcss": "^4.3.5",
         "vue": "^3.5.48",
-        "ai": "^7.1.16"
+        "zod": "4.6.7"
     },
     "devDependencies": {
         "@repo/config": "workspace:*",

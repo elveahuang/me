@@ -83,7 +83,7 @@ export default defineConfig({
                     },
                     {
                         from: pathOf('./src/lib/app-state.ts'),
-                        imports: ['useAppState', 'useState', 'useSession', 'useSiteSettings'],
+                        imports: ['useAppState', 'useSession', 'useSiteSettings'],
                     },
                     {
                         from: pathOf('./src/lib/theme.ts'),

@@ -19,8 +19,8 @@ export interface PaginatedFetchResult<TItem, TMeta = undefined> {
 }
 
 export interface UsePaginatedListOptions<TItem, TMeta = undefined> {
-    /** 查询键前缀（如 queryKeys.admin.users.all），用于跨组件缓存命中与按域失效 */
-    queryKey?: readonly unknown[];
+    /** 查询键前缀（如 queryKeys.admin.users.all），用于跨组件缓存命中与按域失效；必传，避免不同页面共用默认键碰撞 */
+    queryKey: readonly unknown[];
     /** 额外随筛选变化参与缓存/请求的参数（可选；未提供时由 applyFilter/scheduleSearch 显式递增版本） */
     filters?: () => Record<string, unknown>;
     pageSize?: number;
@@ -54,7 +54,7 @@ export function usePaginatedList<TItem, TMeta = undefined>(options: UsePaginated
     }
 
     const queryKey: ComputedRef<readonly unknown[]> = computed(() => [
-        ...(options.queryKey ?? ['paginated-list']),
+        ...options.queryKey,
         'paginated',
         { page: page.value, pageSize: defaultPageSize, ...(options.filters?.() ?? {}), version: filterVersion.value },
     ]);

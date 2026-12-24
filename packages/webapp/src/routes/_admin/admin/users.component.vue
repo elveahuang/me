@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extractApiError, formatDate } from '@commons/contract';
+import { queryKeys } from '@commons/query';
 import { useI18n } from 'vue-i18n';
 import { usePaginatedList } from '~/composables/usePaginatedList';
 import type { AdminUser, AdminUsersResponse, AdminUsersStats } from '~/types/admin';
@@ -20,6 +21,11 @@ const {
     applyFilter,
     scheduleSearch: onKeywordInput,
 } = usePaginatedList<AdminUser, AdminUsersStats>({
+    queryKey: queryKeys.admin.users.all,
+    filters: () => ({
+        role: roleFilter.value === 'all' ? '' : roleFilter.value,
+        keyword: q.value.trim(),
+    }),
     pageSize: 20,
     debounceMs: 350,
     fallbackError: () => t('common.loadFailed'),

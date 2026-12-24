@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AgentDetail, ConversationSummary } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { Link, useParams, useSearch } from '@tanstack/vue-router';
 import { $fetch } from '~/lib/http';
@@ -12,36 +14,30 @@ const search = useSearch({ from: '/_app/_auth/chat/$agentId' }) as unknown as { 
 const agentId = computed(() => String(params.value.agentId ?? ''));
 const requestedConversation = computed(() => (typeof search.value.c === 'string' ? search.value.c : undefined));
 
-const agentData = ref<AgentDetail | null>(loaderData.value?.agent ?? null);
-const agentError = ref<boolean>(loaderData.value?.agentFailed ?? false);
-const conversationListData = ref<ConversationSummary[]>(loaderData.value?.conversations ?? []);
-const conversationListError = ref<boolean>(loaderData.value?.conversationsFailed ?? false);
-const conversationsPending = ref(false);
+const agentQuery = useQuery({
+    queryKey: computed(() => queryKeys.agents.detail(agentId.value)),
+    queryFn: ({ signal }) => $fetch<AgentDetail>(`/api/agents/${encodeURIComponent(agentId.value)}`, { signal }),
+    enabled: computed(() => Boolean(agentId.value)),
+    initialData: loaderData.value?.agentFailed ? undefined : (loaderData.value?.agent ?? undefined),
+});
 
-/**
- * 会话列表按 agentId 拉取，切换智能体、改名、增删都会触发：先发后回的旧请求会把
- * 上一个智能体的会话列表写回来。只采纳最后一次发出的那次结果。
- */
-let conversationsSeq = 0;
+const conversationsQuery = useQuery({
+    queryKey: computed(() => queryKeys.conversations.list(agentId.value)),
+    queryFn: ({ signal }) => $fetch<ConversationSummary[]>(`/api/conversations?agentId=${encodeURIComponent(agentId.value)}`, { signal }),
+    enabled: computed(() => Boolean(agentId.value)),
+    initialData: loaderData.value?.conversationsFailed ? undefined : (loaderData.value?.conversations ?? []),
+});
+
+const conversations = computed(() => conversationsQuery.data.value ?? []);
+const conversationsPending = computed(() => conversationsQuery.isFetching.value);
+const agentError = computed(() => Boolean(agentQuery.error.value) || (!agentQuery.data.value && Boolean(loaderData.value?.agentFailed)));
+const conversationError = computed(() =>
+    conversationsQuery.error.value || (!conversationsQuery.data.value && Boolean(loaderData.value?.conversationsFailed)) ? t('common.loadFailed') : '',
+);
 
 async function refreshConversations() {
-    const seq = ++conversationsSeq;
-    conversationsPending.value = true;
-    try {
-        const res = await $fetch<ConversationSummary[]>(`/api/conversations?agentId=${encodeURIComponent(agentId.value)}`);
-        if (seq !== conversationsSeq) return;
-        conversationListData.value = res ?? [];
-        conversationListError.value = false;
-    } catch {
-        if (seq !== conversationsSeq) return;
-        conversationListError.value = true;
-    } finally {
-        if (seq === conversationsSeq) conversationsPending.value = false;
-    }
+    await conversationsQuery.refetch();
 }
-
-const conversations = computed(() => conversationListData.value ?? []);
-const conversationError = computed(() => (conversationListError.value ? t('common.loadFailed') : ''));
 
 function resolveInitialConversation(): string | null {
     const requested = requestedConversation.value;
@@ -59,27 +55,11 @@ watch(conversations, (list) => {
     activeConversationId.value = list[0]!.id;
 });
 
-/** 换智能体时拉取详情：路由上连续切换时，前一个智能体的迟到响应会把名称、模型盖到当前选中的那个上面 */
-let agentDetailSeq = 0;
-
-watch(agentId, async (next, prev) => {
+watch(agentId, (next, prev) => {
     if (next === prev || !next) return;
     activeConversationId.value = null;
     autoSelectPending.value = true;
     workspace.value?.closeHistory();
-    // 会话列表走带序号护栏的 refreshConversations（与详情并行发出）：它同样按 agentId 取数，
-    // 也会被上一个智能体的迟到响应污染，不再在这里各写一份
-    void refreshConversations();
-    const seq = ++agentDetailSeq;
-    try {
-        const res = await $fetch<AgentDetail>(`/api/agents/${encodeURIComponent(next)}`);
-        if (seq !== agentDetailSeq) return;
-        agentData.value = res;
-        agentError.value = false;
-    } catch {
-        if (seq !== agentDetailSeq) return;
-        agentError.value = true;
-    }
 });
 
 watch(requestedConversation, (requested) => {
@@ -143,7 +123,7 @@ function onConversationDeleted(id: string) {
             <ChatPane
                 :agent-id="agentId"
                 :conversation-id="activeConversationId"
-                :initial-agent="agentData"
+                :initial-agent="agentQuery.data.value"
                 bulletin-position="chat"
                 @update:conversation-id="onActiveConversationChange"
                 @conversation-list-stale="refreshConversations()"

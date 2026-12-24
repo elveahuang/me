@@ -1,5 +1,5 @@
 import type { MeResponse, OrdersResponse } from '@commons/contract';
-import { inject, provide, type InjectionKey, type Ref } from 'vue';
+import { computed, inject, provide, type InjectionKey, type Ref } from 'vue';
 
 export interface ProfilePageData {
     me: MeResponse | null;
@@ -9,8 +9,8 @@ export interface ProfilePageData {
 }
 
 export interface ProfileInjected {
-    me: Ref<MeResponse | null>;
-    orders: Ref<OrdersResponse | null>;
+    me: Readonly<Ref<MeResponse | null>>;
+    orders: Readonly<Ref<OrdersResponse | null>>;
 }
 
 const PROFILE_KEY: InjectionKey<ProfileInjected> = Symbol('me.profile-data');
@@ -21,7 +21,7 @@ export function provideProfileData(data: ProfileInjected) {
 
 export function useProfileData(): ProfileInjected {
     return inject(PROFILE_KEY, {
-        me: { value: null } as unknown as Ref<MeResponse | null>,
-        orders: { value: null } as unknown as Ref<OrdersResponse | null>,
+        me: computed(() => null),
+        orders: computed(() => null),
     });
 }

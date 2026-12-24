@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-    ATTACHMENT_CATEGORIES,
-    formatBytes,
-    formatDate,
-    presetText,
-    type AttachmentRecord,
-    type AttachmentsResponse,
-    type PresetItem,
-} from '@commons/contract';
+import { ATTACHMENT_CATEGORIES, formatBytes, formatDate, presetText, type AttachmentRecord, type PresetItem } from '@commons/contract';
 import { queryKeys } from '@commons/query';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import {
@@ -33,6 +25,7 @@ import { useFlashSuccess } from '../composables/useFlashSuccess';
 import { useIonContentScroll } from '../composables/useIonContentScroll';
 import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { isNativeShell, pickFiles, uploadAttachment } from '../composables/useUpload';
+import { attachmentsListQueryOptions } from '../lib/queries';
 import { renderableMediaUrl } from '../utils/media-url';
 import { safeExternalUrl } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
@@ -56,23 +49,14 @@ const progress = ref(0);
 /** 切换筛选 / 翻页后让内容区回到顶部（见 useIonContentScroll） */
 const { contentRef, scrollToTop } = useIonContentScroll();
 
-const listQuery = useQuery({
-    queryKey: computed(() =>
-        queryKeys.attachments.list({
-            page: page.value,
-            pageSize,
-            category: category.value === 'all' ? '' : category.value,
-            keyword: keyword.value.trim(),
-        }),
-    ),
-    queryFn: async ({ signal }) => {
-        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
-        if (category.value !== 'all') query.set('category', category.value);
-        if (keyword.value.trim()) query.set('keyword', keyword.value.trim());
-        return api<AttachmentsResponse>(`/api/attachments?${query.toString()}`, { signal });
-    },
-    staleTime: 30_000,
-});
+const listQuery = useQuery(() =>
+    attachmentsListQueryOptions({
+        page: page.value,
+        pageSize,
+        category: category.value === 'all' ? '' : category.value,
+        keyword: keyword.value.trim(),
+    }),
+);
 
 const items = computed<AttachmentRecord[]>(() => (listQuery.isError.value ? [] : (listQuery.data.value?.attachments ?? [])));
 const total = computed(() => (listQuery.isError.value ? 0 : (listQuery.data.value?.total ?? 0)));

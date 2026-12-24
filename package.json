@@ -43,7 +43,7 @@
         "husky": "9.1.7",
         "lint-staged": "17.7.1",
         "prettier": "^3.10.3",
-        "stylelint": "^18.2.0",
+        "stylelint": "^18.3.0",
         "tsx": "4.23.16",
         "typescript": "6.0.3"
     },

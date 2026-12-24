@@ -8,16 +8,20 @@ import {
     isBulletinActive,
     isoToDateInput,
     presetText,
-    type BulletinListResponse,
     type BulletinRecord,
 } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 const { confirmDialog } = useConfirm();
 
 const { t, locale } = useI18n();
+const queryClient = useQueryClient();
 
-const items = ref<BulletinRecord[]>([]);
-const loading = ref(true); // 首帧即加载态：数据要等挂载后的请求，初值 false 会让「暂无…」空态先闪一帧，SSR 首屏更是直接把空态发给用户
+const bulletinsQuery = useQuery(adminQueries.bulletinsList());
+const items = computed<BulletinRecord[]>(() => (bulletinsQuery.isError.value ? [] : (bulletinsQuery.data.value?.bulletins ?? [])));
+const loading = computed(() => bulletinsQuery.isPending.value && !bulletinsQuery.data.value);
 const error = ref('');
 const { success, flashSuccess } = useFlashSuccess();
 const saving = ref(false);
@@ -39,23 +43,22 @@ const emptyForm = () => ({
 
 const form = reactive(emptyForm());
 
-async function load() {
-    loading.value = true;
-    error.value = '';
-    try {
-        const res = await $fetch<BulletinListResponse>('/api/admin/bulletins');
-        items.value = res.bulletins;
-    } catch (e) {
-        // 失败时清空列表：错误横幅与列表是两条独立分支（v-if="error" / v-else-if="items.length"），
-        // 清掉后才会显示空态而不是「删掉的宣传栏还在」
-        items.value = [];
-        error.value = extractApiError(e, t('common.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+watch(
+    () => bulletinsQuery.error.value,
+    (err) => {
+        if (err) error.value = extractApiError(err, t('common.loadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidateBulletins() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.bulletins.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.bulletins.all });
 }
 
-onMounted(load);
+function reload() {
+    void bulletinsQuery.refetch();
+}
 
 function openCreate() {
     editing.value = {};
@@ -111,7 +114,8 @@ async function save() {
         }
         flashSuccess(t('common.saved'));
         editing.value = null;
-        await load();
+        await invalidateBulletins();
+        reload();
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));
     } finally {
@@ -122,7 +126,7 @@ async function save() {
 async function toggleEnabled(row: BulletinRecord) {
     try {
         await $fetch(`/api/admin/bulletins/${encodeURIComponent(row.id)}`, { method: 'PATCH', body: { enabled: !row.enabled } });
-        await load();
+        await invalidateBulletins();
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));
     }
@@ -133,7 +137,8 @@ async function remove(row: BulletinRecord) {
     try {
         await $fetch(`/api/admin/bulletins/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
         flashSuccess(t('common.deleted'));
-        await load();
+        await invalidateBulletins();
+        reload();
     } catch (e) {
         error.value = extractApiError(e, t('common.error'));
     }
@@ -163,7 +168,9 @@ function levelLabel(value: string) {
         </div>
 
         <UAlert color="error" variant="soft" v-if="error"
-            ><template #description>{{ error }}</template></UAlert
+            ><template #description>
+                {{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button>
+            </template></UAlert
         >
         <UAlert color="success" variant="soft" v-if="success"
             ><template #description>{{ success }}</template></UAlert

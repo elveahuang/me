@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { authClient } from '~/utils/auth-client';
 import { invalidateSessionCache, useSession } from '~/lib/app-state';
@@ -7,6 +8,7 @@ import { Link, useNavigate } from '@tanstack/vue-router';
 
 const { t } = useI18n();
 const { load: loadSession } = useSession();
+const queryClient = useQueryClient();
 const navigate = useNavigate();
 
 const name = ref('');
@@ -37,6 +39,7 @@ async function submit() {
     }
     // 同登录页：注册成功后强制同步应用级会话状态，避免首页仍按未登录渲染
     invalidateSessionCache();
+    queryClient.clear();
     await loadSession(true);
     await navigate({ to: '/' });
 }

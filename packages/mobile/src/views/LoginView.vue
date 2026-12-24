@@ -7,6 +7,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { api, apiUrl, authClient, createWechatOAuthState, invalidateSessionCache, saveWechatOAuthState } from '../api/auth';
+import { queryClient } from '../lib/query-client';
 import { resolveMobileRedirectPath } from '../utils/nav-link';
 import PageShell from './PageShell.vue';
 
@@ -61,6 +62,7 @@ async function submit() {
     }
     // 认证状态已变：作废 TTL 窗口内可能存在的「未登录」确定结论，否则守卫会把刚登录的用户踢回登录页
     invalidateSessionCache();
+    queryClient.clear();
     router.replace(redirectTarget.value);
 }
 

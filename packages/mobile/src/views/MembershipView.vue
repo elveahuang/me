@@ -12,9 +12,7 @@ import {
     type JsapiParams,
     type MembershipStatus,
     type OrderRecord,
-    type OrdersResponse,
     type Plan,
-    type PlansResponse,
 } from '@commons/contract';
 import {
     IonButtons,
@@ -30,20 +28,34 @@ import {
     onIonViewWillLeave,
 } from '@ionic/vue';
 import QRCode from 'qrcode';
+import { useQuery } from '@tanstack/vue-query';
 import { computed, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api } from '../api/auth';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
+import { loadErrorMessage } from '../composables/useSequencedLoad';
+import { membershipQueryOptions, ordersQueryOptions, plansQueryOptions } from '../lib/queries';
 
 const { t } = useI18n();
 
-const status = ref<MembershipStatus | null>(null);
-const plans = ref<Plan[]>([]);
-const orders = ref<OrderRecord[]>([]);
+const membershipQuery = useQuery(membershipQueryOptions());
+const plansQuery = useQuery(plansQueryOptions());
+const ordersQuery = useQuery(ordersQueryOptions());
+
+const status = computed<MembershipStatus | null>(() => membershipQuery.data.value ?? null);
+const plans = computed<Plan[]>(() => (plansQuery.data.value?.plans ?? []).filter((p) => p.enabled));
+const orders = computed<OrderRecord[]>(() => ordersQuery.data.value?.orders ?? []);
 const period = ref<'monthly' | 'yearly'>('monthly');
-// 首帧即加载态：数据要等 onMounted/onIonViewWillEnter 之后的请求，初值 false 会让「暂无…」空态先闪一帧。
+const loading = computed(
+    () =>
+        (membershipQuery.isPending.value && !membershipQuery.data.value) ||
+        (plansQuery.isPending.value && !plansQuery.data.value) ||
+        (ordersQuery.isPending.value && !ordersQuery.data.value),
+);
 // error 以 loadError 名字解构：与支付弹层内的 payError 分开，避免失败被只在弹层渲染的文案吞掉
-const { loading, error: loadError, begin } = useSequencedLoad();
+const loadError = computed(() => {
+    const failed = membershipQuery.error.value ?? plansQuery.error.value ?? ordersQuery.error.value;
+    return failed ? loadErrorMessage(failed) : '';
+});
 const paying = ref(false);
 const payModalOpen = ref(false);
 const activeOrder = ref<CreateOrderResponse | null>(null);
@@ -58,25 +70,9 @@ const mockPaying = ref(false);
 /** 本页当前是否可见：支付弹层内的定时任务只在可见期间运行，切走即停、回场再续 */
 const viewActive = ref(false);
 
-/** 下拉刷新与标签页回场刷新并发：先发后回的旧响应会把上一轮数据写回来（守卫在 useSequencedLoad） */
+/** 下拉刷新与标签页回场刷新共用：Query 按 queryKey 合并并发请求并丢弃旧响应 */
 async function loadData() {
-    const guard = begin();
-    try {
-        const [sRes, pRes, oRes] = await Promise.all([
-            api<MembershipStatus>('/api/billing/membership'),
-            api<PlansResponse>('/api/plans'),
-            api<OrdersResponse>('/api/billing/orders'),
-        ]);
-        if (guard.isStale()) return;
-        status.value = sRes;
-        plans.value = pRes.plans.filter((p) => p.enabled);
-        orders.value = oRes.orders;
-    } catch (e) {
-        if (guard.isStale()) return;
-        loadError.value = loadErrorMessage(e);
-    } finally {
-        guard.finish();
-    }
+    await Promise.all([membershipQuery.refetch(), plansQuery.refetch(), ordersQuery.refetch()]);
 }
 
 async function handleRefresh(event: CustomEvent) {

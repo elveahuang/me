@@ -1,33 +1,24 @@
 <script setup lang="ts">
 import { formatDate, formatYuan, orderStatusLabelKey, orderStatusTone, type OrdersResponse } from '@commons/contract';
+import { useQuery } from '@tanstack/vue-query';
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
-import { ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { api } from '../api/auth';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
+import { loadErrorMessage } from '../composables/useSequencedLoad';
+import { ordersQueryOptions } from '../lib/queries';
 import PageShell from './PageShell.vue';
 
 const { t } = useI18n();
 
-const orders = ref<OrdersResponse['orders']>([]);
-// 首帧即加载态：数据要等进入钩子触发后的请求，初值 false 会让「暂无订单」空态先闪一帧
-const { loading, error, begin } = useSequencedLoad();
+const ordersQuery = useQuery(ordersQueryOptions());
 
-/** 下拉刷新与页面进入共用 load()，旧响应后回会覆盖当前结果（守卫在 useSequencedLoad） */
+const orders = computed<OrdersResponse['orders']>(() => (ordersQuery.isError.value ? [] : (ordersQuery.data.value?.orders ?? [])));
+// 首帧即加载态：数据要等进入钩子触发后的请求，初值 false 会让「暂无订单」空态先闪一帧
+const loading = computed(() => ordersQuery.isPending.value && !ordersQuery.data.value);
+const error = computed(() => (ordersQuery.error.value ? loadErrorMessage(ordersQuery.error.value) : ''));
+
 async function load() {
-    const guard = begin();
-    try {
-        const res = await api<OrdersResponse>('/api/billing/orders');
-        if (guard.isStale()) return;
-        orders.value = res.orders;
-    } catch (e) {
-        if (guard.isStale()) return;
-        // 失败时清空列表，避免把「接口挂了」渲染成「暂无订单」
-        orders.value = [];
-        error.value = loadErrorMessage(e);
-    } finally {
-        guard.finish();
-    }
+    await ordersQuery.refetch();
 }
 
 async function handleRefresh(event: CustomEvent) {

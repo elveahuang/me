@@ -3,6 +3,7 @@ import { extractApiError, type ConversationSummary } from '@commons/contract';
 import { useI18n } from 'vue-i18n';
 import { useLocation } from '@tanstack/vue-router';
 import { Link } from '@tanstack/vue-router';
+import { useChatUiStore } from '~/lib/chat-ui-store';
 const { confirmDialog } = useConfirm();
 
 /**
@@ -41,6 +42,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const location = useLocation();
+const { setRenamedConversation } = useChatUiStore();
 
 /** 两种形态的根样式在此收口，避免调用方用外部 class 去跟 hidden/flex/w-64 打 cascade 优先级仗 */
 const rootClass = computed(() =>
@@ -61,9 +63,8 @@ let editTitleOriginal = '';
 /**
  * 改名广播：ChatPane 持有的会话标题是它自己的本地值（载入历史时取一次），
  * 侧栏的 PATCH 不会同步过去，于是改名后导出 Markdown 仍用旧标题当文档标题与文件名。
- * 组件是兄弟关系（侧栏与面板都由父级摆放，谁都不是谁的 parent），所以走共享状态而不是 props。
+ * 组件是兄弟关系（侧栏与面板都由父级摆放，谁都不是谁的 parent），所以走共享 store 而不是 props。
  */
-const renamedConversation = useState<{ id: string; title: string } | null>('conversation-renamed', () => null);
 
 const filteredConversations = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
@@ -102,7 +103,7 @@ async function saveRename(id: string) {
     if (!newTitle || newTitle === editTitleOriginal) return;
     try {
         await $fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: 'PATCH', body: { title: newTitle } });
-        renamedConversation.value = { id, title: newTitle };
+        setRenamedConversation({ id, title: newTitle });
         emit('changed');
     } catch (e) {
         showActionError(extractApiError(e, t('common.error')));

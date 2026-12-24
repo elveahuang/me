@@ -1,29 +1,24 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 import { authClient } from '~/utils/auth-client';
 import { invalidateSessionCache, useSession } from '~/lib/app-state';
+import { wechatStatusQueryOptions } from '~/lib/queries';
 import { Link, useLocation, useNavigate } from '@tanstack/vue-router';
 
 const { t } = useI18n();
 const { load: loadSession } = useSession();
+const queryClient = useQueryClient();
+const wechatQuery = useQuery(wechatStatusQueryOptions());
+const wechatEnabled = computed(() => wechatQuery.data.value?.enabled ?? false);
 
 const email = ref('');
 const password = ref('');
 const error = ref('');
 const loading = ref(false);
-const wechatEnabled = ref(false);
 const location = useLocation();
 const navigate = useNavigate();
-
-onMounted(async () => {
-    try {
-        const res = await $fetch<{ enabled: boolean }>('/api/auth/wechat/status');
-        wechatEnabled.value = res.enabled;
-    } catch {
-        wechatEnabled.value = false;
-    }
-});
 
 /** 只接受站内相对路径，拒绝 //host 与 /\host 这类可跳外域的写法 */
 function safeRedirect(target: unknown, fallback = '/'): string {
@@ -52,6 +47,7 @@ async function submit() {
     // 不强制重拉一次会让跳转后的页面仍按未登录渲染，直到整页刷新。
     // 先作废会话探测缓存：守卫在登录前得出的结论与切换前就在途的探测都不能被新会话沿用
     invalidateSessionCache();
+    queryClient.clear();
     await loadSession(true);
     await navigate({ to: safeRedirect((location.value.search as Record<string, unknown>).redirect) });
 }

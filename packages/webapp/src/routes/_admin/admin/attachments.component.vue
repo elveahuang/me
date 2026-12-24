@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extractApiError, formatBytes } from '@commons/contract';
+import { queryKeys } from '@commons/query';
 import { useI18n } from 'vue-i18n';
 import { usePaginatedList } from '~/composables/usePaginatedList';
 import type { AdminAttachmentRow } from '~/types/admin';
@@ -20,6 +21,8 @@ const {
     load: loadPage,
     scheduleSearch,
 } = usePaginatedList<AdminAttachmentRow, number>({
+    queryKey: queryKeys.admin.attachments.all,
+    filters: () => ({ keyword: attKeyword.value.trim() }),
     pageSize: attPageSize,
     debounceMs: 300,
     fallbackError: () => t('common.loadFailed'),

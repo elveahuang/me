@@ -1,3 +1,5 @@
+import jsonRender from '@comark/plugin-json-render';
+import { JSONUIProvider, Renderer } from '@json-render/vue';
 import { defineComponent, h, type Component, type PropType } from 'vue';
 import { badgeTone, type JsonUiComponentName } from '../contract';
 
@@ -89,3 +91,90 @@ export const uiComponents = {
     Badge: JrBadge,
     Alert: JrAlert,
 } satisfies Record<JsonUiComponentName, Component>;
+
+/**
+ * `@comark/plugin-json-render@0.11` 把 ```spec / ```json-render 代码块解析成
+ * `{ root, elements }` 规格并交给名为 `JsonRender` 的组件（props: `spec`、`loading`）。
+ * 服务端 catalog.prompt() 当前要求模型输出 ```spec 围栏，这里同时兼容旧 ```json-render 围栏。
+ */
+export function createJsonRenderPlugin() {
+    return jsonRender({ languages: ['spec', 'json-render'] });
+}
+
+/**
+ * 把 uiComponents 包装成 @json-render/vue Renderer 需要的 registry：
+ * ElementRenderer 以 { element, emit, on, bindings, loading } 和默认/命名插槽渲染每个组件，
+ * 这里取 element.props 还原为原 Jr* 组件的 props。
+ */
+function toRegistryComponent(name: keyof typeof uiComponents) {
+    const component = uiComponents[name];
+    return defineComponent({
+        name: `JsonRenderRegistry_${name}`,
+        props: {
+            element: { type: Object, required: true },
+            emit: { type: Function, required: true },
+            on: { type: Function, required: true },
+            bindings: { type: Object, default: undefined },
+            loading: { type: Boolean, default: false },
+        },
+        setup(registryProps, { slots }) {
+            return () =>
+                h(
+                    component,
+                    {
+                        ...((registryProps.element as { props?: Record<string, unknown> }).props ?? {}),
+                    },
+                    slots,
+                );
+        },
+    });
+}
+
+export const jsonRenderRegistry: Record<string, Component> = Object.fromEntries(
+    (Object.keys(uiComponents) as Array<keyof typeof uiComponents>).map((name) => [name, toRegistryComponent(name)]),
+);
+
+export interface JsonRenderSpec {
+    root?: string;
+    elements?: Record<string, unknown>;
+    state?: Record<string, unknown>;
+}
+
+/** 渲染由 @comark/plugin-json-render 解析出的 json-render 节点 */
+export const JsonRender = defineComponent({
+    name: 'JsonRender',
+    props: {
+        spec: { type: Object as PropType<JsonRenderSpec | null>, default: null },
+        loading: { type: Boolean, default: false },
+    },
+    setup(props) {
+        return () => {
+            const spec = props.spec;
+            if (!spec || typeof spec.root !== 'string' || !spec.elements) return null;
+            return h(
+                JSONUIProvider,
+                {
+                    registry: jsonRenderRegistry,
+                    initialState: spec.state ?? {},
+                },
+                {
+                    default: () =>
+                        h(Renderer, {
+                            spec: spec as never,
+                            registry: jsonRenderRegistry,
+                            loading: props.loading,
+                        }),
+                },
+            );
+        };
+    },
+});
+
+/** 给 `<Markdown :components="...">` 用的组件映射：Comark 把 `json-render` 标签解析为 `JsonRender` */
+export const jsonRenderComponents = { JsonRender };
+
+/** 聊天类 Markdown 渲染需要同时挂载生成式 UI 目录组件与 spec 渲染入口 */
+export const chatMarkdownComponents = {
+    ...uiComponents,
+    ...jsonRenderComponents,
+};

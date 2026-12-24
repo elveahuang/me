@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import type { AdminSkillItem as SkillItem } from '~/types/admin';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-const skills = ref<SkillItem[]>([]);
-const loading = ref(true);
+const skillsQuery = useQuery(adminQueries.skillsList());
+const skills = computed<SkillItem[]>(() => (skillsQuery.isError.value ? [] : (skillsQuery.data.value ?? [])));
+const loading = computed(() => skillsQuery.isPending.value && !skillsQuery.data.value);
+const error = ref('');
 const editing = ref<Partial<SkillItem> | null>(null);
 const formError = ref('');
-const error = ref('');
 const { success, flashSuccess } = useFlashSuccess();
 const saving = ref(false);
 
@@ -29,20 +34,23 @@ function fail(e: unknown, fallback = t('adminForm.operationFailed')) {
     error.value = extractApiError(e, fallback);
 }
 
-async function load() {
-    loading.value = true;
-    error.value = '';
-    try {
-        skills.value = await $fetch<SkillItem[]>('/api/admin/skills');
-    } catch (e) {
-        skills.value = [];
-        fail(e, t('adminForm.skillLoadFailed'));
-    } finally {
-        loading.value = false;
-    }
+watch(
+    () => skillsQuery.error.value,
+    (err) => {
+        if (err) error.value = extractApiError(err, t('adminForm.skillLoadFailed'));
+    },
+    { immediate: true },
+);
+
+/** 写操作完成后失效技能列表缓存（保留当前页与筛选条件下的其他域） */
+async function invalidateSkills() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.skills.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.agents.all });
 }
 
-onMounted(load);
+function reload() {
+    void skillsQuery.refetch();
+}
 
 function openCreate() {
     editing.value = {};
@@ -83,7 +91,8 @@ async function save() {
         }
         editing.value = null;
         flashSuccess(t('adminForm.savedOk'));
-        await load();
+        await invalidateSkills();
+        reload();
     } catch (e) {
         formError.value = extractApiError(e, t('adminForm.saveFailed'));
     } finally {
@@ -95,7 +104,7 @@ async function toggle(skill: SkillItem) {
     error.value = '';
     try {
         await $fetch(`/api/admin/skills/${encodeURIComponent(skill.id)}`, { method: 'PATCH', body: { enabled: !skill.enabled } });
-        await load();
+        await invalidateSkills();
     } catch (e) {
         fail(e, t('adminForm.skillToggleFailed'));
     }
@@ -107,7 +116,8 @@ async function remove(id: string) {
     try {
         await $fetch(`/api/admin/skills/${encodeURIComponent(id)}`, { method: 'DELETE' });
         flashSuccess(t('adminForm.deletedOk'));
-        await load();
+        await invalidateSkills();
+        reload();
     } catch (e) {
         fail(e, t('adminForm.deleteFailed'));
     }
@@ -118,7 +128,7 @@ async function remove(id: string) {
     <div class="space-y-6">
         <UAlert color="error" variant="soft" v-if="error"
             ><template #description
-                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
         <UAlert color="success" variant="soft" v-if="success"

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { matchesAgentCategory, type AgentSummary } from '@commons/contract';
-import { queryKeys } from '@commons/query';
 import { useFavorites } from '@commons/preferences';
 import { useQuery } from '@tanstack/vue-query';
 import { IonButtons, IonContent, IonHeader, IonRefresher, IonRefresherContent, IonSearchbar, IonTitle, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { api, fetchSession } from '../api/auth';
+import { fetchSession } from '../api/auth';
 import BulletinBanner from '../components/BulletinBanner.vue';
 import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { useTheme } from '../composables/useTheme';
 import { useUnread } from '../composables/useUnread';
+import { agentsListQueryOptions } from '../lib/queries';
 import PageShell from './PageShell.vue';
 
 const { t } = useI18n();
@@ -22,11 +22,7 @@ const { favorites, toggleFavorite: toggleFavoriteId } = useFavorites();
 const userName = ref('');
 const activeCategory = ref('all');
 
-const agentsQuery = useQuery({
-    queryKey: queryKeys.agents.list(),
-    queryFn: async ({ signal }) => (await api<AgentSummary[]>('/api/agents', { signal })) ?? [],
-    staleTime: 30_000,
-});
+const agentsQuery = useQuery(agentsListQueryOptions());
 const agents = computed<AgentSummary[]>(() => (agentsQuery.isError.value ? [] : (agentsQuery.data.value ?? [])));
 // 首帧即加载态
 const loading = computed(() => agentsQuery.isPending.value && !agentsQuery.data.value);

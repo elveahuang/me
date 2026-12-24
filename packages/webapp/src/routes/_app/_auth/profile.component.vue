@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
 import { useI18n } from 'vue-i18n';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/vue-router';
+import { useQuery } from '@tanstack/vue-query';
 import { $fetch } from '~/lib/http';
 import { provideProfileData, type ProfilePageData } from '~/lib/profile-data';
 import { useTransientError } from '~/composables/useTransientError';
 import { useLogout } from '~/composables/useLogout';
+import { useUnreadCount } from '~/composables/useUnreadCount';
 import { Route } from './profile';
 const { confirmDialog } = useConfirm();
 
@@ -16,32 +19,37 @@ const { session } = useSession();
 const { logout } = useLogout();
 
 const loaderData = Route.useLoaderData();
-const meData = ref(loaderData.value?.me ?? null);
-const ordersData = ref(loaderData.value?.orders ?? null);
-const meFailed = ref<boolean>(loaderData.value?.meFailed ?? false);
-const ordersFailed = ref<boolean>(loaderData.value?.ordersFailed ?? false);
 
+const meQuery = useQuery({
+    queryKey: queryKeys.me(),
+    queryFn: ({ signal }) => $fetch<ProfilePageData['me']>('/api/me', { signal }),
+    initialData: loaderData.value?.meFailed ? undefined : (loaderData.value?.me ?? undefined),
+});
+
+const ordersQuery = useQuery({
+    queryKey: queryKeys.billing.orders(),
+    queryFn: ({ signal }) => $fetch<ProfilePageData['orders']>('/api/billing/orders', { signal }),
+    initialData: loaderData.value?.ordersFailed ? undefined : (loaderData.value?.orders ?? undefined),
+});
+
+const meData = computed(() => meQuery.data.value ?? null);
+const ordersData = computed(() => ordersQuery.data.value ?? null);
 provideProfileData({ me: meData, orders: ordersData });
 
 async function retryProfile() {
-    const [meRes, ordersRes] = await Promise.allSettled([$fetch('/api/me'), $fetch('/api/billing/orders')]);
-    if (meRes.status === 'fulfilled') {
-        meData.value = meRes.value as ProfilePageData['me'];
-        meFailed.value = false;
-    } else {
-        meFailed.value = true;
-    }
-    if (ordersRes.status === 'fulfilled') {
-        ordersData.value = ordersRes.value as ProfilePageData['orders'];
-        ordersFailed.value = false;
-    } else {
-        ordersFailed.value = true;
-    }
+    await Promise.all([meQuery.refetch(), ordersQuery.refetch()]);
 }
 
-const profileError = computed(() => (meFailed.value || ordersFailed.value ? t('common.loadFailed') : ''));
+const profileError = computed(() => {
+    const failed =
+        meQuery.error.value ||
+        ordersQuery.error.value ||
+        (!meQuery.data.value && loaderData.value?.meFailed) ||
+        (!ordersQuery.data.value && loaderData.value?.ordersFailed);
+    return failed ? t('common.loadFailed') : '';
+});
 const membership = computed(() => meData.value?.membership ?? null);
-const unreadCount = useState('shell-unread', () => 0);
+const { unread: unreadCount } = useUnreadCount();
 
 const menuItems = computed(() => [
     { to: '/profile', label: t('profile.tabOverview'), icon: 'view-dashboard-outline', exact: true, showUnread: false },

@@ -1,21 +1,43 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import { fetchUpload } from '~/lib/upload';
 import type { AdminKbDocItem as DocItem, AdminKbHitItem as HitItem, AdminKbItem as KbItem } from '~/types/admin';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-const kbs = ref<KbItem[]>([]);
+const kbsQuery = useQuery(adminQueries.knowledgeBasesList());
+const kbs = computed<KbItem[]>(() => (kbsQuery.isError.value ? [] : (kbsQuery.data.value ?? [])));
+const loading = computed(() => kbsQuery.isPending.value && !kbsQuery.data.value);
 const current = ref<KbItem | null>(null);
-const docs = ref<DocItem[]>([]);
 const message = ref('');
 /** 列表级错误（与操作提示 message 分开，避免互相覆盖） */
 const listError = ref('');
-const loading = ref(true); // 首帧即加载态：数据要等挂载后的请求，初值 false 会让「暂无…」空态先闪一帧，SSR 首屏更是直接把空态发给用户
-/** 右侧文档列表同理：open() 后要等 documents 请求返回，期间不能把「暂无文档」当空态显示 */
-const docsLoading = ref(false);
+
+const docsQuery = useQuery(
+    computed(() => {
+        const kbId = current.value?.id ?? '';
+        return {
+            ...adminQueries.knowledgeBaseDocs(kbId),
+            enabled: Boolean(kbId),
+        };
+    }),
+);
+const docs = computed<DocItem[]>(() => (docsQuery.isError.value ? [] : (docsQuery.data.value ?? [])));
+const docsLoading = computed(() => docsQuery.isFetching.value && !docsQuery.data.value);
+const searchQuery = ref('');
+const searchHits = ref<HitItem[]>([]);
+const uploading = ref(false);
+/** 新建/编辑知识库的提交中标记：原本没有 disabled，双击会建出两条同名知识库 */
+const creatingKb = ref(false);
+const savingKb = ref(false);
+const fileRef = ref<HTMLInputElement | null>(null);
+const reindexing = ref(false);
 
 const newKb = reactive({ name: '', description: '', embeddingModel: 'text-embedding-3-small' });
 /** 新建知识库抽屉开关 */
@@ -26,14 +48,22 @@ const editingKb = ref<KbItem | null>(null);
 const editError = ref('');
 const editForm = reactive({ name: '', description: '', embeddingModel: '' });
 const docForm = reactive({ title: '', content: '' });
-const searchQuery = ref('');
-const searchHits = ref<HitItem[]>([]);
-const uploading = ref(false);
-/** 新建/编辑知识库的提交中标记：原本没有 disabled，双击会建出两条同名知识库 */
-const creatingKb = ref(false);
-const savingKb = ref(false);
-const fileRef = ref<HTMLInputElement | null>(null);
-const reindexing = ref(false);
+
+watch(
+    () => kbsQuery.error.value,
+    (err) => {
+        if (err) listError.value = extractApiError(err, t('adminForm.loadFailed'));
+    },
+    { immediate: true },
+);
+
+watch(
+    () => docsQuery.error.value,
+    (err) => {
+        if (err) message.value = extractApiError(err, t('adminForm.loadFailed'));
+    },
+    { immediate: true },
+);
 
 interface ReindexStatusResponse {
     ok: boolean;
@@ -83,25 +113,13 @@ async function reindex(kb: KbItem) {
         message.value = extractApiError(e, t('adminForm.kbReindexFailed'));
     } finally {
         reindexing.value = false;
-        await load();
+        await reload();
     }
 }
 
-async function load() {
-    loading.value = true;
-    try {
-        kbs.value = await $fetch<KbItem[]>('/api/admin/knowledge-bases');
-        listError.value = '';
-    } catch (e) {
-        // 失败时清空并提示：否则表格走空态，会被读成「还没有知识库」
-        kbs.value = [];
-        listError.value = extractApiError(e, t('adminForm.loadFailed'));
-    } finally {
-        loading.value = false;
-    }
+async function reload() {
+    await kbsQuery.refetch();
 }
-
-onMounted(load);
 
 /** 打开新建抽屉：清空上次输入与错误 */
 function openCreateKb() {
@@ -122,7 +140,7 @@ async function createKb() {
         await $fetch('/api/admin/knowledge-bases', { method: 'POST', body: { ...newKb } });
         Object.assign(newKb, { name: '', description: '', embeddingModel: 'text-embedding-3-small' });
         createOpen.value = false;
-        await load();
+        await reload();
     } catch (e) {
         createError.value = extractApiError(e, t('adminForm.saveFailed'));
     } finally {
@@ -130,30 +148,17 @@ async function createKb() {
     }
 }
 
-/** 文档面板请求序号：快速切换知识库时，只允许最新一次的响应写入列表 */
-let docsToken = 0;
-/** 检索请求序号：与 docsToken 分开（否则会取消在途的文档加载），切换知识库时一并作废旧检索 */
+/** 检索请求序号：切换知识库或重新检索时作废旧响应 */
 let searchToken = 0;
 
-async function open(kb: KbItem) {
-    docsToken++;
+function open(kb: KbItem) {
     searchToken++;
     current.value = kb;
     searchHits.value = [];
     message.value = '';
-    // 先清空：否则请求失败或返回慢时，界面上会挂着上一条知识库的文档
-    docs.value = [];
-    await reloadDocs(kb.id);
 }
 
-/**
- * 文档列表的唯一写入口。
- *
- * 「面板停在哪个知识库」由 current 与 docsToken 一起决定，而导入一条文档要等嵌入接口跑完
- * （服务端预算 300 秒），期间完全可以点开另一条知识库——open() 已把面板清空成「B 加载中」。
- * 少了这道比对时，A 的刷新响应会直接写进 B 的面板：标题是 B、列出来的是 A 的文档，
- * 于是「删除」按钮上的 id 与当前库完全对不上。
- */
+/** 轮询仍在处理中的文档状态（Query 结果变化后自动续排） */
 let docPollTimer: ReturnType<typeof setTimeout> | null = null;
 
 function stopDocPolling() {
@@ -163,31 +168,21 @@ function stopDocPolling() {
     }
 }
 
-async function reloadDocs(kbId: string) {
-    stopDocPolling();
-    const token = docsToken;
-    docsLoading.value = true;
-    try {
-        const rows = await $fetch<DocItem[]>(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents`);
-        if (token !== docsToken || current.value?.id !== kbId) return;
-        docs.value = rows;
-        if (rows.some((d) => d.status === 'processing')) {
-            docPollTimer = setTimeout(() => {
-                if (current.value?.id === kbId && docsToken === token) {
-                    void reloadDocs(kbId);
-                }
-            }, 3000);
-        }
-    } catch (e) {
-        if (token !== docsToken || current.value?.id !== kbId) return;
-        message.value = extractApiError(e, t('adminForm.loadFailed'));
-    } finally {
-        // 只有最新一次请求可以收尾：迟到的旧响应不能把新一轮的加载态提前掐掉
-        if (token === docsToken) docsLoading.value = false;
-    }
-}
-
 onBeforeUnmount(stopDocPolling);
+
+watch(
+    () => docs.value.some((d) => d.status === 'processing'),
+    (processing) => {
+        stopDocPolling();
+        if (!processing || !current.value) return;
+        const kbId = current.value.id;
+        docPollTimer = setTimeout(() => {
+            if (current.value?.id !== kbId) return;
+            void docsQuery.refetch();
+        }, 3000);
+    },
+    { immediate: true },
+);
 
 /** 打开编辑：改名 / 描述 / embedding 模型（服务端 PATCH 已支持） */
 function openEditKb(kb: KbItem) {
@@ -212,7 +207,8 @@ async function saveKb() {
         // 同步当前面板标题，避免改名后仍显示旧名
         if (current.value?.id === updated.id) current.value = { ...current.value, ...updated };
         editingKb.value = null;
-        await load();
+        await reload();
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.knowledgeBases.all });
     } catch (e) {
         editError.value = extractApiError(e, t('adminForm.saveFailed'));
     } finally {
@@ -225,11 +221,8 @@ async function removeKb(id: string) {
     message.value = '';
     try {
         await $fetch(`/api/admin/knowledge-bases/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        if (current.value?.id === id) {
-            current.value = null;
-            docs.value = [];
-        }
-        await load();
+        if (current.value?.id === id) current.value = null;
+        await reload();
     } catch (e) {
         message.value = extractApiError(e, t('adminForm.deleteFailed'));
     }
@@ -269,8 +262,8 @@ async function addDoc() {
         docForm.title = '';
         docForm.content = '';
         if (fileRef.value) fileRef.value.value = '';
-        await reloadDocs(kbId);
-        await load();
+        await docsQuery.refetch();
+        await reload();
     } catch (error) {
         message.value = extractApiError(error, t('adminForm.kbDocImportFailed'));
     } finally {
@@ -283,8 +276,8 @@ async function removeDoc(id: string) {
     const kbId = current.value.id;
     try {
         await $fetch(`/api/admin/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        await reloadDocs(kbId);
-        await load();
+        await docsQuery.refetch();
+        await reload();
     } catch (e) {
         message.value = extractApiError(e, t('adminForm.deleteFailed'));
     }
@@ -324,7 +317,7 @@ async function search() {
 
             <UAlert color="error" variant="soft" v-if="listError" class="mb-4"
                 ><template #description
-                    >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                    >{{ listError }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
                 ></UAlert
             >
 

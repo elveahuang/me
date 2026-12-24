@@ -16,6 +16,14 @@ export interface NotificationsQueryParams {
     type?: string;
 }
 
+export interface NewsQueryParams {
+    page?: number;
+    pageSize?: number;
+    category?: string;
+    keyword?: string;
+    status?: string;
+}
+
 export interface AdminUsersQueryParams {
     page?: number;
     pageSize?: number;
@@ -116,6 +124,7 @@ export const queryKeys = {
     },
     notifications: {
         all: ['notifications'] as const,
+        listPrefix: () => ['notifications', 'list'] as const,
         list: (params: NotificationsQueryParams) =>
             [
                 'notifications',
@@ -128,6 +137,36 @@ export const queryKeys = {
                 },
             ] as const,
         unreadCount: () => ['notifications', 'unread'] as const,
+    },
+    billing: {
+        all: ['billing'] as const,
+        membership: () => ['billing', 'membership'] as const,
+        orders: () => ['billing', 'orders'] as const,
+    },
+    orders: {
+        all: ['billing', 'orders'] as const,
+        detail: (orderNo: string) => ['billing', 'orders', 'detail', orderNo] as const,
+    },
+    plans: {
+        all: ['plans'] as const,
+        list: () => ['plans'] as const,
+    },
+    news: {
+        all: ['news'] as const,
+        listPrefix: () => ['news', 'list'] as const,
+        list: (params: NewsQueryParams = {}) =>
+            [
+                'news',
+                'list',
+                {
+                    page: params.page ?? 1,
+                    pageSize: params.pageSize ?? 10,
+                    category: params.category ?? '',
+                    keyword: params.keyword ?? '',
+                    status: params.status ?? '',
+                },
+            ] as const,
+        detail: (id: string) => ['news', 'detail', id] as const,
     },
     admin: {
         all: ['admin'] as const,
@@ -206,7 +245,21 @@ export const queryKeys = {
         },
         news: {
             all: ['admin', 'news'] as const,
-            list: () => ['admin', 'news', 'list'] as const,
+            listPrefix: () => ['admin', 'news', 'list'] as const,
+            list: (params: NewsQueryParams = {}) =>
+                [
+                    'admin',
+                    'news',
+                    'list',
+                    {
+                        page: params.page ?? 1,
+                        pageSize: params.pageSize ?? 10,
+                        category: params.category ?? '',
+                        keyword: params.keyword ?? '',
+                        status: params.status ?? '',
+                    },
+                ] as const,
+            detail: (id: string) => ['admin', 'news', 'detail', id] as const,
         },
         plans: {
             all: ['admin', 'plans'] as const,
@@ -214,11 +267,26 @@ export const queryKeys = {
         },
         orders: {
             all: ['admin', 'orders'] as const,
-            list: () => ['admin', 'orders', 'list'] as const,
+            listPrefix: () => ['admin', 'orders', 'list'] as const,
+            list: (params: Record<string, unknown> = {}) =>
+                [
+                    'admin',
+                    'orders',
+                    'list',
+                    {
+                        page: params.page ?? 1,
+                        pageSize: params.pageSize ?? 20,
+                        status: params.status ?? '',
+                        keyword: params.keyword ?? '',
+                        dateFrom: params.dateFrom ?? '',
+                        dateTo: params.dateTo ?? '',
+                    },
+                ] as const,
         },
         knowledgeBases: {
             all: ['admin', 'knowledge-bases'] as const,
             list: () => ['admin', 'knowledge-bases', 'list'] as const,
+            documents: (kbId: string) => ['admin', 'knowledge-bases', 'documents', kbId] as const,
         },
         storage: {
             all: ['admin', 'storage'] as const,

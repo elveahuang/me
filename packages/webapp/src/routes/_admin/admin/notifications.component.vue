@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { extractApiError, formatDate, NOTIFICATION_TYPES, presetLabelOf, presetText } from '@commons/contract';
+import { queryKeys } from '@commons/query';
 import { useI18n } from 'vue-i18n';
 import { usePaginatedList } from '~/composables/usePaginatedList';
 import type { AdminNotificationRow, TargetUser } from '~/types/admin';
@@ -45,6 +46,10 @@ const {
     load,
     applyFilter,
 } = usePaginatedList<AdminNotificationRow>({
+    queryKey: queryKeys.admin.notifications.all,
+    filters: () => ({
+        audience: filterAudience.value === 'broadcast' ? 'all' : filterAudience.value === 'targeted' ? 'users' : '',
+    }),
     pageSize,
     fallbackError: () => t('common.loadFailed'),
     fetcher: async (targetPage, size) => {

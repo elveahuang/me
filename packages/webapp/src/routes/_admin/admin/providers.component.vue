@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { extractApiError } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
+import { adminQueries } from '~/lib/admin-queries';
 import type { AdminProviderItem as ProviderItem } from '~/types/admin';
 const { confirmDialog } = useConfirm();
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 
-const providers = ref<ProviderItem[]>([]);
-const loading = ref(true);
+const providersQuery = useQuery(adminQueries.providersList());
+const providers = computed<ProviderItem[]>(() => (providersQuery.isError.value ? [] : (providersQuery.data.value ?? [])));
+const loading = computed(() => providersQuery.isPending.value && !providersQuery.data.value);
 const editing = ref<Partial<ProviderItem> | null>(null);
 const modelsText = ref('');
 const testResult = ref<Record<string, string>>({});
@@ -29,20 +34,22 @@ function fail(e: unknown, fallback = t('adminForm.operationFailed')) {
     error.value = extractApiError(e, fallback);
 }
 
-async function load() {
-    loading.value = true;
-    error.value = '';
-    try {
-        providers.value = await $fetch<ProviderItem[]>('/api/admin/providers');
-    } catch (e) {
-        providers.value = [];
-        fail(e, t('adminForm.providerLoadFailed'));
-    } finally {
-        loading.value = false;
-    }
+watch(
+    () => providersQuery.error.value,
+    (err) => {
+        if (err) fail(err, t('adminForm.providerLoadFailed'));
+    },
+    { immediate: true },
+);
+
+async function invalidateProviders() {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.providers.all });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.agents.all });
 }
 
-onMounted(load);
+function reload() {
+    void providersQuery.refetch();
+}
 
 function openCreate() {
     editing.value = {};
@@ -93,7 +100,8 @@ async function save() {
         }
         editing.value = null;
         flashSuccess(t('adminForm.savedOk'));
-        await load();
+        await invalidateProviders();
+        reload();
     } catch (e) {
         fail(e, t('adminForm.saveFailed'));
     } finally {
@@ -108,7 +116,8 @@ async function test(p: ProviderItem) {
             method: 'POST',
         });
         testResult.value[p.id] = res.message;
-        await load();
+        await invalidateProviders();
+        reload();
     } catch (e) {
         // 测试接口本身报错时也要给出结果，否则「测试中…」会永久停留
         testResult.value[p.id] = extractApiError(e, t('adminForm.providerTestFailed'));
@@ -119,7 +128,7 @@ async function toggle(p: ProviderItem) {
     error.value = '';
     try {
         await $fetch(`/api/admin/providers/${encodeURIComponent(p.id)}`, { method: 'PATCH', body: { enabled: !p.enabled } });
-        await load();
+        await invalidateProviders();
     } catch (e) {
         fail(e, t('adminForm.providerToggleFailed'));
     }
@@ -131,7 +140,8 @@ async function remove(id: string) {
     try {
         await $fetch(`/api/admin/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
         flashSuccess(t('adminForm.deletedOk'));
-        await load();
+        await invalidateProviders();
+        reload();
     } catch (e) {
         fail(e, t('adminForm.deleteFailed'));
     }
@@ -142,7 +152,7 @@ async function remove(id: string) {
     <div>
         <UAlert color="error" variant="soft" v-if="error" class="mb-4"
             ><template #description
-                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="load">{{ t('common.retry') }}</button></template
+                >{{ error }} <button type="button" class="ml-2 underline hover:no-underline" @click="reload">{{ t('common.retry') }}</button></template
             ></UAlert
         >
         <UAlert color="success" variant="soft" v-if="success" class="mb-4"

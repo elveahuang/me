@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { formatDate, type NewsListResponse, type NewsSummary } from '@commons/contract';
+import { queryKeys } from '@commons/query';
+import { useQuery } from '@tanstack/vue-query';
 import {
     IonBackButton,
     IonButtons,
@@ -18,23 +20,41 @@ import { api } from '../api/auth';
 import BulletinBanner from '../components/BulletinBanner.vue';
 import AppPagination from '../components/AppPagination.vue';
 import { useIonContentScroll } from '../composables/useIonContentScroll';
-import { loadErrorMessage, useSequencedLoad } from '../composables/useSequencedLoad';
+import { loadErrorMessage } from '../composables/useSequencedLoad';
 import { renderableMediaUrl } from '../utils/media-url';
 import PageShell from './PageShell.vue';
 
 const { t } = useI18n();
 
-const items = ref<NewsSummary[]>([]);
-const total = ref(0);
 const page = ref(1);
 const pageSize = 10;
-// 首帧即加载态：数据要等 onMounted/onIonViewWillEnter 之后的请求，初值 false 会让「暂无…」空态先闪一帧
-const { loading, error, begin } = useSequencedLoad();
 const keyword = ref('');
 const category = ref('all');
-const categories = ref<{ value: string; count: number }[]>([]);
 /** 切换筛选 / 翻页后让内容区回到顶部（见 useIonContentScroll） */
 const { contentRef, scrollToTop } = useIonContentScroll();
+
+const listQuery = useQuery(() => ({
+    queryKey: queryKeys.news.list({
+        page: page.value,
+        pageSize,
+        category: category.value === 'all' ? '' : category.value,
+        keyword: keyword.value.trim(),
+    }),
+    queryFn: ({ signal }) => {
+        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
+        if (category.value !== 'all') query.set('category', category.value);
+        if (keyword.value.trim()) query.set('keyword', keyword.value.trim());
+        return api<NewsListResponse>(`/api/news?${query.toString()}`, { signal });
+    },
+    staleTime: 30_000,
+}));
+
+const items = computed<NewsSummary[]>(() => (listQuery.isError.value ? [] : (listQuery.data.value?.items ?? [])));
+const total = computed(() => (listQuery.isError.value ? 0 : (listQuery.data.value?.total ?? 0)));
+// 首帧即加载态
+const loading = computed(() => listQuery.isPending.value && !listQuery.data.value);
+const error = computed(() => (listQuery.error.value ? loadErrorMessage(listQuery.error.value) : ''));
+const categories = computed(() => listQuery.data.value?.categories ?? []);
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
 /** 是否处于筛选 / 搜索条件下：决定空态文案是「暂无资讯」还是「没有匹配结果」 */
@@ -44,30 +64,9 @@ const categoryChips = computed(() => [
     ...categories.value.map((item) => ({ value: item.value, label: item.value, count: item.count })),
 ]);
 
-/** 分类切换、搜索防抖与下拉刷新共用 load()：先发后回的旧响应会把上一个条件的列表写回来（守卫在 useSequencedLoad） */
 async function load(reset = false) {
-    const guard = begin();
     if (reset) page.value = 1;
-    try {
-        const query = new URLSearchParams({ page: String(page.value), pageSize: String(pageSize) });
-        if (category.value !== 'all') query.set('category', category.value);
-        if (keyword.value.trim()) query.set('keyword', keyword.value.trim());
-        const res = await api<NewsListResponse>(`/api/news?${query.toString()}`);
-        if (guard.isStale()) return;
-        items.value = res.items;
-        total.value = res.total;
-        // 分类统计由服务端随列表返回（全量、不随当前筛选变化），供顶部筛选胶囊使用
-        if (res.categories) categories.value = res.categories;
-    } catch (e) {
-        if (guard.isStale()) return;
-        // 失败时清空列表：否则列表走空态，"接口挂了"会被读成"没有内容"；
-        // 分页脚注按 total 渲染，留着上一次成功的 total 会与错误横幅并存且页码可点
-        items.value = [];
-        total.value = 0;
-        error.value = loadErrorMessage(e);
-    } finally {
-        guard.finish();
-    }
+    await listQuery.refetch();
 }
 
 async function handleRefresh(event: CustomEvent) {
